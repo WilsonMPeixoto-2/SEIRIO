@@ -1,0 +1,82 @@
+name: Empacotar SEI.RIO Essencial 1.4 RC2
+
+on:
+  push:
+    branches: [sei-rio-essencial-1-4]
+    paths:
+      - 'essencial/**'
+      - '.github/workflows/build-essencial-rc2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: essencial-rc2-release
+  cancel-in-progress: false
+
+jobs:
+  build-validate-publish:
+    if: github.ref == 'refs/heads/sei-rio-essencial-1-4'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Recuperar a base CI municipal exata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/base" "$RUNNER_TEMP/output"
+          gh release download v3.9.5-rio.1 --repo "$GITHUB_REPOSITORY" --pattern sei-pro-rio-5.0.5.zip --dir "$RUNNER_TEMP/base"
+          echo 'e68d0a72c7753cffdbd446cbcce834383e97bb50fae13807be6f2507708db358  sei-pro-rio-5.0.5.zip' | (cd "$RUNNER_TEMP/base" && sha256sum -c -)
+      - name: Montar a extensão e verificar equivalência de todos os arquivos
+        run: |
+          python essencial/assemble.py --base "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" --legacy essencial/legacy/SEI_RIO_ESSENCIAL_1_3.zip --out "$RUNNER_TEMP/rc2" --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_RC2.zip"
+          python essencial/verify_files.py "$RUNNER_TEMP/rc2" essencial/file-integrity.json
+          diff -r essencial/overlay "$RUNNER_TEMP/rc2/essencial"
+          find "$RUNNER_TEMP/rc2" -type f -name '*.js' -print0 | xargs -0 -P 4 -n1 node --check
+      - name: Executar testes de regressão sem conexões externas
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+          python essencial/test_essencial.py "$RUNNER_TEMP/rc2" 2>&1 | tee "$RUNNER_TEMP/output/TESTES_RC2.log"
+      - name: Preparar artefatos, fonte e checksums
+        run: |
+          mkdir -p "$RUNNER_TEMP/fonte"
+          cp -r essencial "$RUNNER_TEMP/fonte/essencial"
+          cp LICENSE.txt "$RUNNER_TEMP/fonte/LICENSE.txt"
+          cp "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" "$RUNNER_TEMP/fonte/"
+          cp LICENSE.txt "$RUNNER_TEMP/output/LICENSE.txt"
+          cp essencial/README.md "$RUNNER_TEMP/output/RELATORIO_RC2.md"
+          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_RC2_FONTE_TESTES.zip" .)
+          (cd "$RUNNER_TEMP/output" && sha256sum *.zip > SHA256SUMS.txt && unzip -t SEI_RIO_ESSENCIAL_1_4_RC2.zip >/dev/null && unzip -t SEI_RIO_ESSENCIAL_1_4_RC2_FONTE_TESTES.zip >/dev/null)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEI-RIO-Essencial-1.4-RC2
+          path: ${{ runner.temp }}/output/*
+          retention-days: 90
+      - name: Publicar nova pré-release (sem substituir releases anteriores)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v3.9.5-rio.essencial-1.4-rc2
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A pré-release já existe. Nenhum arquivo anterior será sobrescrito."
+            exit 0
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP/output/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEI.RIO Essencial 1.4 RC2 — candidata à homologação" --notes-file essencial/README.md --prerelease --latest=false
+      - name: Conferir download da pré-release e checksum
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v3.9.5-rio.essencial-1.4-rc2
+        run: |
+          mkdir -p "$RUNNER_TEMP/check-release"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'SEI_RIO_ESSENCIAL_1_4_RC2*.zip' --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/check-release"
+          (cd "$RUNNER_TEMP/check-release" && sha256sum -c SHA256SUMS.txt)
+          python -m zipfile -e "$RUNNER_TEMP/check-release/SEI_RIO_ESSENCIAL_1_4_RC2.zip" "$RUNNER_TEMP/check-release/unpacked"
+          python essencial/verify_files.py "$RUNNER_TEMP/check-release/unpacked" essencial/file-integrity.json
