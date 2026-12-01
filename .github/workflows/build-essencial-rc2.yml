@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build-validate-publish:
     if: github.ref == 'refs/heads/sei-rio-essencial-1-4'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
