@@ -1,0 +1,19 @@
+/* Campo de senha único e controle compacto */
+#frmLogin .sei-rio-password-group {display:flex; flex-wrap:nowrap; min-width:0; align-items:stretch;}
+#frmLogin .sei-rio-password-group #pwdSenha {flex:1 1 0; width:0; min-width:0;}
+#frmLogin .sei-rio-toggle-senha {appearance:none; display:inline-flex; align-items:center; justify-content:center; flex:0 0 36px; width:36px; min-width:36px; padding:0; margin:0; border:1px solid #c3cbd3; border-left:0; border-radius:0 5px 5px 0; background:#fff; color:#53677b; cursor:pointer;}
+#frmLogin .sei-rio-toggle-senha:hover {background:#eef4fa;color:#194b7c;}
+#frmLogin .sei-rio-toggle-senha:focus-visible {outline:2px solid #2165a4;outline-offset:-2px;}
+#frmLogin .sei-rio-caps { display: block; font: 600 0.83rem/1.5 Arial, sans-serif;
+  background: #fff2bb; color: #553600; padding: 0.35rem 0.5rem; margin: -0.35rem 0 0.65rem;
+  border-left: 3px solid #ca8f00; border-radius: 0.2rem;
+}
+#frmLogin .sei-rio-caps[hidden] {display:none!important}
+#frmLogin .sei-rio-captcha-campo { letter-spacing: 0.15em; font-size: 1.15rem!important; }
+#frmLogin .sei-rio-zoom { display:inline-block; padding:0.45rem 0.6rem;
+  border: 1px solid #6e88a5; border-radius: 0.25rem; margin: 0.3rem 0.5rem;
+  cursor:pointer; background:#e9f2fc; color:#133b60; font-size:0.85rem;
+}
+#frmLogin img.sei-rio-captcha-ampliado { display:block!important; width:auto!important;
+  height:110px!important; max-width:100%!important; object-fit:fill; filter:contrast(1.35);
+  margin:0.5rem 0; }

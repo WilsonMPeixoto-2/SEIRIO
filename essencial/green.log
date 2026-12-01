@@ -1,0 +1,14 @@
+test_agent_original_entrypoints_preserved (__main__.TestAssembly.test_agent_original_entrypoints_preserved) ... ok
+test_manifest_is_single_lab_and_excludes_legacy_login (__main__.TestAssembly.test_manifest_is_single_lab_and_excludes_legacy_login) ... ok
+test_editor_filters_and_ai_original_handler (__main__.TestBrowser.test_editor_filters_and_ai_original_handler) ... ok
+test_login_real_field_and_native_submission (__main__.TestBrowser.test_login_real_field_and_native_submission) ... ok
+test_native_target_preserves_outer_toolbar (__main__.TestBrowser.test_native_target_preserves_outer_toolbar) ... ok
+test_order_rejects_signed_link_to_other_process (__main__.TestBrowser.test_order_rejects_signed_link_to_other_process) ... ok
+test_order_visible_and_filter_stays_adjacent (__main__.TestBrowser.test_order_visible_and_filter_stays_adjacent) ... ok
+test_order_without_permission_and_wrong_process (__main__.TestBrowser.test_order_without_permission_and_wrong_process) ... ok
+test_unmasked_login_not_duplicated (__main__.TestBrowser.test_unmasked_login_not_duplicated) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.883s
+
+OK
