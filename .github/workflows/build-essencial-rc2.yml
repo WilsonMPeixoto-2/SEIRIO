@@ -41,7 +41,9 @@ jobs:
           diff -r essencial/overlay "$RUNNER_TEMP/rc2/essencial"
           find "$RUNNER_TEMP/rc2" -type f -name '*.js' -print0 | xargs -0 -P 4 -n1 node --check
       - name: Executar testes de regressão sem conexões externas
+        shell: bash
         run: |
+          set -o pipefail
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
           python essencial/test_essencial.py "$RUNNER_TEMP/rc2" 2>&1 | tee "$RUNNER_TEMP/output/TESTES_RC2.log"
