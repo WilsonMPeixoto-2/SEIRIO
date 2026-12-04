@@ -12,7 +12,8 @@
 
 import { balaoAberto, esquecerBalao, guardarBalaoAberto } from "./balaoAtual";
 
-const ESTILO_BALAO = `:host{all:initial}
+const ESTILO_BALAO = `:host{all:initial;color-scheme:light}
+:host([data-tema="escuro"]){color-scheme:dark}
 .pb{box-sizing:border-box;width:340px;max-width:var(--pb-max,340px);display:grid;gap:8px;padding:12px 14px;font:13px/1.4 var(--spro-fonte);color:var(--spro-texto);background:var(--spro-fundo);border:1px solid var(--spro-borda);border-radius:12px;box-shadow:var(--spro-sombra-3)}
 .pb-cab{display:flex;align-items:center;gap:10px}
 .pb-ic{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:8px;color:var(--spro-destaque);background:var(--spro-destaque-suave)}

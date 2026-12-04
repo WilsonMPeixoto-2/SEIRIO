@@ -91,6 +91,8 @@ export function verificarTema(): void {
   const falhasGrade: string[] = [];
   let menorGrade = Infinity;
   let menorDialogos = Infinity;
+  let menorProjetos = Infinity;
+  const falhasProjetos: string[] = [];
   const falhasDialogos: string[] = [];
   for (const esq of ["claro", "escuro"] as const) {
     const fundos = [...FUNDOS[esq], ...extremos.map((cor) => ({ id: "livre", cor }))];
@@ -131,6 +133,17 @@ export function verificarTema(): void {
         menorDialogos = Math.min(menorDialogos, solido);
         if (solido < 4.5) falhasDialogos.push(`rotulo perigo ${esq}: ${solido.toFixed(3)}`);
         if (dialogo["--spro-destaque"] !== tokens["--spro-destaque"]) falhasDialogos.push("paleta divergente nos dialogos");
+        // Mesmas proporcoes de projetos.css, incluindo o selo currentColor (14%).
+        const texto = tokens["--spro-texto"]!;
+        for (const [papel, fracao] of [["suave", 0.60], ["fraco", 0.50], ["perigo", 0.42], ["aviso", 0.42], ["ok", 0.42]] as const) {
+          const fg = misturarSrgb(tokens[`--spro-${papel}`]!, texto, fracao);
+          const fundosProjetos = [...superficies, ...camadasDoTom(tokens).flatMap(f => [
+            misturarSrgb(fg, f, 0.14), misturarSrgb(tokens["--spro-perigo"]!, f, 0.09),
+          ])];
+          const pior = Math.min(...fundosProjetos.map(f => contraste(fg, f)));
+          menorProjetos = Math.min(menorProjetos, pior);
+          if (pior < 4.5) falhasProjetos.push(`${esq}/${fundo.cor}/${paleta.cor}/${papel}: ${pior.toFixed(3)}`);
+        }
       }
     }
     const cfg = normalizarConfig({ ...CONFIG_PADRAO, ativo: true, modo: esq, paleta: "vinho" });
@@ -143,6 +156,7 @@ export function verificarTema(): void {
   }
   checar(`Grade: ${casosGrade} combinacoes, textos e semantica >= 4,5:1 (minimo ${menorGrade.toFixed(2)})`, falhasGrade.length === 0, falhasGrade.slice(0, 20));
   checar(`Dialogos: ${casosGrade} combinacoes >= 4,5:1 (minimo ${menorDialogos.toFixed(2)})`, falhasDialogos.length === 0, falhasDialogos.slice(0, 20));
+  checar(`Projetos: ${casosGrade} combinacoes >= 4,5:1 (minimo ${menorProjetos.toFixed(2)})`, falhasProjetos.length === 0, falhasProjetos.slice(0, 20));
 }
 
 export async function verificarTemaNosPaineis(): Promise<void> {

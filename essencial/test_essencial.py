@@ -436,8 +436,9 @@ class TestBrowser(unittest.TestCase):
             bundle = (ROOT / bundle_path).read_text(encoding='utf-8')
             self.assertIn('--spro-modal-perigo-rotulo', bundle, bundle_path)
             own = (source / css_path).read_text(encoding='utf-8') if css_path else balloon_css
-            hosts.append({'name': name, 'css': common + '\n' + own + '\n' + shared,
-                          'markup': markup})
+            # O balão concatena base + correção compartilhada + CSS próprio; os diálogos usam base + próprio + correção.
+            styles = (common, own, shared) if css_path else (common, shared, own)
+            hosts.append({'name': name, 'css': '\n'.join(styles), 'markup': markup})
         setup = '''({modo, active, hosts}) => {
             document.body.style.background = modo === 'escuro' ? '#141619' : '#f3f4f7';
             for (const spec of hosts) {

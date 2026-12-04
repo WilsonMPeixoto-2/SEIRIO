@@ -83,12 +83,21 @@ jobs:
         run: |
           python essencial/assemble.py --atualizado dist \
             --base sei-pro-rio-5.0.5.zip \
-            --legacy essencial/legacy/SEI_RIO_ESSENCIAL_1_3.zip \
             --out "$RUNNER_TEMP/montagem" \
             --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_2.zip"
           python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_2.zip" "$RUNNER_TEMP/instalar"
           diff -r "$RUNNER_TEMP/montagem" "$RUNNER_TEMP/instalar"
           diff -r essencial/overlay "$RUNNER_TEMP/instalar/essencial"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from essencial.assemble import ATUALIZACAO_BUILD_PATHS
+
+          raiz = Path(os.environ["RUNNER_TEMP"]) / "instalar"
+          for rel in ATUALIZACAO_BUILD_PATHS:
+              assert (Path("dist") / rel).read_bytes() == (raiz / rel).read_bytes(), f"Bundle diferente do recompilado: {rel}"
+          print(f"Paridade de {len(ATUALIZACAO_BUILD_PATHS)} saidas recompiladas confirmada")
+          PY
           find "$RUNNER_TEMP/instalar" -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -P 4 -n1 node --check
       - name: Validar regressões e carregar o ZIP no Chromium
         working-directory: ${{ runner.temp }}/trabalho
