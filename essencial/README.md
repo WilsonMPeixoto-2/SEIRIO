@@ -1,22 +1,21 @@
-# SEI.RIO Essencial 1.4.1
+# SEI.RIO Essencial 1.4.2
 
-Versão estável do projeto SEI.RIO Essencial, baseada no SEI Pro Lab para uso com o SEI.Rio. O pacote inclui login, editor, árvore e ordenação de processos, operações em lote, ferramentas de PDF e Assistente de IA.
+Versão estável do projeto SEI.RIO Essencial, baseada no SEI Pro Lab para uso com o SEI.Rio. O pacote inclui login, editor, árvore e ordenação de processos, operações em lote, ferramentas de PDF, Estilo Avançado com contraste WCAG 2.1 AA e Assistente de IA.
 
-## O que mudou na 1.4.1
+## O que mudou na 1.4.2
 
-- **Anexos em PDF.** A árvore abre o anexo no visualizador do SEI. **Enviar ao processo** seleciona a aba de processo usada mais recentemente e reconhece **Externo** no filtro **Mais usados**. Se o processo mudar durante o envio, a extensão interrompe a operação. PDF.js 6.5.438 e pdf-lib 2.11.1 processam os arquivos localmente.
-- **Login municipal.** O olho aberto oferece **Mostrar senha**. O olho riscado oferece **Ocultar senha**. O próprio campo de senha continua disponível para o preenchimento do navegador.
-- **Grade do Controle.** A versão inclui o CSV completo com 21 colunas e as melhorias do Quadro do SEI Pro.
-- **Recursos opcionais.** Em **Configurações**, é possível ativar os avisos de atribuição, a Base de Conhecimento em pastas e a proteção contra abas de sessões anteriores. O aviso solicita as permissões de notificação e de detecção de ociosidade.
-- **Compatibilidade.** O formulário com **Número** e **Nome na Árvore** lado a lado preserva a largura nativa. A extensão usa jQuery 4.1.0 e TableSorter 2.32.0. Os módulos foram preparados para TypeScript 7.0.2.
-- **Assistente de IA.** Mantém a abertura pelo menu e pelo editor. O Gemini 4 Hydrogen é sugerido ao selecionar o Google. O uso de um provedor exige configuração pelo usuário e depende da autorização para os dados tratados.
+- **Contraste e coerência visual (WCAG 2.1 AA).** Corrigido o texto quase invisível (`1,03:1`) na caixa do menu do SEI 5, as abas jQuery UI (`.ui-tabs` / `.ui-state-active`) e Bootstrap (`.nav-tabs` / `.nav-pills`), os menus suspensos Chosen, os links em linhas selecionadas/marcadas (`infraTrSelecionada` / `infraTrMarcada`) e os placeholders de formulários e pesquisa rápida. O algoritmo OKLCH agora garante contraste mínimo **≥ 4,5:1** em todas as paletas prontas e cores livres, nos modos Claro e Escuro.
+- **Documentos no modo escuro e overlays municipais.** Corrigido o botão **Ver original** (especificidade sobre `[data-spro-papel]` para restaurar papel branco com texto preto em `21:1`) e o remapeamento de texto sobre células coloridas. Os painéis do editor (`editor.css`), da ordenação na árvore (`tree.css`) e do ícone do Assistente (`ai.css`) acompanham automaticamente os tokens do tema escolhido.
+- **Eliminação de conflitos e drift de build.** O módulo `estilo-avancado` (`js/init_estilo.js` e `js/estilo-avancado/opcoes.js`) passa a ser recompilado e empacotado junto aos demais módulos, e o motor legado `seiSlim` / `colorSlimPro` deixa de interferir quando o Estilo Avançado está ativo.
+- **Estabilidade jQuery 4 e service worker MV3.** Removidas as chamadas legadas restantes de `$.isArray` (`citacao.js`) e `$.isNumeric` (`sei-pro-atividades.js`); notificação de rotinas usa ícone PNG (`icons/lab/icon-128.png`) e a página de instalação/atualização aponta para as releases do SEI.RIO Essencial.
+- **Base preservada da 1.4.1.** Mantidos login municipal com ícones olho aberto/riscado (Lucide), PDF.js 6.5.438 + pdf-lib 2.11.1, envio ao processo com proteção de destino, Grade do Controle com CSV de 21 colunas, recursos opcionais e compatibilidade com SEI 5.0.6.
 
 ## Instalar no Chrome
 
-1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_1.zip** em uma pasta permanente.
+1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_2.zip** em uma pasta permanente.
 2. Em `chrome://extensions/`, desative as cópias anteriores do SEI Pro ou do Essencial e ative o modo do desenvolvedor.
 3. Use **Carregar sem compactação** e selecione a pasta do `manifest.json`. Abra uma nova aba do SEI.Rio.
-4. Para retornar à versão anterior, desative a 1.4.1 e reative a extensão que já estava instalada.
+4. Para retornar à versão anterior, desative a 1.4.2 e reative a extensão que já estava instalada.
 
 A instalação em outro caminho pode gerar um ID diferente no Chrome. As preferências locais da instalação anterior podem exigir nova configuração.
 
@@ -26,9 +25,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no quadro de vi
 
 ## Fonte e validação
 
-O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_1.md)
+O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_2.md)
 
-O GitHub Actions registra a verificação do pacote, os testes de regressão e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A validação em sessão institucional depende do ambiente da unidade.
+O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A validação em sessão institucional depende do ambiente da unidade.
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
@@ -46,16 +45,16 @@ manifest = json.loads(path.read_text())
 add_municipal_features(manifest)
 path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 PY
-for module in sei-comum ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
+for module in sei-comum estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
   npm ci --prefix "$module" --ignore-scripts
 done
-for module in ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
+for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
   node "$module/build.mjs"
 done
 python essencial/assemble.py --atualizado dist \
   --base sei-pro-rio-5.0.5.zip \
   --legacy essencial/legacy/SEI_RIO_ESSENCIAL_1_3.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_1.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_2.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 python essencial/test_essencial.py instalar --atualizado

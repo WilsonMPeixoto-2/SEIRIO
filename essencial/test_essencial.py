@@ -20,13 +20,23 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.3', '1.4.1 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.4', '1.4.2 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
                 'js/init_aviso_atribuicao.js', 'js/init_base_conhecimento.js', 'js/protecao-sessao.js',
             }.issubset(scripts))
             self.assertNotIn('js/lib/jquery-3.4.1.min.js', scripts)
+            self.assertNotIn('$.isArray(', (ROOT / 'js/modules/editor/citacao.js').read_text(encoding='utf-8'))
+            self.assertNotIn('validation: $.isNumeric', (ROOT / 'js/sei-pro-atividades.js').read_text(encoding='utf-8'))
+            bg = (ROOT / 'background.js').read_text(encoding='utf-8')
+            self.assertIn('icons/lab/icon-128.png', bg)
+            self.assertNotIn('botpro_icon.svg', bg)
+            self.assertNotIn('https://seipro.app/', bg)
+            self.assertIn("hasAttribute('data-spro-estilo2')", (ROOT / 'js/sei-pro-all.js').read_text(encoding='utf-8'))
+            estilo = (ROOT / 'js/init_estilo.js').read_text(encoding='utf-8')
+            self.assertIn('fundoClaro', estilo)
+            self.assertIn('.ui-state-active', estilo)
         elif FINAL:
             self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
         elif MODERNIZED:
@@ -213,5 +223,161 @@ class TestBrowser(unittest.TestCase):
         outer.set_content(f'<div id="divArvoreAcoes"><a href="{signed}" target="ifrVisualizacao">Ordenar</a></div><iframe id="ifrVisualizacao" name="ifrVisualizacao"></iframe>')
         frame.evaluate('window.dispatchEvent(new Event("focus"))'); f.get_by_role('button',name='Ordenar documentos').click()
         self.assertEqual(outer.locator('#ifrVisualizacao').get_attribute('src'),signed);self.assertIsNone(self.page.locator('#ifrConteudoVisualizacao').get_attribute('src'))
+
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
+    def test_estilo_avancado_contrast_across_palettes(self):
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head><body>
+          <nav id="navInfraBarraNavegacao">
+            <div id="divInfraBarraSistemaPadrao" class="infraCorBarraSistema">
+              <div id="divInfraBarraSistemaPadraoE"><span>SEI.Rio</span></div>
+              <input id="txtPesquisaRapida" type="search" placeholder="Pesquisar processo">
+              <span class="infraAcaoBarraConjugada"><a class="infraAcaoBarraConjugada">Lupa</a></span>
+            </div>
+          </nav>
+          <div id="divInfraAreaTelaE" class="divInfraAreaTelaE">
+            <div id="divInfraPesquisarMenu"><input id="txtInfraPesquisarMenu" type="search" placeholder="Pesquisar no menu"></div>
+            <div id="menuBoxSei5" style="background-color:#f5f6f7;color:#000"><span>Aplicativo SEI</span></div>
+            <ul id="infraMenu">
+              <li><a id="menuItem" href="#m1"><span>Controle de Processos</span></a></li>
+              <li><a id="menuAtivo" class="infraMenuSelecionado" href="#m2"><span>Iniciar Processo</span></a></li>
+            </ul>
+          </div>
+          <main id="divInfraAreaTelaD">
+            <div class="ui-tabs ui-widget ui-widget-content">
+              <ul class="ui-tabs-nav ui-widget-header">
+                <li class="ui-state-default"><a id="uiTabDefault" class="ui-tabs-anchor" href="#t1">Aba Inativa</a></li>
+                <li class="ui-tabs-active ui-state-active"><a id="uiTabActive" class="ui-tabs-anchor" href="#t2"><i id="uiTabIcon">★</i>Aba Ativa</a></li>
+              </ul>
+            </div>
+            <ul class="nav nav-tabs"><li class="nav-item"><a id="bsTabActive" class="nav-link active" href="#b1">Aba BS</a></li></ul>
+            <ul class="nav nav-pills"><li class="nav-item"><a id="bsPillActive" class="nav-link active" href="#b2">Pill BS</a></li></ul>
+            <table class="infraTable">
+              <tbody>
+                <tr class="infraTrSelecionada"><td><a id="linkSel" class="ancoraPadraoAzul" href="#p1">00001/2026</a></td></tr>
+                <tr class="infraTrMarcada"><td><a id="linkMarc" class="ancoraPadraoAzul" href="#p2">00002/2026</a></td></tr>
+              </tbody>
+            </table>
+            <input id="campoForm" class="infraText" type="text" placeholder="Digite o assunto">
+            <div id="sr-editor-panel">
+              <div class="sr-brand"><strong>Editor de documentos</strong><span>Ferramentas</span></div>
+              <div class="sr-modes"><button id="edBtnAtivo" type="button" aria-pressed="true">Essenciais</button></div>
+              <input id="edBusca" type="search" placeholder="Buscar ferramentas">
+            </div>
+            <div id="sr-tree-order-panel">
+              <button id="sr-tree-order-button" type="button">Ordenar documentos</button>
+              <span id="sr-tree-order-hint">Alterar a sequência na árvore do processo.</span>
+            </div>
+          </main>
+        </body></html>'''
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
+        palettes = [
+            ('sei-pro', '#1f5fbf'), ('floresta', '#1f7a4d'), ('ambar', '#a85d00'),
+            ('turquesa', '#0a7c86'), ('vinho', '#8a2a43'), ('livre', '#facc15'), ('livre', '#22d3ee'),
+        ]
+        contrast_fn = '''() => {
+          const parse = (c) => {
+            const m = String(c || '').match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
+            return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : [0, 0, 0, 0];
+          };
+          const over = (fg, bg) => {
+            const a = fg[3];
+            return [fg[0]*a + bg[0]*(1-a), fg[1]*a + bg[1]*(1-a), fg[2]*a + bg[2]*(1-a), 1];
+          };
+          const effectiveBg = (el) => {
+            const chain = [];
+            for (let cur = el; cur; cur = cur.parentElement) chain.push(parse(getComputedStyle(cur).backgroundColor));
+            let acc = [255, 255, 255, 1];
+            for (let i = chain.length - 1; i >= 0; i--) acc = over(chain[i], acc);
+            return acc;
+          };
+          const lum = ([r, g, b]) => {
+            const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+          };
+          const ratio = (fg, bg) => {
+            const c = over(fg, bg);
+            const l1 = lum(c), l2 = lum(bg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          };
+          const ids = [
+            ['#menuBoxSei5 span', null], ['#menuItem span', null], ['#menuAtivo', null],
+            ['#uiTabDefault', null], ['#uiTabActive', null], ['#uiTabIcon', null],
+            ['#bsTabActive', null], ['#bsPillActive', null],
+            ['#linkSel', null], ['#linkMarc', null],
+            ['#txtPesquisaRapida', '::placeholder'], ['#txtInfraPesquisarMenu', '::placeholder'],
+            ['#campoForm', '::placeholder'], ['#edBusca', '::placeholder'],
+            ['#edBtnAtivo', null], ['#sr-tree-order-button', null], ['#sr-tree-order-hint', null],
+          ];
+          const out = {};
+          for (const [sel, pseudo] of ids) {
+            const el = document.querySelector(sel);
+            const bg = effectiveBg(el);
+            const fg = parse(getComputedStyle(el, pseudo).color);
+            out[sel + (pseudo || '')] = Number(ratio(fg, bg).toFixed(2));
+          }
+          return out;
+        }'''
+        for modo in ('claro', 'escuro'):
+            for paleta, cor in palettes:
+                self.page.goto(url)
+                self.page.add_style_tag(path=ROOT / 'css' / 'jquery-ui.css')
+                self.page.add_style_tag(path=ROOT / 'css' / 'sei-pro.css')
+                self.page.add_style_tag(path=asset('editor.css'))
+                self.page.add_style_tag(path=asset('tree.css'))
+                cfg = {'versao': 1, 'ativo': True, 'modo': modo, 'paleta': paleta, 'corBarra': cor, 'escurecerDocumentos': True}
+                self.page.evaluate(
+                    '''(cfg) => {
+                        localStorage.setItem("spro_tema_cache", JSON.stringify(cfg));
+                        window.chrome = {
+                            storage: {
+                                sync: { get: async () => ({ spro_tema: cfg }), set: async () => {} },
+                                onChanged: { addListener: () => {}, removeListener: () => {} },
+                            },
+                        };
+                    }''',
+                    cfg,
+                )
+                self.page.add_script_tag(path=ROOT / 'js' / 'init_estilo.js')
+                self.page.wait_for_selector('html[data-spro-tema-ativo]')
+                ratios = self.page.evaluate(contrast_fn)
+                failures = {k: v for k, v in ratios.items() if v < 4.5}
+                self.assertEqual(failures, {}, f'Falha de contraste em {modo}/{paleta} ({cor}): {failures}')
+
+        doc_url = 'https://fixture.invalid/sei/controlador.php?acao=documento_visualizar&id_documento=1'
+        self.context.route(doc_url, lambda route: route.fulfill(
+            content_type='text/html; charset=utf-8',
+            body='<!doctype html><html><body><p style="background-color:#ffff00;color:#808000">Texto</p></body></html>',
+        ))
+        self.page.goto(doc_url)
+        doc_cfg = {'versao': 1, 'ativo': True, 'modo': 'escuro', 'paleta': 'sei-pro', 'corBarra': '#1f5fbf', 'escurecerDocumentos': True}
+        self.page.evaluate(
+            '''(cfg) => {
+                localStorage.setItem("spro_tema_cache", JSON.stringify(cfg));
+                window.chrome = {
+                    storage: {
+                        sync: { get: async () => ({ spro_tema: cfg }), set: async () => {} },
+                        onChanged: { addListener: () => {}, removeListener: () => {} },
+                    },
+                };
+            }''',
+            doc_cfg,
+        )
+        self.page.add_script_tag(path=ROOT / 'js' / 'init_estilo.js')
+        btn = self.page.get_by_role('button', name='Ver original')
+        btn.wait_for()
+        self.page.wait_for_selector('p[data-spro-adaptado="f t"]')
+        dark_ratio = self.page.evaluate('''() => {
+            const el = document.querySelector('p[data-spro-adaptado="f t"]');
+            const parse = c => (c.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/) || [0,0,0,0]).slice(1,4).map(Number);
+            const lum = ([r,g,b]) => { const lin = v => { v /= 255; return v <= 0.04045 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }; return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b); };
+            const l1 = lum(parse(getComputedStyle(el).color)), l2 = lum(parse(getComputedStyle(el).backgroundColor));
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }''')
+        self.assertGreaterEqual(dark_ratio, 4.5)
+        btn.click()
+        bg_orig, fg_orig = self.page.evaluate('() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]')
+        self.assertEqual(bg_orig, 'rgb(255, 255, 255)')
+        self.assertEqual(fg_orig, 'rgb(0, 0, 0)')
 
 if __name__=='__main__': unittest.main(verbosity=2)

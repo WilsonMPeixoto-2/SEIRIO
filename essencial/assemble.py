@@ -46,6 +46,7 @@ PDF_BUILD_PATHS = (
     'js/sei-pro-agente-editor.js', 'html/agente.html', 'html/fluxos.html', 'css/agente.css',
 )
 ATUALIZACAO_BUILD_PATHS = (
+    'js/init_estilo.js', 'js/estilo-avancado/opcoes.js',
     'js/init_grade_controle.js', 'js/init_aviso_atribuicao.js', 'js/aviso-atribuicao-bg.js',
     'js/init_base_conhecimento.js', 'js/base-conhecimento/pagina.js', 'html/options.js',
 )
@@ -126,11 +127,12 @@ def copy_checked_vendor(out, files):
         (out / destination).write_bytes(content)
 
 
-def update_libraries(out, final):
-    copy_checked_vendor(out, UPDATED_LIBRARIES)
+def update_libraries(out, final, atualizado=False):
+    libs = {k: v for k, v in UPDATED_LIBRARIES.items() if not (atualizado and k == 'jquery.min.js')}
+    copy_checked_vendor(out, libs)
     licenses = out / 'licenses' / 'essencial'
     licenses.mkdir(parents=True, exist_ok=True)
-    projects = ['dompurify', 'jquery', 'jszip']
+    projects = ['dompurify', 'jszip'] if atualizado else ['dompurify', 'jquery', 'jszip']
     if final:
         copy_checked_vendor(out, JQUERY_UI_FILES)
         for color, expected_sha in JQUERY_UI_ICONS.items():
@@ -216,9 +218,39 @@ def install_updates(out, manifest, dist):
           '    });')
     patch(out, 'js/init_db.js', JQUERY_ANTIGO, JQUERY_NOVO)
     for name in ('sei-functions-pro.js', 'sei-pro.js', 'sei-pro-arvore.js',
-                 'sei-pro-atividades.js', 'sei-pro-projetos.js'):
+                 'sei-pro-atividades.js', 'sei-pro-projetos.js', 'modules/editor/citacao.js'):
         path = out / 'js' / name
         write(path, path.read_text(encoding='utf-8').replace('$.isArray(', 'Array.isArray('))
+    atividades = out / 'js' / 'sei-pro-atividades.js'
+    ativ_txt = atividades.read_text(encoding='utf-8')
+    if ativ_txt.count('validation: $.isNumeric,') != 7:
+        raise ValueError(f"Contagem inesperada de $.isNumeric em sei-pro-atividades.js: {ativ_txt.count('validation: $.isNumeric,')}")
+    write(atividades, ativ_txt.replace(
+        'validation: $.isNumeric,',
+        'validation: function (v) { return !isNaN(parseFloat(v)) && isFinite(v); },',
+    ))
+    patch(
+        out, 'js/sei-pro-all.js',
+        "    $(typeof isNewSEI !== 'undefined' && isNewSEI && localStorage.getItem('seiSlim') ? '#divInfraBarraSistemaPadraoD' : '#divInfraBarraSistemaD').prepend(htmlDarkMode);",
+        "    if (!estilo2) $(typeof isNewSEI !== 'undefined' && isNewSEI && localStorage.getItem('seiSlim') ? '#divInfraBarraSistemaPadraoD' : '#divInfraBarraSistemaD').prepend(htmlDarkMode);",
+    )
+    patch(
+        out, 'js/sei-pro-all.js',
+        "        if (sessionStorageRestorePro('seiSlim_openBox')) { \n"
+        "            openStyleBoxSlimPro();\n"
+        "        }\n"
+        "        if (getOptionsPro('colorSlimPro')) {\n"
+        "            setColorSlimPro(getOptionsPro('colorSlimPro'));\n"
+        "        }",
+        "        if (!document.documentElement.hasAttribute('data-spro-estilo2')) {\n"
+        "            if (sessionStorageRestorePro('seiSlim_openBox')) { \n"
+        "                openStyleBoxSlimPro();\n"
+        "            }\n"
+        "            if (getOptionsPro('colorSlimPro')) {\n"
+        "                setColorSlimPro(getOptionsPro('colorSlimPro'));\n"
+        "            }\n"
+        "        }",
+    )
     patch(out, 'js/sei-legis.js', '$.isNumeric(textSearch[0].toString().charAt(0))',
           r'/^\d$/.test(textSearch[0].toString().charAt(0))')
     patch(out, 'js/sei-functions-pro.js', '$.trim(lines[i])', 'String(lines[i] ?? "").trim()')
@@ -232,6 +264,22 @@ def install_updates(out, manifest, dist):
          'lerHtmlPro(\'<div>\' + String(texto).replace(/<[^>]*>/g, \' \') + \'</div>\').text().trim()'),
     ]:
         patch(out, 'js/sei-pro.js', old, new)
+    patch(
+        out, 'background.js',
+        'iconUrl: browser.runtime.getURL("icons/menu/botpro_icon.svg"),',
+        'iconUrl: browser.runtime.getURL("icons/lab/icon-128.png"),',
+    )
+    patch(
+        out, 'background.js',
+        '    if (details.reason == "install") {\n'
+        '      browser.tabs.create({ url: "https://seipro.app/" });\n'
+        '    } else if (item.CheckTypes == undefined || item.CheckTypes.indexOf("hidemsgupdate") == -1) {\n'
+        '      browser.tabs.create({ url: "https://seipro.app/pages/HISTORICO.html" + conviteDeAvaliacao(details.previousVersion) });\n'
+        '    }',
+        '    if (details.reason == "install" || item.CheckTypes == undefined || item.CheckTypes.indexOf("hidemsgupdate") == -1) {\n'
+        '      browser.tabs.create({ url: "https://github.com/WilsonMPeixoto-2/sei-pro/releases/latest" });\n'
+        '    }',
+    )
     background = out / 'background.js'
     write(background, 'importScripts("js/aviso-atribuicao-bg.js");\n' + background.read_text(encoding='utf-8'))
     add_municipal_features(manifest)
@@ -256,19 +304,22 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         if z.testzip(): raise ValueError('ZIP legado danificado')
         files={name:z.read(name).decode('utf-8') for name in ['login.js','login.css','editor.js','editor.css','tree.js','tree.css']}
     if atualizado:
-        files['login.js'] = (VENDOR_DIR.parent / 'overlay' / 'login.js').read_text(encoding='utf-8')
+        for overlay_name in ('login.js', 'editor.css', 'tree.css', 'ai.css'):
+            files[overlay_name] = (VENDOR_DIR.parent / 'overlay' / overlay_name).read_text(encoding='utf-8')
     overlay=out/'essencial';overlay.mkdir()
     # Login keeps the recovered exact field conversion; original init_pwd excluded only in municipal login.
     # Restore the AI entrypoint while retaining the existing editor controls and listeners.
-    files['editor.css']=unique(files['editor.css'], '/* Confirmed SEI-Pro 3.8 AI entry points: visual suppression only. */\n.getPlataformAIButtom,.iconPro_agenteia,#iconAIActions,#seiProAgenteMenu,li:has(> #seiProAgenteMenu){display:none!important;}\n','/* SEI.RIO Essencial: o Assistente de IA original permanece visível. */\n')
+    if not atualizado:
+        files['editor.css']=unique(files['editor.css'], '/* Confirmed SEI-Pro 3.8 AI entry points: visual suppression only. */\n.getPlataformAIButtom,.iconPro_agenteia,#iconAIActions,#seiProAgenteMenu,li:has(> #seiProAgenteMenu){display:none!important;}\n','/* SEI.RIO Essencial: o Assistente de IA original permanece visível. */\n')
     files['editor.js']=unique(files['editor.js'],'Exibir todas as ferramentas complementares, exceto IA','Exibir todas as ferramentas complementares')
     # The AI button remains unfiltered, with native handler. Filters are independent from the permanent tree control.
     files['tree.js']=unique(files['tree.js'],"tree.before(p); panel=p; button=b; hint=h;","const anchor=tree.closest('form#frmArvore,form[name=\"frmArvore\"]')||tree; anchor.before(p); panel=p; button=b; hint=h;")
     files['tree.js']=unique(files['tree.js'],"if (!panel?.isConnected || panel.parentNode !== tree.parentNode || panel.nextElementSibling !== tree) { panel?.remove(); create(tree); }","const anchor=tree.closest('form#frmArvore,form[name=\"frmArvore\"]')||tree;\n    if (!panel?.isConnected || panel.parentNode !== anchor.parentNode || !(panel.compareDocumentPosition(anchor)&Node.DOCUMENT_POSITION_FOLLOWING)) { panel?.remove(); create(tree); }")
     files['tree.js']=unique(files['tree.js'],"!u.searchParams.get('infra_hash')","!/^([a-f0-9]{64,192})$/i.test(u.searchParams.get('infra_hash') || '')")
     # Remove animation/mascot only from the original AI icon. Preserve useful status badges, events and other modules.
-    mask=quote(SVG.replace('#64748b','#000').strip(),safe='')
-    files['ai.css']=f'''/* Ícone monocromático, sem mascote. Somente a apresentação do comando original. */
+    if not atualizado:
+        mask=quote(SVG.replace('#64748b','#000').strip(),safe='')
+        files['ai.css']=f'''/* Ícone monocromático, sem mascote. Somente a apresentação do comando original. */
 .getPlataformAIButtom .sr-assistente-icone,.getPlataformAIButtom .cke_button__openai_icon{{display:inline-block!important;width:18px!important;height:18px!important;min-width:18px!important;flex:none; background:currentColor!important; color:#64748b!important;mask:url("data:image/svg+xml,{mask}") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,{mask}") center/contain no-repeat;}}
 .getPlataformAIButtom .sr-assistente-icone::before{{content:none!important;}}
 #seiProAgenteMenu > svg{{width:18px;height:18px;}}
@@ -297,15 +348,15 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         patch(out,'js/agente/painel.js','modeloPadrao:"gemini-2.5-flash"','modeloPadrao:"gemini-4-hydrogen"')
     m=json.loads((out/'manifest.json').read_text());m['name']='SEI.RIO Essencial (SEI Pro Lab)';m['short_name']='SEI Pro Lab';m['version_name']='1.4 RC2 (núcleo 3.9.5)'
     if modernizar or final:
-        update_libraries(out, final)
+        update_libraries(out, final, atualizado=atualizado)
         m['version'] = '3.9.5.2' if final else '3.9.5.1'
         m['version_name'] = '1.4 (núcleo 3.9.5)' if final else '1.4 RC3 (núcleo 3.9.5)'
     if final:
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m, pdf_dist)
-        m['version'] = '3.9.5.3'
-        m['version_name'] = '1.4.1 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.4'
+        m['version_name'] = '1.4.2 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -329,7 +380,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.1 ').replace('essencial-1.4\n', 'essencial-1.4.1\n')
+            source_note = source_note.replace('1.4 ', '1.4.2 ').replace('essencial-1.4\n', 'essencial-1.4.2\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')

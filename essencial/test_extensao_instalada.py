@@ -86,7 +86,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.3' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.4' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -196,6 +196,39 @@ class InstalledExtension(unittest.TestCase):
         pdf_assets = ROOT / 'vendor/ferramentas-pdf/pdfjs'
         self.assertIn(b'6.5.438', (pdf_assets / 'pdf.worker.min.mjs').read_bytes())
         self.assertFalse(any((pdf_assets / 'wasm').glob('quickjs-eval.*')))
+
+    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.2')
+    def test_estilo_avancado_options_and_menu_contrast_in_mv3(self):
+        self.page.goto(self.origin + '/html/options.html')
+        aparencia = self.page.locator('#secao-aparencia')
+        expect(aparencia).to_be_visible()
+        aparencia.get_by_role('switch', name='Ativar o Estilo Avançado').check()
+        aparencia.get_by_role('radio', name='Claro').click()
+        aparencia.get_by_role('button', name='Âmbar').click()
+        expect(aparencia.get_by_role('button', name='Âmbar')).to_have_attribute('aria-pressed', 'true')
+        self.page.wait_for_function(
+            """async () => {
+                const { spro_tema } = await chrome.storage.sync.get('spro_tema');
+                return !!(spro_tema && spro_tema.ativo === true && spro_tema.modo === 'claro' && spro_tema.paleta === 'ambar');
+            }""",
+            timeout=10000,
+        )
+        url = f'{CONTROL}?acao=procedimento_controlar'
+        self.html_fixture(url, """
+            <div id="divInfraAreaTelaE" class="divInfraAreaTelaE">
+              <div id="menuApp" style="background-color:#f5f6f7;color:#000"><span>Aplicativo SEI</span></div>
+            </div>
+        """)
+        self.page.goto(url)
+        expect(self.page.locator('html[data-spro-tema-ativo]')).to_have_count(1)
+        fg, bg = self.page.evaluate("""() => {
+            const el = document.querySelector('#menuApp span');
+            const box = document.querySelector('#menuApp');
+            return [getComputedStyle(el).color, getComputedStyle(box).backgroundColor];
+        }""")
+        self.assertEqual(fg, 'rgb(27, 31, 36)')
+        self.assertEqual(bg, 'rgb(246, 247, 249)')
+        self.assertEqual(self.errors, [])
 
 
 if __name__ == '__main__':
