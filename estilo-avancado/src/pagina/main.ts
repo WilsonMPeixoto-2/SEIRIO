@@ -58,7 +58,7 @@ if (!global.__seiProEstilo2) {
     if (!cfg) return;
     sincronizarInterruptor();
     const sistemaEscuro = consulta?.matches ?? false;
-    aplicarTema(document, cfg, sistemaEscuro, `${baseCss}\n${cascaCss}\n${controlesCss}\n${iconesCss}`);
+    aplicarTema(document, cfg, sistemaEscuro, `${baseCss}\n${cascaCss}\n${controlesCss}\n${iconesCss}`, ehDocumentoDeLeitura);
     // O documento de leitura ganha o visual de papel sobre uma tela cinza (o CSS fica em controles.css).
     if (ehDocumentoDeLeitura && cfg.ativo) document.documentElement.setAttribute("data-spro-papel", "");
     else document.documentElement.removeAttribute("data-spro-papel");

@@ -19,7 +19,9 @@ const LOTE = 400;
 const CANDIDATOS = "[style],[bgcolor],[color],font,td,th,table";
 const IGNORADOS = new Set(["IMG", "CANVAS", "SVG", "IFRAME", "EMBED", "OBJECT", "VIDEO", "SCRIPT", "STYLE", "LINK"]);
 
+// O remapeamento de cores e o botão são recursos da tela, não da impressão.
 const REGRAS = `
+@media screen {
 :root[data-spro-tema="escuro"]:not([${ATRIBUTO_ORIGINAL}]) [${ATRIBUTO_ADAPTADO}~="t"] { color: var(${VAR_TEXTO}) !important; }
 :root[data-spro-tema="escuro"]:not([${ATRIBUTO_ORIGINAL}]) [${ATRIBUTO_ADAPTADO}~="f"] { background-color: var(${VAR_FUNDO}) !important; }
 :root[data-spro-tema-ativo][data-spro-papel][${ATRIBUTO_ORIGINAL}],
@@ -33,6 +35,8 @@ const REGRAS = `
   border: 1px solid var(--spro-borda-forte); border-radius: var(--spro-raio, 8px); cursor: pointer; box-shadow: var(--spro-sombra-2); }
 [${MARCA_BOTAO}]:hover { background: var(--spro-destaque); color: var(--spro-destaque-texto); }
 [${MARCA_BOTAO}][aria-pressed="true"] { outline: 2px solid var(--spro-destaque); }
+}
+@media print { [${MARCA_BOTAO}] { display: none !important; } }
 `;
 
 export interface OpcoesRemapeamento {

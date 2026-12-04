@@ -86,7 +86,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.6' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.7' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -197,7 +197,7 @@ class InstalledExtension(unittest.TestCase):
         self.assertIn(b'6.5.438', (pdf_assets / 'pdf.worker.min.mjs').read_bytes())
         self.assertFalse(any((pdf_assets / 'wasm').glob('quickjs-eval.*')))
 
-    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.4')
+    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.5')
     def test_estilo_avancado_options_and_menu_contrast_in_mv3(self):
         self.page.goto(self.origin + '/html/options.html')
         aparencia = self.page.locator('#secao-aparencia')
