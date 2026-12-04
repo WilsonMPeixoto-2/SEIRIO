@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SEI.RIO — Acesso Legível",
+  "short_name": "Acesso SEI",
+  "version": "1.3.0",
+  "description": "Olho para mostrar ou ocultar a senha e suporte ao preenchimento do Chrome no login do SEI.Rio.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://prefeitura.sei.rio/sip/login.php",
+        "https://prefeitura.sei.rio/sip/login.php?*"
+      ],
+      "js": ["login.js"],
+      "css": ["login.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

@@ -9,6 +9,8 @@
 
 A extensão completa do projeto para o SEI.Rio está em [Releases](https://github.com/WilsonMPeixoto-2/sei-pro/releases/latest). Consulte as [instruções de instalação e montagem](essencial/README.md) e o [registro da versão 1.4.3](docs/continuity/SEI_RIO_ESSENCIAL_1_4_3.md).
 
+Para usar apenas as melhorias de login e o preenchimento do Chrome, consulte a [extensão independente SEI.RIO — Acesso Legível](acesso-legivel/README.md).
+
 ## Como começar?
 
 Instale a extensão para seu navegador preferido:

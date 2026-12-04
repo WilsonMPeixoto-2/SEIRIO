@@ -1,0 +1,56 @@
+name: Validar SEI.RIO Acesso Legível
+
+on:
+  push:
+    branches: ['acesso-legivel-*', sei-rio-essencial-1-4]
+    paths:
+      - 'acesso-legivel/**'
+      - 'essencial/overlay/login.js'
+      - 'essencial/overlay/login.css'
+      - 'essencial/requirements-test.txt'
+      - 'essencial/vendor/lucide-LICENSE.txt'
+      - 'LICENSE.txt'
+      - '.github/workflows/validate-acesso-legivel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-login:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Montar o ZIP instalável
+        shell: bash
+        run: |
+          zip="$RUNNER_TEMP/acesso/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip"
+          python acesso-legivel/assemble.py --zip "$zip"
+          python acesso-legivel/assemble.py --zip "$RUNNER_TEMP/rebuild.zip"
+          cmp "$zip" "$RUNNER_TEMP/rebuild.zip"
+          unzip -tq "$zip"
+          node --check essencial/overlay/login.js
+      - name: Instalar o Chromium e testar a extensão
+        shell: bash
+        run: |
+          python -m pip install -r essencial/requirements-test.txt
+          python -m playwright install --with-deps chromium
+          output="$RUNNER_TEMP/acesso"
+          python acesso-legivel/test_login.py "$output/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip" 2>&1 | tee "$output/TESTES_LOGIN.log"
+      - name: Conferir SHA-256
+        shell: bash
+        working-directory: ${{ runner.temp }}/acesso
+        run: |
+          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: SEI-RIO-Acesso-Legivel-1.3.0
+          path: ${{ runner.temp }}/acesso/
+          if-no-files-found: error
