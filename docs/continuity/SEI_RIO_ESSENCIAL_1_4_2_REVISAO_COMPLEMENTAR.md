@@ -13,12 +13,12 @@ Data: 04/12/2026. Base imutável: `9e1e2f9f196a0d8d977ca6fe494b9b124067736f` (PR
 ## Gates
 
 - CI anterior: push 47276804427, PR 47276811433, ambos aprovados em 9e1e2f9; publicação corretamente ignorada. Revisão Codex anterior em 3048784, sem findings registrados; não equivale a revisão deste novo commit.
-- CI desta revisão: a confirmar após o push. Não promover a PR #3 até revisar os resultados.
+- CI desta revisão: [47283843311](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47283843311) **aprovado** no commit `92214b8`. As etapas de build, testes dos 28 módulos, montagem, paridade, regressões, MV3, checksums e upload concluíram com sucesso; publicação ignorada.
 - Versão estável 1.4.1 preservada. Não houve merge, tag, release ou alteração no SEI institucional.
 
 ## Próximos atos
 
-1. Verificar a execução completa de `validate-essencial.yml` desta branch e os novos testes, inclusive paridade byte a byte.
+1. Concluído: verificar `validate-essencial.yml`, novos testes e paridade byte a byte no commit de implementação.
 2. Avaliar regressões legadas jQuery com fixtures que realmente executem os fluxos afetados, sem habilitar rede.
 3. Homologar em ambiente institucional autorizado: login/autofill, editor, blocos de assinatura, prazos, pesquisa, aviso de atribuição, PDF.js e árvore. Não usar processos reais para teste de mutação; preferir ambiente de homologação e documentos sintéticos.
 4. Só depois avaliar integração na PR #3 e eventual promoção estável conforme autorização.
@@ -28,4 +28,10 @@ Data: 04/12/2026. Base imutável: `9e1e2f9f196a0d8d977ca6fe494b9b124067736f` (PR
 - O arquivo versionado `essencial/vendor/jquery-migrate-4.0.2.min.js` contém implementações de compatibilidade para `$.type`, `$.isFunction`, `$.isWindow`, `$.isArray`, `$.isNumeric`, `$.trim`, `$.nodeName` e `$.parseJSON`. Não contém shim explícito de `.size()` ou `.andSelf()`.
 - Busca textual no código da base municipal `cd9d0d31`, em nove arquivos de `dist/js/` (`sei-functions-pro.js`, `sei-pro.js`, `sei-pro-all.js`, `sei-pro-arvore.js`, `sei-pro-atividades.js`, `sei-pro-projetos.js`, `sei-pro-editor.js`, `init_db.js`, `init.js`), não encontrou chamadas literais `.size()`, `.andSelf()`, `.live()` ou `.die()`. Encontrou 14 ocorrências de `$.isArray` nos arquivos sei-pro/arvore/atividades/projetos, mais 1 em sei-functions-pro; 4 de `$.trim`; 7 de `$.isNumeric`, cobertas pelos patches ou pelo Migrate. Trata-se de varredura estática parcial da base, não de prova de execução dos fluxos nem de inventário integral dos plugins.
 - Reexecução local da fixture isolada em Chromium via Playwright: 22/22 pares testados após a proposta de ajuste, mínimo 4,69:1. Antes: 11 pares abaixo de 4,5:1 (claro 5; escuro 6). Não foi executada localmente a extensão MV3 completa. O script da fixture reproduz apenas as declarações de cor selecionadas, não todo o CSS nem o pacote final.
-- Commit de implementação: `92214b8b883c8f8788c7d65a29f90e9246d4cfbd`. A ref da branch foi confirmada no GitHub. CI de push [47283843311](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47283843311) em andamento na última consulta; recuperação da base e geração do pacote técnico concluídas, sem resultado final. A ausência de acesso de rede do ambiente local ao GitHub impede clonar e reproduzir integralmente aqui; o CI é a validação completa prevista.
+- Commit de implementação: `92214b8b883c8f8788c7d65a29f90e9246d4cfbd`. A ref da branch foi confirmada no GitHub. CI de push [47283843311](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47283843311) concluído com sucesso, confirmado por logs e artefatos. A ausência de acesso de rede do ambiente local ao GitHub impede clonar e reproduzir integralmente aqui; o CI é a validação completa prevista.
+
+## Resultado final do CI da implementação
+
+- Build e suítes de 28 módulos: aprovados. Os 16 testes de `test_essencial.py` e os 7 de `test_extensao_instalada.py` terminaram com OK; ambos os novos testes (`test_overlays_use_versioned_files_without_legacy_zip`, `test_grade_shadow_semantic_contrast`) constam nominalmente como aprovados no log do job 144875622850.
+- ZIP instalável: 17.525.194 bytes; SHA-256 `37811e01d3eb94ec39d9f1f7a0ab44b6ecc01e31695362ae0aa53ea97e82dd6a`. Verificação de checksum do instalador e do ZIP técnico passou. [Artefato do CI](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47283843311/artifacts/15817133097) (não é release estável). O commit posterior `afe0764` modifica exclusivamente este documento; a implementação testada permanece idêntica.
+- Limites: o CI ainda fornece a opção histórica `--legacy` por compatibilidade, embora o modo atualizado não a leia; o novo teste exercita a cópia independente. Os modos históricos não foram reconstruídos nesta rodada. O teste de contraste usa CSS real em fixture Shadow DOM e verifica tokens no bundle; não comprova todos os temas, superfícies e fluxos da Grade instalada. CSP do site institucional, autofill, salvamento e permissões em campo continuam pendentes. O CSP de páginas do SEI deve ser distinguido do CSP próprio da extensão MV3 e do seu service worker.
