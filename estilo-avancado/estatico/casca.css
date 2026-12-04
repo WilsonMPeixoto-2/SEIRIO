@@ -237,9 +237,12 @@
   color: var(--spro-suave);
   transition: color var(--spro-dur) var(--spro-curva);
 }
+/* SEI 5: usa a largura disponível e quebra os rótulos entre palavras, não entre letras. */
 :root[data-spro-tema-ativo] #infraMenu li > a > span {
   flex: 1;
   min-width: 0;
+  margin-right: 0;
+  overflow-wrap: normal;
 }
 :root[data-spro-tema-ativo] #infraMenu li > a:hover {
   background-color: var(--spro-fundo-3);

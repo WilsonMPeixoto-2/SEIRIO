@@ -10,7 +10,7 @@ const MARCA_ESTILO = "data-spro-tema-estilo";
  * `data-spro-tema` e `color-scheme`, para controles nativos e barras de rolagem
  * acompanharem. Reaplicar troca o conteúdo; nunca duplica. Tema inativo remove tudo.
  */
-export function aplicarTema(doc: Document, cfg: ConfigTema, sistemaEscuro: boolean, baseCss: string): void {
+export function aplicarTema(doc: Document, cfg: ConfigTema, sistemaEscuro: boolean, baseCss: string, somenteTela = false): void {
   if (!cfg.ativo) {
     removerTema(doc);
     return;
@@ -25,7 +25,12 @@ export function aplicarTema(doc: Document, cfg: ConfigTema, sistemaEscuro: boole
     estilo.setAttribute(MARCA_ESTILO, "");
     (doc.head ?? raiz).appendChild(estilo);
   }
-  const texto = gerarFolha(cfg, esquema, baseCss);
+  const folha = gerarFolha(cfg, esquema, baseCss);
+  // Em documentos de leitura, o tema inteiro é apenas visual. Na impressão,
+  // conserva-se o CSS do documento, sem alterar as cores ou a geometria de origem.
+  const texto = somenteTela
+    ? `@media screen {\n${folha}\n}\n@media print { :root[data-spro-tema-ativo][data-spro-papel] { color-scheme: light !important; } }`
+    : folha;
   if (estilo.textContent !== texto) estilo.textContent = texto;
 
   raiz.setAttribute(ATRIBUTO_ATIVO, "");

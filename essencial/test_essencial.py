@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.6', '1.4.4 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.7', '1.4.5 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -143,6 +143,87 @@ class TestBrowser(unittest.TestCase):
             self.add_library('jquery-migrate-4.0.2.min.js')
         else:
             self.add_library('jquery-3.4.1.min.js')
+
+    @unittest.skipUnless(ATUALIZADO, 'Impressão fiel do documento com tema municipal')
+    def test_document_print_preserves_native_style(self):
+        url = 'https://fixture.invalid/sei/controlador.php?acao=documento_visualizar'
+        html = """<!doctype html><html><head><style>
+          body { margin: 11px; padding: 7px; background: white; color: #223344; }
+          .card { background: #eee; color: #123456; }
+          </style></head><body>
+          <p class="card" id="native">Texto com estilo de origem</p>
+          <table><tr><td id="cell" style="background-color:#cccccc;color:#cc0000">Célula colorida</td></tr></table>
+          </body></html>"""
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
+        self.page.goto(url)
+        snapshot = """() => {
+          const read = sel => {
+            const s = getComputedStyle(document.querySelector(sel));
+            return ['color','backgroundColor','marginTop','paddingTop','maxWidth',
+                    'borderTopWidth','borderTopStyle','boxShadow','borderRadius'].map(k => s[k]);
+          };
+          return ['body','#native','#cell'].map(read);
+        }"""
+        self.page.emulate_media(media='print')
+        baseline = self.page.evaluate(snapshot)
+        self.page.emulate_media(media='screen')
+        self.page.evaluate("""() => {
+          window.chrome = {storage: {
+            sync: {get: async () => ({spro_tema:{ativo:true,modo:'escuro',escurecerDocumentos:true}})},
+            onChanged: {addListener: () => {}, removeListener: () => {}}
+          }};
+        }""")
+        self.page.add_script_tag(path=ROOT / 'js/init_estilo.js')
+        self.page.wait_for_function("""() =>
+          document.documentElement.hasAttribute('data-spro-papel') &&
+          document.documentElement.getAttribute('data-spro-tema') === 'escuro' &&
+          document.querySelector('#cell').hasAttribute('data-spro-adaptado') &&
+          !!document.querySelector('[data-spro-ver-original]')""")
+        screen = self.page.evaluate(snapshot)
+        self.assertNotEqual(screen, baseline)
+        self.assertNotEqual(self.page.evaluate("getComputedStyle(document.body).boxShadow"), 'none')
+        self.assertNotEqual(screen[2][:2], baseline[2][:2])
+        toggle = self.page.locator('[data-spro-ver-original]')
+        self.assertTrue(toggle.is_visible())
+        for original in (False, True):
+            if original:
+                toggle.click()
+                self.assertTrue(self.page.locator('html').get_attribute('data-spro-original') is not None)
+            self.page.emulate_media(media='print')
+            self.assertEqual(self.page.evaluate(snapshot), baseline)
+            self.assertEqual(self.page.evaluate("getComputedStyle(document.documentElement).colorScheme"), 'light')
+            self.assertFalse(toggle.is_visible())
+            self.page.emulate_media(media='screen')
+            self.assertTrue(toggle.is_visible())
+        toggle.click()
+        self.assertEqual(self.page.evaluate(snapshot), screen)
+
+    @unittest.skipUnless(ATUALIZADO, 'Rótulos completos do menu SEI 5')
+    def test_menu_labels_wrap_between_words(self):
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        html = """<!doctype html><html><head><style>
+          #infraMenu { width: 210px; list-style:none; }
+          #infraMenu li > a > span { margin-right: 20px; overflow-wrap:anywhere; font-family:Arial,sans-serif; }
+          </style></head><body><ul id="infraMenu"><li><a href="#menu"><span id="label">Acompanhamento Especial</span><img class="infraImgSetaMenu" alt=""></a></li></ul></body></html>"""
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
+        self.page.goto(url)
+        self.page.evaluate("""() => {
+          window.chrome = {storage: {
+            sync: {get: async () => ({spro_tema:{ativo:true,modo:'claro'}})},
+            onChanged: {addListener: () => {}, removeListener: () => {}}
+          }};
+        }""")
+        self.page.add_script_tag(path=ROOT / 'js/init_estilo.js')
+        self.page.wait_for_function("document.documentElement.hasAttribute('data-spro-tema-ativo')")
+        result = self.page.evaluate("""() => {
+          const el=document.getElementById('label'), s=getComputedStyle(el);
+          const range=document.createRange();
+          range.setStart(el.firstChild,0);
+          range.setEnd(el.firstChild,'Acompanhamento'.length);
+          return {wrap:s.overflowWrap, margin:s.marginRight, firstWordLines:range.getClientRects().length,
+            fits:el.scrollWidth<=el.clientWidth+1};
+        }""")
+        self.assertEqual(result, {'wrap':'normal','margin':'0px','firstWordLines':1,'fits':True})
 
     def test_sanitizer_preserves_document_markup(self):
         url = 'https://fixture.invalid/controle'
@@ -551,7 +632,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.4')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.5')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>
