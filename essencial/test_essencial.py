@@ -95,7 +95,7 @@ class TestAssembly(unittest.TestCase):
             self.assertIn(rel, ATUALIZACAO_BUILD_PATHS)
             self.assertTrue((ROOT / rel).is_file(), rel)
         # A proteção está no código compilado, não apenas no adaptador fonte.
-        for rel in ('js/init_favoritos.js', 'js/init_historico.js', 'js/demandas/pagina-comum.js'):
+        for rel in ('js/init_favoritos.js', 'js/init_historico.js', 'js/demandas/pagina.js', 'js/demandas/app.js'):
             code = (ROOT / rel).read_text(encoding='utf-8')
             for method in ('addListener', 'removeListener'):
                 self.assertRegex(code, rf'try\{{[^{{}}]*chrome\.storage\.onChanged\.{method}\([^{{}}]*\)\}}catch', rel)
