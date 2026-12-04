@@ -24,6 +24,10 @@ As personalizações do ícone e do rótulo do Assistente e a sugestão atual do
 
 A revisão encontrou uma regressão herdada em Demandas. O campo de etapas ficava desabilitado quando a lista estava vazia, mas o motivo não aparecia. A versão ajusta a chamada do componente na fonte e no arquivo distribuído. As suítes do Assistente receberam dois ajustes nos dados simulados de área de transferência para o Node.js 26.
 
+O ensaio de exportação descobriu uma diferença herdada entre a numeração da tela Organizar PDF, em base 1, e o índice do motor, em base 0. A interface converte para os índices originais do motor ao aplicar reordenação e rotação.
+
+A revisão do PR identificou dependências TypeScript entre o Assistente e outros módulos. O pacote técnico inclui os 26 módulos com código-fonte. O workflow extrai esse pacote antes de instalar dependências, recompilar e executar os testes, para verificar que o material distribuído sustenta a reprodução.
+
 [PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) · [Aviso sobre PDF.js antigo](https://github.com/mozilla/pdf.js/security/advisories/GHSA-wgrm-67xf-hhpq) · [jQuery UI 1.14.2](https://jqueryui.com/changelog/1.14.2/) · [Catálogo de modelos da API Gemini](https://ai.google.dev/gemini-api/docs/models)
 
 ## Critérios de publicação

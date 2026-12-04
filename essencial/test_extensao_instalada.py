@@ -156,9 +156,9 @@ class InstalledExtension(unittest.TestCase):
             """() => document.querySelector('.fpdf-paginas img')?.naturalWidth > 0""",
             timeout=15000,
         )
-        self.page.get_by_role('button', name='Aplicar alterações').click()
+        self.page.get_by_role('button', name=re.compile('Aplicar alterações')).click()
         with self.page.expect_download() as event:
-            self.page.get_by_role('button', name=re.compile('Baixar', re.I)).first.click()
+            self.page.get_by_role('button', name='Baixar', exact=True).click()
         download = event.value
         self.assertTrue(download.suggested_filename.endswith('.pdf'))
         self.assertTrue(Path(download.path()).read_bytes().startswith(b'%PDF-'))
