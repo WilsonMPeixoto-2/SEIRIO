@@ -1531,11 +1531,11 @@ html[data-modo="lateral"] #app {
 :root,
 :root[data-tema],
 :root:not([data-tema]) {
-  --spro-projetos-suave: color-mix(in srgb, var(--spro-suave) 60%, var(--spro-texto));
-  --spro-projetos-fraco: color-mix(in srgb, var(--spro-fraco) 50%, var(--spro-texto));
-  --spro-projetos-perigo-texto: color-mix(in srgb, var(--spro-perigo) 42%, var(--spro-texto));
-  --spro-projetos-aviso-texto: color-mix(in srgb, var(--spro-aviso) 42%, var(--spro-texto));
-  --spro-projetos-ok-texto: color-mix(in srgb, var(--spro-ok) 42%, var(--spro-texto));
+  --spro-projetos-suave: color-mix(in srgb, var(--spro-suave) 40%, var(--spro-texto));
+  --spro-projetos-fraco: color-mix(in srgb, var(--spro-fraco) 30%, var(--spro-texto));
+  --spro-projetos-perigo-texto: color-mix(in srgb, var(--spro-perigo) 30%, var(--spro-texto));
+  --spro-projetos-aviso-texto: color-mix(in srgb, var(--spro-aviso) 30%, var(--spro-texto));
+  --spro-projetos-ok-texto: color-mix(in srgb, var(--spro-ok) 30%, var(--spro-texto));
   --spro-destaque-suave: color-mix(in srgb, var(--spro-destaque) 12%, transparent);
   --spro-destaque-medio: color-mix(in srgb, var(--spro-destaque) 18%, transparent);
 }

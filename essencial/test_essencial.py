@@ -1,5 +1,5 @@
 """Offline regression tests. No SEI requests, credentials or API calls."""
-import json, os, pathlib, re, sys, tempfile, unittest
+import json, os, pathlib, re, subprocess, sys, tempfile, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.4', '1.4.2 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.5', '1.4.3 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -516,7 +516,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.3')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>
@@ -550,6 +550,7 @@ class TestBrowser(unittest.TestCase):
                 <tr class="infraTrMarcada"><td><a id="linkMarc" class="ancoraPadraoAzul" href="#p2">00002/2026</a></td></tr>
               </tbody>
             </table>
+            <div class="chosen-container chosen-container-single"><a class="chosen-single" href="#opcoes"><span id="chosenAtual">Unidade municipal</span></a></div>
             <input id="campoForm" class="infraText" type="text" placeholder="Digite o assunto">
             <div id="sr-editor-panel">
               <div class="sr-brand"><strong>Editor de documentos</strong><span>Ferramentas</span></div>
@@ -563,15 +564,27 @@ class TestBrowser(unittest.TestCase):
           </main>
         </body></html>'''
         self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
-        palettes = [
-            ('sei-pro', '#1f5fbf'), ('floresta', '#1f7a4d'), ('ambar', '#a85d00'),
-            ('turquesa', '#0a7c86'), ('vinho', '#8a2a43'), ('livre', '#facc15'), ('livre', '#22d3ee'),
-        ]
+        catalog = json.loads(subprocess.check_output([
+            'node', '--input-type=module', '-e',
+            'import {PALETAS,FUNDOS} from "./sei-comum/src/tema/paleta.ts"; console.log(JSON.stringify([PALETAS,FUNDOS]))',
+        ], cwd=pathlib.Path(__file__).resolve().parents[1], text=True))
+        palettes = [(p['id'], p['cor']) for p in catalog[0]]
+        self.assertGreaterEqual(len(palettes), 18)
+        palettes.extend(('livre', color) for color in (
+            '#ffffff', '#000000', '#ffff00', '#00ffff', '#ff00ff', '#00ff00', '#ff0000', '#777777', '#808080'))
         contrast_fn = '''() => {
-          const parse = (c) => {
-            const m = String(c || '').match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
-            return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : [0, 0, 0, 0];
+          const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+          ctx.canvas.width = ctx.canvas.height = 1;
+          const parse = c => {
+            if (!CSS.supports('color', c)) throw Error('Cor CSS inválida: ' + c);
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r,g,b,a] = ctx.getImageData(0,0,1,1).data;
+            return [r,g,b,a/255];
           };
+          if (Math.abs(parse('color(srgb 0.5 0 0 / 0.5)')[3] - 0.5) > 0.01)
+            throw Error('Falha na composição de cor translúcida');
           const over = (fg, bg) => {
             const a = fg[3];
             return [fg[0]*a + bg[0]*(1-a), fg[1]*a + bg[1]*(1-a), fg[2]*a + bg[2]*(1-a), 1];
@@ -596,7 +609,7 @@ class TestBrowser(unittest.TestCase):
             ['#menuBoxSei5 span', null], ['#menuItem span', null], ['#menuAtivo', null],
             ['#uiTabDefault', null], ['#uiTabActive', null], ['#uiTabIcon', null],
             ['#bsTabActive', null], ['#bsPillActive', null],
-            ['#linkSel', null], ['#linkMarc', null],
+            ['#linkSel', null], ['#linkMarc', null], ['#chosenAtual', null],
             ['#txtPesquisaRapida', '::placeholder'], ['#txtInfraPesquisarMenu', '::placeholder'],
             ['#campoForm', '::placeholder'], ['#edBusca', '::placeholder'],
             ['#edBtnAtivo', null], ['#sr-tree-order-button', null], ['#sr-tree-order-hint', null],
@@ -606,35 +619,60 @@ class TestBrowser(unittest.TestCase):
             const el = document.querySelector(sel);
             const bg = effectiveBg(el);
             const fg = parse(getComputedStyle(el, pseudo).color);
-            out[sel + (pseudo || '')] = Number(ratio(fg, bg).toFixed(2));
+            fg[3] *= Number(getComputedStyle(el, pseudo).opacity);
+            out[sel + (pseudo || '')] = ratio(fg, bg);
           }
-          return out;
+          const bordas = {};
+          for (const selector of ['#txtPesquisaRapida', '#txtInfraPesquisarMenu', '#campoForm', '#edBusca', '.chosen-single']) {
+            const el = document.querySelector(selector);
+            const bg = effectiveBg(el.parentElement);
+            const css = getComputedStyle(el);
+            if (css.borderTopStyle === 'none' || !parseFloat(css.borderTopWidth)) throw Error('Campo sem borda: ' + selector);
+            bordas[selector] = ratio(parse(css.borderTopColor), bg);
+            if (selector === '.chosen-single') el.parentElement.classList.add('chosen-container-active');
+            else el.focus();
+            if (css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 2) {
+              bordas[selector + ':focus'] = ratio(parse(css.outlineColor), bg);
+            } else {
+              if (css.boxShadow === 'none') throw Error('Foco invisível: ' + selector);
+              bordas[selector + ':focus'] = ratio(parse(css.borderTopColor), bg);
+            }
+            if (selector === '.chosen-single') el.parentElement.classList.remove('chosen-container-active');
+            else el.blur();
+          }
+          return [out, bordas];
         }'''
+        self.page.goto(url)
+        for name in ['css/jquery-ui.css', 'css/chosen.min.css', 'css/sei-pro.css', 'essencial/editor.css', 'essencial/tree.css']:
+            self.page.add_style_tag(path=ROOT / name)
+        self.page.evaluate("""() => {
+          const listeners = [];
+          const state = {};
+          window.chrome = {storage: {sync: {get: async () => state, set: async cfg => {
+            Object.assign(state, cfg);
+            listeners.forEach(fn => fn({spro_tema: {newValue: cfg.spro_tema}}, 'sync'));
+          }}, onChanged: {addListener: fn => listeners.push(fn), removeListener: () => {}}}};
+        }""")
+        self.page.add_script_tag(path=ROOT / 'js/init_estilo.js')
+        cenarios = 0
+        menores = [21.0, 21.0]
         for modo in ('claro', 'escuro'):
-            for paleta, cor in palettes:
-                self.page.goto(url)
-                self.page.add_style_tag(path=ROOT / 'css' / 'jquery-ui.css')
-                self.page.add_style_tag(path=ROOT / 'css' / 'sei-pro.css')
-                self.page.add_style_tag(path=asset('editor.css'))
-                self.page.add_style_tag(path=asset('tree.css'))
-                cfg = {'versao': 1, 'ativo': True, 'modo': modo, 'paleta': paleta, 'corBarra': cor, 'escurecerDocumentos': True}
-                self.page.evaluate(
-                    '''(cfg) => {
-                        localStorage.setItem("spro_tema_cache", JSON.stringify(cfg));
-                        window.chrome = {
-                            storage: {
-                                sync: { get: async () => ({ spro_tema: cfg }), set: async () => {} },
-                                onChanged: { addListener: () => {}, removeListener: () => {} },
-                            },
-                        };
-                    }''',
-                    cfg,
-                )
-                self.page.add_script_tag(path=ROOT / 'js' / 'init_estilo.js')
-                self.page.wait_for_selector('html[data-spro-tema-ativo]')
-                ratios = self.page.evaluate(contrast_fn)
-                failures = {k: v for k, v in ratios.items() if v < 4.5}
-                self.assertEqual(failures, {}, f'Falha de contraste em {modo}/{paleta} ({cor}): {failures}')
+            sufixo = 'Claro' if modo == 'claro' else 'Escuro'
+            fundos = [(f['id'], f['cor']) for f in catalog[1][modo]] + [('livre', '#ff0000'), ('livre', '#00ff00')]
+            for tom, fundo in fundos:
+                for paleta, cor in palettes:
+                    cfg = {'versao': 1, 'ativo': True, 'modo': modo, 'paleta': paleta, 'corBarra': cor,
+                           'tom' + sufixo: tom, 'fundo' + sufixo: fundo, 'escurecerDocumentos': True}
+                    self.page.evaluate('cfg => chrome.storage.sync.set({spro_tema: cfg})', cfg)
+                    actual = self.page.evaluate("JSON.parse(localStorage.getItem('spro_tema_cache'))")
+                    self.assertEqual({k: actual[k] for k in cfg}, cfg)
+                    cenarios += 1
+                    for i, valores in enumerate(self.page.evaluate(contrast_fn)):
+                        minimo = (4.5, 3.0)[i]
+                        menores[i] = min(menores[i], *valores.values())
+                        falhas = {k: v for k, v in valores.items() if v < minimo}
+                        self.assertFalse(falhas, f'{modo}, {paleta} {cor}, fundo {tom} {fundo}: {falhas}')
+        print(f'{cenarios} combinações no navegador. Mínimo em texto {menores[0]:.4f}, contorno/foco {menores[1]:.4f}', flush=True)
 
         doc_url = 'https://fixture.invalid/sei/controlador.php?acao=documento_visualizar&id_documento=1'
         self.context.route(doc_url, lambda route: route.fulfill(

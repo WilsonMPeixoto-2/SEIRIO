@@ -1,5 +1,5 @@
 import type { ConfigTema } from "./config";
-import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, misturarSrgb, paraOklch } from "./paleta";
+import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, MIX_DESTAQUE_MEDIO, MIX_DESTAQUE_SUAVE, misturarSrgb, paraOklch } from "./paleta";
 
 /** Superfícies em camadas (pagina < fundo < fundo-2 < fundo-3); as do escuro são as de ui/base.css. */
 const SUPERFICIES: Record<Esquema, Record<string, string>> = {
@@ -122,9 +122,9 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
     "--spro-menu-texto": "#f2f4f7",
     "--spro-destaque": b.destaque,
     "--spro-destaque-texto": TEXTO_DO_DESTAQUE[esquema],
-    "--spro-destaque-suave": "color-mix(in srgb, var(--spro-destaque) 12%, transparent)",
-    "--spro-destaque-medio": "color-mix(in srgb, var(--spro-destaque) 18%, transparent)",
-    "--spro-anel": "0 0 0 3px color-mix(in srgb, var(--spro-destaque) 30%, transparent)",
+    "--spro-destaque-suave": misturarSrgb(b.destaque, sup["--spro-fundo"]!, MIX_DESTAQUE_SUAVE),
+    "--spro-destaque-medio": misturarSrgb(b.destaque, sup["--spro-fundo"]!, MIX_DESTAQUE_MEDIO),
+    "--spro-anel": "0 0 0 2px var(--spro-destaque)",
     "--spro-raio-p": "6px",
     "--spro-raio": "8px",
     "--spro-raio-g": "12px",

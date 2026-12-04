@@ -373,8 +373,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m, pdf_dist)
-        m['version'] = '3.9.5.4'
-        m['version_name'] = '1.4.2 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.5'
+        m['version_name'] = '1.4.3 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -398,7 +398,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.2 ').replace('essencial-1.4\n', 'essencial-1.4.2\n')
+            source_note = source_note.replace('1.4 ', '1.4.3 ').replace('essencial-1.4\n', 'essencial-1.4.3\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')

@@ -133,7 +133,7 @@
   padding-left: 16px;
   color: var(--spro-texto);
   background-color: var(--spro-fundo-2);
-  border: 1px solid color-mix(in srgb, var(--spro-barra-texto) 26%, transparent);
+  border: 1px solid var(--spro-barra-texto);
   border-radius: 999px 0 0 999px;
   transition:
     background-color var(--spro-dur),
@@ -145,8 +145,10 @@
 :root[data-spro-tema-ativo] #txtPesquisaRapida:focus {
   color: var(--spro-texto);
   background-color: var(--spro-fundo);
-  border-color: transparent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--spro-barra-texto) 28%, transparent);
+  border-color: var(--spro-barra-texto);
+  outline: 2px solid var(--spro-barra-texto);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 :root[data-spro-tema-ativo] #txtPesquisaRapida:focus::placeholder {
   color: var(--spro-fraco);
@@ -203,7 +205,7 @@
   padding-left: 14px;
   color: var(--spro-texto);
   background-color: var(--spro-fundo-2);
-  border: 1px solid var(--spro-borda);
+  border: 1px solid var(--spro-fraco);
   border-radius: 999px;
 }
 :root[data-spro-tema-ativo] #txtInfraPesquisarMenu:focus {

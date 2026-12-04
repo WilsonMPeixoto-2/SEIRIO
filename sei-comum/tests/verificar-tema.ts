@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { CONFIG_PADRAO, esquemaResolvido, normalizarConfig } from "../src/tema/config";
 import { contraste, FUNDOS, misturarSrgb, PALETAS } from "../src/tema/paleta";
 import { camadasDoTom, fundosDaGrade, gerarFolha, gerarTokens, gerarTokensGrade, gerarTokensDialogos, HOSPEDEIROS_DIALOGOS } from "../src/tema/tokens";
@@ -87,6 +88,16 @@ export function verificarTema(): void {
 
   secao("tema/Grade: paleta e fundos sobrepostos");
   const extremos = ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff"];
+  const cssProjetos = readFileSync(new URL("../../projetos/estatico/projetos.css", import.meta.url), "utf8");
+  const misturasProjetos = ["suave", "fraco", "perigo", "aviso", "ok"].map(papel => {
+    const nome = ["suave", "fraco"].includes(papel) ? papel : papel + "-texto";
+    const linha = cssProjetos.split("\n").find(l => l.trimStart().startsWith(`--spro-projetos-${nome}: color-mix(`));
+    const percentual = linha?.match(/(\d+)%/);
+    if (!percentual || !linha!.includes(`var(--spro-${papel})`) || !linha!.includes("var(--spro-texto)")) {
+      throw new Error("Mistura de cor ausente no CSS de Projetos: " + nome);
+    }
+    return [papel, Number(percentual[1]) / 100] as const;
+  });
   let casosGrade = 0;
   const falhasGrade: string[] = [];
   let menorGrade = Infinity;
@@ -135,7 +146,7 @@ export function verificarTema(): void {
         if (dialogo["--spro-destaque"] !== tokens["--spro-destaque"]) falhasDialogos.push("paleta divergente nos dialogos");
         // Mesmas proporcoes de projetos.css, incluindo o selo currentColor (14%).
         const texto = tokens["--spro-texto"]!;
-        for (const [papel, fracao] of [["suave", 0.60], ["fraco", 0.50], ["perigo", 0.42], ["aviso", 0.42], ["ok", 0.42]] as const) {
+        for (const [papel, fracao] of misturasProjetos) {
           const fg = misturarSrgb(tokens[`--spro-${papel}`]!, texto, fracao);
           const fundosProjetos = [...superficies, ...camadasDoTom(tokens).flatMap(f => [
             misturarSrgb(fg, f, 0.14), misturarSrgb(tokens["--spro-perigo"]!, f, 0.09),
