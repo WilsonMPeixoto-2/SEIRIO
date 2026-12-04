@@ -115,7 +115,7 @@ export async function verificarRevisaoApp(): Promise<void> {
     await te.repos.unidade.aplicar(d3.id, iniciar);
     void abrirDialogoConclusao(te.deps, (await te.repos.unidade.obter(d3.id)) as Demanda);
     await tique(20);
-    checar("etapa que nao existe mais: nao oferece", (dlg(te).querySelector(".dem-concluir-etapa") as HTMLElement).hidden);
+    checar("etapa que nao existe mais: nao oferece", (dlg(te).querySelector(".dem-concluir-etapa") as HTMLElement).hidden === true);
     void botao;
     void naTela;
     void HOJE;

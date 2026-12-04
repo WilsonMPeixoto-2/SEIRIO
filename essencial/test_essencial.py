@@ -3,9 +3,10 @@ import json, os, pathlib, sys, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
-FINAL = '--final' in sys.argv
+ATUALIZADO = '--atualizado' in sys.argv
+FINAL = ATUALIZADO or '--final' in sys.argv
 MODERNIZED = FINAL or '--modernizar' in sys.argv
-for flag in ('--modernizar', '--final'):
+for flag in ('--modernizar', '--final', '--atualizado'):
     if flag in sys.argv:
         sys.argv.remove(flag)
 CAPTURES = pathlib.Path(os.environ.get('SEI_ESSENCIAL_CAPTURAS', pathlib.Path(__file__).parent / 'capturas'))
@@ -18,7 +19,15 @@ class TestAssembly(unittest.TestCase):
         m = json.loads((ROOT/'manifest.json').read_text())
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
-        if FINAL:
+        if ATUALIZADO:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.3', '1.4.1 (núcleo 3.9.5)'))
+            self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
+            scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
+            self.assertTrue({
+                'js/init_aviso_atribuicao.js', 'js/init_base_conhecimento.js', 'js/protecao-sessao.js',
+            }.issubset(scripts))
+            self.assertNotIn('js/lib/jquery-3.4.1.min.js', scripts)
+        elif FINAL:
             self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
         elif MODERNIZED:
             self.assertEqual((m['version'], m['version_name']), ('3.9.5.1', '1.4 RC3 (núcleo 3.9.5)'))
@@ -68,11 +77,18 @@ class TestBrowser(unittest.TestCase):
     def add_library(self, name):
         self.page.add_script_tag(path=ROOT / 'js' / 'lib' / name)
 
+    def add_jquery(self):
+        if ATUALIZADO:
+            self.add_library('jquery-4.1.0.min.js')
+            self.add_library('jquery-migrate-4.0.2.min.js')
+        else:
+            self.add_library('jquery-3.4.1.min.js')
+
     def test_sanitizer_preserves_document_markup(self):
         url = 'https://fixture.invalid/controle'
         self.context.route(url, lambda route: route.fulfill(content_type='text/html', body='<main></main>'))
         self.page.goto(url)
-        self.add_library('jquery-3.4.1.min.js')
+        self.add_jquery()
         self.add_library('purify.min.js')
         self.page.add_script_tag(path=ROOT / 'js' / 'sei-functions-pro.js')
         self.assertEqual(self.page.evaluate('DOMPurify.version'), '3.5.1' if MODERNIZED else '3.2.5')
@@ -94,11 +110,14 @@ class TestBrowser(unittest.TestCase):
             <table id="processos"><thead><tr><th>Processo</th></tr></thead>
             <tbody><tr><td>100</td></tr><tr><td>050</td></tr></tbody></table>
         ''')
-        for library in ('jquery-3.4.1.min.js', 'jquery-ui.min.js', 'jquery.tablesorter.combined.min.js'):
+        self.add_jquery()
+        for library in ('jquery-ui.min.js', 'jquery.tablesorter.combined.min.js'):
             self.add_library(library)
-        self.assertEqual(self.page.evaluate('jQuery.fn.jquery'), '3.8.0' if MODERNIZED else '3.4.1')
+        self.assertEqual(self.page.evaluate('jQuery.fn.jquery'), '4.1.0' if ATUALIZADO else '3.8.0' if MODERNIZED else '3.4.1')
         self.assertEqual(self.page.evaluate('jQuery.ui.version'), '1.14.2' if FINAL else '1.12.1')
         self.assertTrue(self.page.evaluate('jQuery.isArray([]) && jQuery.isNumeric("42")'))
+        if ATUALIZADO:
+            self.assertEqual(self.page.evaluate('jQuery.tablesorter.version'), '2.32.0')
         self.page.evaluate('''() => {
             jQuery('#ordenar').sortable();
             jQuery('#data').datepicker({dateFormat: 'dd/mm/yy'}).datepicker('setDate', new Date(2026, 11, 3));
@@ -135,6 +154,30 @@ class TestBrowser(unittest.TestCase):
         self.load('<form id="frmLogin"><input id="txtUsuario" name="txtUsuario"><span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha"></span></form>','login.css','login.js','login.js')
         self.assertEqual(self.page.locator('[data-seirio-toggle]').count(),1)
         self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'),'password')
+
+    @unittest.skipUnless(ATUALIZADO, 'ícones Lucide da versão 1.4.1')
+    def test_login_eye_icon_uses_both_states_and_keyboard(self):
+        self.load(
+            '<form id="frmLogin"><label for="pwdSenha">Senha</label>'
+            '<span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha"></span>'
+            '</form>', 'login.css', 'login.js',
+        )
+        field = self.page.locator('#pwdSenha')
+        show = self.page.get_by_role('button', name='Mostrar senha')
+        self.assertEqual(show.get_attribute('aria-controls'), 'pwdSenha')
+        self.assertEqual(show.locator('svg circle').count(), 1)
+        self.assertEqual(show.locator('svg').get_attribute('aria-hidden'), 'true')
+        field.fill('SenhaDeExemplo')
+        field.press('Tab')
+        self.assertTrue(show.evaluate('el => document.activeElement === el'))
+        show.press('Space')
+        hide = self.page.get_by_role('button', name='Ocultar senha')
+        self.assertEqual(field.get_attribute('type'), 'text')
+        self.assertEqual(hide.locator('svg path[d="m2 2 20 20"]').count(), 1)
+        hide.press('Enter')
+        self.assertEqual(field.get_attribute('type'), 'password')
+        self.assertEqual(show.locator('svg circle').count(), 1)
+        self.assertEqual(field.input_value(), 'SenhaDeExemplo')
     def test_editor_filters_and_ai_original_handler(self):
         self.load('''<style>body{font:14px system-ui;margin:0}.ck-toolbar__items{display:flex;flex-wrap:wrap}.ck-button{background:white;border:1px solid #dbe0e4}.ck-button__label{font-size:12px}article{margin:24px auto;border:1px solid #ccd5e0;width:75%;height:380px;padding:32px}</style><form id="frmEditor"><div class="ck-toolbar"><div class="ck-toolbar__items"><button type="button" class="ck-button" title="Salvar"><span class="ck-button__label">Salvar</span></button><button type="button" class="ck-button" title="Assinar"><span class="ck-button__label">Assinar</span></button><button type="button" class="ck-button cke_buttonPro getCitacaoDocumentoButtom"><span class="ck-button__label">Referência</span></button><button type="button" class="ck-button cke_buttonPro getQuickTableButtom"><span class="ck-button__label">Tabela rápida</span></button><button type="button" class="ck-button cke_buttonPro getPlataformAIButtom" data-cke-tooltip-text="Assistente de IA"><i class="sr-assistente-icone"></i><span class="ck-button__label">Assistente de IA</span></button></div></div><article contenteditable="true">Despacho de exemplo para validação local.</article></form><script>document.querySelector('.getPlataformAIButtom').addEventListener('click',()=>window.opened=(window.opened||0)+1);document.querySelector('.getCitacaoDocumentoButtom').addEventListener('click',()=>window.reference=(window.reference||0)+1)</script>''','editor.css','ai.css','editor.js')
         p=self.page;p.locator('#sr-editor-panel').wait_for();self.assertTrue(p.locator('.getPlataformAIButtom').is_visible()); self.assertFalse(p.locator('.getQuickTableButtom').is_visible())

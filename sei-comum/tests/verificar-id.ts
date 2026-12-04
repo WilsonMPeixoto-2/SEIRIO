@@ -6,8 +6,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 export function verificarId(): void {
   secao("id aleatorio");
   // Em SEI servido por HTTP o content script nao tem crypto.randomUUID (so existe em contexto seguro).
-  const semUuid = {
-    getRandomValues: <T extends ArrayBufferView>(a: T) => crypto.getRandomValues(a as unknown as Uint8Array) as unknown as T,
+  const semUuid: Pick<Crypto, "getRandomValues"> = {
+    getRandomValues: (a) => crypto.getRandomValues(a),
   };
   const a = novoId(semUuid);
   const b = novoId(semUuid);

@@ -112,7 +112,7 @@ export async function verificarAppEtapa(): Promise<void> {
   marcar(campos("input[name='marco']"));
   checar(
     "marco esconde o termino",
-    (corpo().querySelector(".prj-campo-fim") as HTMLElement).hidden && (corpo().querySelector(".prj-uteis") as HTMLElement).hidden,
+    (corpo().querySelector(".prj-campo-fim") as HTMLElement).hidden === true && (corpo().querySelector(".prj-uteis") as HTMLElement).hidden === true,
   );
   marcar(campos("input[name='marco']"), false);
   await tique();

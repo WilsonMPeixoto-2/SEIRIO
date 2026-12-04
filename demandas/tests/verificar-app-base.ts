@@ -168,7 +168,7 @@ export async function verificarAppBase(): Promise<void> {
     checar("o botao Limpar filtros aparece", !(botao(t.raiz, "Limpar filtros") as HTMLElement).hidden);
     botao(t.raiz, "Limpar filtros")!.click();
     checar("Limpar filtros volta a lista", titulos().length === 3);
-    checar("e some de novo", (botao(t.raiz, "Limpar filtros") as HTMLElement).hidden);
+    checar("e some de novo", (botao(t.raiz, "Limpar filtros") as HTMLElement).hidden === true);
     escolherCombo(t.raiz, "Responsável", SEM_RESPONSAVEL);
     checar("Sem responsável mostra as sem dono", titulos().join() === "Sem dono", titulos());
     botao(t.raiz, "Limpar filtros")!.click();

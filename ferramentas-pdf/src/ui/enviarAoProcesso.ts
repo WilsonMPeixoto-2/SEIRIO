@@ -44,14 +44,25 @@ export async function enviarAoProcesso(
   // Injetáveis só para o teste, que roda sem DOM e sem SEI.
   dependencias: { ponte?: () => PonteSei; perguntar?: PerguntarTipo } = {},
 ): Promise<{ id: string }> {
-  const daPonte = dependencias.ponte ?? ponte;
+  const conexao = (dependencias.ponte ?? ponte)();
   const perguntar = dependencias.perguntar ?? perguntarPeloDialogo;
+  const atual = await conexao.contexto();
+  const destino = saida.destino ?? (atual?.idProcedimento
+    ? { idProcedimento: atual.idProcedimento, host: atual.host }
+    : undefined);
 
   try {
-    return await daPonte().enviarAoProcesso(saida, aoProgredir);
+    return await conexao.enviarAoProcesso({ ...saida, destino }, aoProgredir);
   } catch (e) {
-    const { codigo, tipos } = e as { codigo?: string; tipos?: TipoDocumentoSei[] };
-    if (codigo !== "SEI_TIPO_INDEFINIDO" || !tipos?.length) throw e;
+    const { codigo, detalhe, tipos } = e as {
+      codigo?: string;
+      detalhe?: string;
+      tipos?: TipoDocumentoSei[];
+    };
+    if (codigo !== "SEI_TIPO_INDEFINIDO" || !tipos?.length) {
+      console.warn("[SEI Pro][Ferramentas PDF] Falha ao enviar ao processo:", codigo, detalhe ?? e);
+      throw e;
+    }
 
     const escolhido = await perguntar(saida.nome, tipos, ultimoTipo);
     if (!escolhido) throw new ErroPonte("SEI_ENVIO_CANCELADO");
@@ -60,6 +71,6 @@ export async function enviarAoProcesso(
     // Uma pergunta só. Se o SEI recusar de novo (o tipo sumiu da lista entre
     // um pedido e outro), o erro sobe com a mensagem dele, em vez de a
     // pergunta se repetir em volta.
-    return daPonte().enviarAoProcesso({ ...saida, tipoDocumentoId: escolhido }, aoProgredir);
+    return conexao.enviarAoProcesso({ ...saida, destino, tipoDocumentoId: escolhido }, aoProgredir);
   }
 }

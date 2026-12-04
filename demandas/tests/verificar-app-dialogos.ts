@@ -98,7 +98,7 @@ export async function verificarAppDialogos(): Promise<void> {
     const campoResp = () => dlg(t).querySelector(".dem-campo-resp") as HTMLElement;
     checar("na unidade o campo Responsavel aparece", !campoResp().hidden);
     marcar(dlg(t).querySelector("input[value='eu']"));
-    checar("em Só eu o campo Responsavel some", campoResp().hidden);
+    checar("em Só eu o campo Responsavel some", campoResp().hidden === true);
     digitar(campo(t, "titulo"), "Minha tarefa");
     digitar(campo(t, "prazo"), "2026-10-30");
     botao(dlg(t), "Criar demanda")!.click();
@@ -320,7 +320,7 @@ export async function verificarAppDialogos(): Promise<void> {
     botao(dlg(t), "Adicionar processo")!.click();
     await tique(15);
     escolherCombo(dlg(t), "Processo 1", "50300.001234/2026-11");
-    checar("um da caixa comum nao mostra a dica de sigilo", (dlg(t).querySelector(".dem-dica-sigilo") as HTMLElement).hidden);
+    checar("um da caixa comum nao mostra a dica de sigilo", (dlg(t).querySelector(".dem-dica-sigilo") as HTMLElement).hidden === true);
     botao(dlg(t), "Adicionar processo")!.click();
     await tique(5);
     await criarNoCombo(dlg(t), "Processo 2", "abc");
@@ -370,7 +370,7 @@ export async function verificarAppDialogos(): Promise<void> {
     marcar(dlg(t).querySelector("input[value='eu']"));
     checar(
       "escolher Só eu libera (o limite e da unidade)",
-      !gravar().disabled && (dlg(t).querySelector(".dem-bloqueio") as HTMLElement).hidden,
+      !gravar().disabled && (dlg(t).querySelector(".dem-bloqueio") as HTMLElement).hidden === true,
     );
     digitar(campo(t, "titulo"), "Pessoal");
     digitar(campo(t, "prazo"), "2026-10-25");

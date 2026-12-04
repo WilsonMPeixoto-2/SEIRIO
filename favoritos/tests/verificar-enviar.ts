@@ -41,7 +41,7 @@ export async function verificarEnviar(): Promise<void> {
   const caixa = bloco!.querySelector('input[type="checkbox"]') as HTMLInputElement;
   checar("desmarcada quando nao e monitorado", !caixa.checked);
   const opcoes = bloco!.querySelector(".spro-fav-envio-opcoes") as HTMLElement;
-  checar("opcoes escondidas sem a caixa", opcoes.hidden);
+  checar("opcoes escondidas sem a caixa", opcoes.hidden === true);
   caixa.checked = true;
   disparar(caixa, "change");
   await tique(20);

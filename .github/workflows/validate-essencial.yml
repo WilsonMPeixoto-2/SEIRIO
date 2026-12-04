@@ -1,4 +1,4 @@
-name: Validar e publicar SEI.RIO Essencial 1.4
+name: Validar e publicar SEI.RIO Essencial 1.4.1
 
 on:
   push:
@@ -44,35 +44,49 @@ jobs:
           git archive HEAD -- . ':(exclude)img' ':(exclude)_og' ':(exclude)dist' \
             | tar -x -C "$RUNNER_TEMP/fonte"
           cp "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" "$RUNNER_TEMP/fonte/"
-          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip" .)
-          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip"
-          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
-      - name: Testar os módulos e recompilar PDF e Assistente
+          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_1_FONTE_TESTES.zip" .)
+          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_1_FONTE_TESTES.zip"
+          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_1_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
+      - name: Instalar dependências fixadas e recompilar os módulos
         working-directory: ${{ runner.temp }}/trabalho
-        env:
-          SEI_PRO_DIST: ${{ runner.temp }}/pdf-dist
         run: |
           python - <<'PY'
+          import json
           from pathlib import Path
-          from essencial.assemble import BASE_SHA, extract_checked
+          from essencial.assemble import BASE_SHA, add_municipal_features, extract_checked
 
           extract_checked("sei-pro-rio-5.0.5.zip", Path("dist"), BASE_SHA)
+          path = Path("dist/manifest.json")
+          manifest = json.loads(path.read_text())
+          add_municipal_features(manifest)
+          path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
           PY
-          for module in sei-comum ferramentas-pdf agente-ia; do
+          for definition in */package.json; do
+            module="${definition%%/*}"
             npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
-            npm run verificar --prefix "$module"
           done
-          node ferramentas-pdf/build.mjs
-          node agente-ia/build.mjs
+          for module in ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
+            node "$module/build.mjs"
+          done
+      - name: Verificar tipos e executar as suítes dos 28 módulos
+        working-directory: ${{ runner.temp }}/trabalho
+        run: |
+          for definition in */package.json; do
+            module="${definition%%/*}"
+            echo "::group::$module"
+            "$module/node_modules/.bin/tsc" --noEmit --project "$module/tsconfig.json"
+            npm run verificar --prefix "$module"
+            echo "::endgroup::"
+          done
       - name: Montar e extrair o ZIP final para os testes
         working-directory: ${{ runner.temp }}/trabalho
         run: |
-          python essencial/assemble.py --final "$RUNNER_TEMP/pdf-dist" \
+          python essencial/assemble.py --atualizado dist \
             --base sei-pro-rio-5.0.5.zip \
             --legacy essencial/legacy/SEI_RIO_ESSENCIAL_1_3.zip \
             --out "$RUNNER_TEMP/montagem" \
-            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FINAL.zip"
-          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FINAL.zip" "$RUNNER_TEMP/instalar"
+            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_1.zip"
+          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_1.zip" "$RUNNER_TEMP/instalar"
           diff -r "$RUNNER_TEMP/montagem" "$RUNNER_TEMP/instalar"
           diff -r essencial/overlay "$RUNNER_TEMP/instalar/essencial"
           find "$RUNNER_TEMP/instalar" -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -P 4 -n1 node --check
@@ -84,8 +98,8 @@ jobs:
         run: |
           python -m pip install -r essencial/requirements-test.txt
           python -m playwright install --with-deps chromium
-          python essencial/test_essencial.py "$RUNNER_TEMP/instalar" --final 2>&1 | tee "$RUNNER_TEMP/output/TESTES_FINAIS.log"
-          python essencial/test_extensao_instalada.py "$RUNNER_TEMP/instalar" 2>&1 | tee -a "$RUNNER_TEMP/output/TESTES_FINAIS.log"
+          python essencial/test_essencial.py "$RUNNER_TEMP/instalar" --atualizado 2>&1 | tee "$RUNNER_TEMP/output/TESTES_FINAIS.log"
+          python essencial/test_extensao_instalada.py "$RUNNER_TEMP/instalar" --atualizado 2>&1 | tee -a "$RUNNER_TEMP/output/TESTES_FINAIS.log"
       - name: Conferir checksums
         shell: bash
         run: |
@@ -95,7 +109,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: SEI-RIO-Essencial-1.4-FINAL
+          name: SEI-RIO-Essencial-1.4.1
           path: ${{ runner.temp }}/output/
           if-no-files-found: error
 
@@ -109,17 +123,17 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: publicar-sei-rio-essencial-1-4
+      group: publicar-sei-rio-essencial-1-4-1
       cancel-in-progress: false
     env:
-      TAG: v3.9.5-rio.essencial-1.4
+      TAG: v3.9.5-rio.essencial-1.4.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: SEI-RIO-Essencial-1.4-FINAL
+          name: SEI-RIO-Essencial-1.4.1
           path: ${{ runner.temp }}/release
       - name: Conferir o artefato e promover a versão estável
         shell: bash
@@ -141,7 +155,7 @@ jobs:
             done
           else
             gh release create "$TAG" "$RUNNER_TEMP/release/"* --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "SEI.RIO Essencial 1.4" \
+              --target "$GITHUB_SHA" --title "SEI.RIO Essencial 1.4.1" \
               --notes-file essencial/README.md --draft
           fi
           mkdir "$RUNNER_TEMP/conferir"

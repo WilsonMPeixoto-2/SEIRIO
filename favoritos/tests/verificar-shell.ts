@@ -149,7 +149,7 @@ export async function verificarShell(): Promise<void> {
       await tique();
       const b = aba();
       const conta = b.querySelector<HTMLElement>(".painel-conta")!;
-      checar(`${nome}: sem numero, sem dica`, b.getAttribute("aria-label") === "Projetos" && b.title === "Projetos" && conta.hidden, [
+      checar(`${nome}: sem numero, sem dica`, b.getAttribute("aria-label") === "Projetos" && b.title === "Projetos" && conta.hidden === true, [
         b.getAttribute("aria-label"),
         b.title,
         conta.textContent,

@@ -10,7 +10,6 @@
     "noUnusedLocals": true,
     "forceConsistentCasingInFileNames": true,
     "types": ["chrome", "node"],
-    "baseUrl": ".",
     "paths": {
       "@agente/*": ["./src/*"],
       "@nucleo/*": ["../sei-nucleo/src/*"],

@@ -45,15 +45,39 @@
   const toggle = document.createElement('button');
   toggle.type='button'; toggle.className='sei-rio-toggle-senha';
   toggle.setAttribute('data-seirio-toggle','');
-  const svgNS='http://www.w3.org/2000/svg';
+  toggle.setAttribute('aria-controls', passwordField.id);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  // Ícones eye e eye-off do Lucide, sob licença ISC.
+  const eye = 'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0';
+  const eyeOff = [
+    'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49',
+    'M14.084 14.158a3 3 0 0 1-4.242-4.242',
+    'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143',
+    'm2 2 20 20',
+  ];
   function render(revealed) {
-    const svg=document.createElementNS(svgNS,'svg');
-    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'18',height:'18',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'})) svg.setAttribute(k,v);
-    const path=document.createElementNS(svgNS,'path');path.setAttribute('d','M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z');svg.append(path);
-    const c=document.createElementNS(svgNS,'circle');c.setAttribute('cx','12');c.setAttribute('cy','12');c.setAttribute('r','3');svg.append(c);
-    if(revealed){const slash=document.createElementNS(svgNS,'path');slash.setAttribute('d','M3 3l18 18');svg.append(slash);}
-    toggle.replaceChildren(svg); const label=revealed?'Ocultar senha':'Mostrar senha';
-    toggle.setAttribute('aria-label',label);toggle.setAttribute('aria-pressed',String(revealed));toggle.title=label;
+    const svg = document.createElementNS(svgNS, 'svg');
+    for (const [name, value] of Object.entries({
+      viewBox: '0 0 24 24', width: '18', height: '18', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round',
+      'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false',
+    })) svg.setAttribute(name, value);
+    for (const outline of revealed ? eyeOff : [eye]) {
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', outline);
+      svg.append(path);
+    }
+    if (!revealed) {
+      const pupil = document.createElementNS(svgNS, 'circle');
+      pupil.setAttribute('cx', '12');
+      pupil.setAttribute('cy', '12');
+      pupil.setAttribute('r', '3');
+      svg.append(pupil);
+    }
+    const label = revealed ? 'Ocultar senha' : 'Mostrar senha';
+    toggle.replaceChildren(svg);
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
   }
   let timer;
   function hide(){clearTimeout(timer);passwordField.type='password';render(false);}

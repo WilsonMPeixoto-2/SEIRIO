@@ -56,6 +56,8 @@ export interface TipoDocumentoSei {
 export interface SaidaParaSei {
   nome: string;
   bytes: Uint8Array;
+  /** Processo que o usuário escolheu ao iniciar o envio. */
+  destino?: { idProcedimento: string; host: string };
   /**
    * Id do tipo de documento no SEI. Ausente: a ponte deduz pelo nome do
    * arquivo, pelo tipo padrão configurado ou por "Anexo" -- e, se nada disso
@@ -86,6 +88,7 @@ export class ErroPonte extends Error {
     readonly codigo:
       | "SEI_INDISPONIVEL"
       | "SEI_SEM_PROCESSO"
+      | "SEI_PROCESSO_ALTERADO"
       | "SEI_SEM_PERMISSAO"
       | "SEI_SESSAO_EXPIRADA"
       | "SEI_ENVIO_RECUSADO"

@@ -498,7 +498,7 @@ export async function verificarFiltro(): Promise<void> {
   );
   checar(
     "o botao de limpar tem aria-label e o botao so aparece com filtro",
-    limpar.getAttribute("aria-label") === "Limpar filtro" && limpar.hidden,
+    limpar.getAttribute("aria-label") === "Limpar filtro" && limpar.hidden === true,
   );
   checar(
     "os chips tem aria-label completo",
@@ -506,7 +506,7 @@ export async function verificarFiltro(): Promise<void> {
   );
   checar(
     "a regiao de status e polida (aria-live) e escondida sem filtro",
-    status.getAttribute("aria-live") === "polite" && status.getAttribute("role") === "status" && status.hidden,
+    status.getAttribute("aria-live") === "polite" && status.getAttribute("role") === "status" && status.hidden === true,
   );
   checar("sem title em nenhum controle", barra.querySelectorAll("[title]").length === 0);
   checar(
@@ -537,7 +537,7 @@ export async function verificarFiltro(): Promise<void> {
   disparar(chips[1] as Element, "click");
   checar(
     "clicar de novo desliga e limpa tudo",
-    chips[1]!.getAttribute("aria-pressed") === "false" && idsOcultos(d).length === 0 && status.hidden && limpar.hidden,
+    chips[1]!.getAttribute("aria-pressed") === "false" && idsOcultos(d).length === 0 && status.hidden === true && limpar.hidden === true,
   );
   disparar(chips[0] as Element, "click");
   disparar(chips[2] as Element, "click");
@@ -797,7 +797,7 @@ export async function verificarFiltro(): Promise<void> {
     cl.abrir();
     checar("reabrir: filtro limpo e foco na busca", cl.aberta() && cl.estado().texto === "" && focos.join() === "busca");
     tec(dl, chipsL[2] as Element, "Escape");
-    checar("Esc em outro controle da barra fecha", !cl.aberta() && barraL.hidden);
+    checar("Esc em outro controle da barra fecha", !cl.aberta() && barraL.hidden === true);
 
     // protecao: filtro ativo por API com a barra fechada => a lupa avisa
     cl.definir({ cancelados: true });
@@ -933,7 +933,7 @@ export async function verificarFiltro(): Promise<void> {
       '<html><body><div id="topmenu"><a class="infraArvoreNo" target="ifrVisualizacao"></a></div><form id="frmArvore"><div id="divArvore"></div></form></body></html>',
     );
     const c7 = ligarFiltro({ doc: d7, idProcedimento: "1", unidade: { sigla: "" }, documentos: { todos: () => [] } }, DepsL)!;
-    checar("processo sem documentos nem pastas: a lupa tambem se esconde", c7.lupa().hidden && c7.barra().hidden);
+    checar("processo sem documentos nem pastas: a lupa tambem se esconde", c7.lupa().hidden === true && c7.barra().hidden === true);
     c7.destruir();
 
     const css2 = readFileSync(join(AQUI, "../estatico/processo.css"), "utf8");
@@ -949,7 +949,7 @@ export async function verificarFiltro(): Promise<void> {
   secao("Filtro: casos de borda");
   const vazio = instalarDom('<html><body><form id="frmArvore"><div id="divArvore"></div></form></body></html>');
   const ctl2 = ligarFiltro({ doc: vazio, idProcedimento: "1", unidade: { sigla: "" }, documentos: { todos: () => [] } }, { fila: null })!;
-  checar("processo sem documentos nem pastas: a barra fica escondida", ctl2.barra().hidden);
+  checar("processo sem documentos nem pastas: a barra fica escondida", ctl2.barra().hidden === true);
   ctl2.destruir();
   const semArvore = instalarDom("<html><body><p>nada</p></body></html>");
   checar(

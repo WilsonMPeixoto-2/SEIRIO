@@ -70,7 +70,7 @@ export async function verificarAppProjeto(): Promise<void> {
   );
   checar(
     "comeca em branco (sem o bloco do modelo)",
-    botao(f(), "Em branco")?.getAttribute("aria-pressed") === "true" && (f().querySelector(".prj-bloco-modelo") as HTMLElement).hidden,
+    botao(f(), "Em branco")?.getAttribute("aria-pressed") === "true" && (f().querySelector(".prj-bloco-modelo") as HTMLElement).hidden === true,
   );
   botao(f(), "Criar projeto")!.click();
   await tique();

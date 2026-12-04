@@ -12,7 +12,9 @@
 import { extrairParametros } from "@/ponte/parametrosUpload";
 import { lerRota, montarHash } from "@/ui/rota";
 import { readFileSync } from "node:fs";
-import { deBase64, paraBase64 } from "@/ponte/protocolo";
+import { CANAL, deBase64, paraBase64, type Pedido } from "@/ponte/protocolo";
+import { conectarAoSei } from "@/ponte/cliente";
+import { ponte } from "@/ui/contexto";
 import { mensagemDaPonte } from "@/ui/mensagens";
 import { localizarProcesso } from "@/ponte/processoAberto";
 
@@ -357,6 +359,55 @@ checar(
   "o número não é repetido quando o nome já o traz",
   /!doc\.nome\.includes\(doc\.numero\)/.test(dialogo),
 );
+
+console.log("\n== escolha da aba para enviar PDF ==");
+const conexoes: Array<(porta: unknown) => void> = [];
+Object.assign(globalThis, {
+  chrome: {
+    runtime: { connect() {}, onConnect: { addListener: (f: (p: unknown) => void) => conexoes.push(f) } },
+    storage: { local: { set() {} } },
+  },
+  window: Object.assign(new EventTarget(), { setTimeout }),
+});
+conectarAoSei();
+function simularAba(idProcedimento: string | undefined, ativoEm: number) {
+  const mensagens: Array<(m: unknown) => void> = [];
+  const desconexoes: Array<() => void> = [];
+  const enviados: Pedido[] = [];
+  conexoes.forEach((conectar) => conectar({
+    name: CANAL,
+    onMessage: { addListener: (f: (m: unknown) => void) => mensagens.push(f) },
+    onDisconnect: { addListener: (f: () => void) => desconexoes.push(f) },
+    postMessage(pedido: Pedido) {
+      enviados.push(pedido);
+      mensagens.forEach((f) => f({ canal: CANAL, id: pedido.id, carga: { id: idProcedimento } }));
+    },
+  }));
+  function anunciar(ultimoFoco: number) {
+    mensagens.forEach((f) => f({
+      canal: CANAL, tipo: "ola", origem: String(idProcedimento),
+      host: "https://prefeitura.sei.rio", idProcedimento, ativoEm: ultimoFoco,
+    }));
+  }
+  anunciar(ativoEm);
+  return { enviados, anunciar, fechar: () => desconexoes.forEach((f) => f()) };
+}
+const primeiro = simularAba("123", 1);
+const recente = simularAba("456", 2);
+const controle = simularAba(undefined, 3);
+checar("processo mais recente tem preferência sobre outra aba e sobre a listagem", (await ponte().contexto())?.idProcedimento === "456");
+await ponte().enviarAoProcesso({ nome: "anexo.pdf", bytes: new Uint8Array([37, 80, 68, 70]) });
+checar("somente o destino escolhido recebe o PDF", recente.enviados[0]?.op === "enviarAoProcesso" && primeiro.enviados.length === 0 && controle.enviados.length === 0);
+primeiro.anunciar(4);
+checar("um foco posterior troca o processo de destino", (await ponte().contexto())?.idProcedimento === "123");
+const recusa = await ponte().enviarAoProcesso({
+  nome: "anexo.pdf", bytes: new Uint8Array([37, 80, 68, 70]),
+  destino: { idProcedimento: "456", host: "https://prefeitura.sei.rio" },
+}).then(() => undefined, (erro: unknown) => (erro as { codigo: string }).codigo);
+checar("o reenvio com mudança de destino é interrompido antes de enviar",
+  recusa === "SEI_PROCESSO_ALTERADO" && primeiro.enviados.length === 0 && recente.enviados.length === 1);
+primeiro.fechar();
+checar("ao fechar a aba ativa, usa outro processo aberto", (await ponte().contexto())?.idProcedimento === "456");
 
 console.log(`\n${passou} conferem, ${falhou} falham\n`);
 process.exit(falhou === 0 ? 0 : 1);

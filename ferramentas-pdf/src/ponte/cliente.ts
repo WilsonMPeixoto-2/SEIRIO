@@ -72,12 +72,19 @@ export function conectarAoSei(): void {
    * Escolhe com qual aba conversar.
    *
    * Preferimos uma com processo aberto: é a única em que trazer documentos e
-   * devolver o resultado fazem sentido. Sem nenhuma, ficamos com a primeira,
-   * que ainda serve para ler os limites da instalação.
+   * devolver o resultado fazem sentido. Entre as candidatas, preferimos a que
+   * recebeu a interação mais recente.
    */
   function escolher() {
     const anterior = escolhida;
-    escolhida = abas.find((a) => a.info.idProcedimento) ?? abas[0] ?? null;
+    const comProcesso = abas.filter((a) => a.info.idProcedimento);
+    const candidatas = comProcesso.length ? comProcesso : abas;
+    escolhida =
+      candidatas.reduce<AbaSei | null>(
+        (melhor, atual) =>
+          !melhor || (atual.info.ativoEm ?? 0) > (melhor.info.ativoEm ?? 0) ? atual : melhor,
+        null,
+      ) ?? null;
     if (escolhida !== anterior) avisar();
   }
 
@@ -180,12 +187,19 @@ export function conectarAoSei(): void {
       return { nome: r.nome, bytes: deBase64(r.base64) };
     },
     async enviarAoProcesso(saida: SaidaParaSei, aoProgredir) {
+      const alvo = escolhida?.info;
+      if (!alvo) throw new ErroPonte("SEI_INDISPONIVEL");
+      if (saida.destino && (
+        alvo.idProcedimento !== saida.destino.idProcedimento || alvo.host !== saida.destino.host
+      )) throw new ErroPonte("SEI_PROCESSO_ALTERADO");
+      if (!alvo.idProcedimento) throw new ErroPonte("SEI_SEM_PROCESSO");
       return pedir<{ id: string }>(
         "enviarAoProcesso",
         {
           nome: saida.nome,
           base64: paraBase64(saida.bytes),
           tipoDocumentoId: saida.tipoDocumentoId,
+          destino: { idProcedimento: alvo.idProcedimento, host: alvo.host },
         },
         aoProgredir,
       );
