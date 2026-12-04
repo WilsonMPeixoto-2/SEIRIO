@@ -22,3 +22,10 @@ A próxima etapa é a homologação no Chrome Windows autorizado: desativar sem 
 
 Release: https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4-rc2
 CI: https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/46733893666
+
+## Retomada em 03/12/2026
+
+- A RC2 permanece a pré-release mais recente do fork. A tag aponta para `8beebc250c01a47677ba5b263c90cf4590f76f10`. O commit posterior `f9eec1b4d4e99a1106ea34d85dee1b5595b3e7e1` acrescentou somente o presente registro de continuidade.
+- Os dois ZIPs foram baixados novamente da release e passaram na conferência SHA-256 e no teste de CRC. Os 419 arquivos do ZIP instalável coincidiram com o índice de integridade. O log publicado registra nove testes aprovados, sendo dois estáticos e sete em navegador com páginas simuladas. Nesta retomada, os testes de navegador e a instalação no Chrome institucional ficaram fora da verificação.
+- A [v3.9.5 oficial do SEI Pro](https://github.com/SEI-Pro/sei-pro/releases/tag/v3.9.5) foi publicada em 01/12/2026 e aponta para `d677998497e1f8af480ada803084f3ea67822286`. A [comparação com a base municipal da RC2](https://github.com/SEI-Pro/sei-pro/compare/WilsonMPeixoto-2:sei-rio-505...v3.9.5) mostra 77 commits exclusivos do oficial e quatro da ramificação municipal, a partir de `87249b4520afcd72e87b44ab0765e9c037df02e7`. Os dois pacotes têm tabela com colunas em % e modelo limpo. No ZIP oficial foram encontrados também os scripts de aviso de processo atribuído e da Base de Conhecimento em pastas, ausentes no instalável RC2, e a permissão opcional `idle`.
+- Ponto de retomada da RC2: homologar no perfil Chrome Windows autorizado, iniciando pela instalação, login e preenchimento pelo gerenciador de senhas. Em seguida conferir árvore e filtros, abertura da ordenação nativa, editor e painel do Assistente. Registrar também a eventual necessidade de reaplicar configurações locais se o ID da extensão mudar. Se houver adoção posterior da base oficial, conferir primeiro as sobreposições de login, editor, árvore e Assistente e repetir os testes dessas áreas.
