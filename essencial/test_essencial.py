@@ -169,7 +169,7 @@ class TestBrowser(unittest.TestCase):
         self.page.emulate_media(media='screen')
         self.page.evaluate("""() => {
           window.chrome = {storage: {
-            sync: {get: async () => ({spro_tema:{ativo:true,modo:'escuro',escurecerDocumentos:true}})},
+            sync: {get: async () => ({spro_tema:{versao:1,ativo:true,modo:'escuro',escurecerDocumentos:true}})},
             onChanged: {addListener: () => {}, removeListener: () => {}}
           }};
         }""")
@@ -209,7 +209,7 @@ class TestBrowser(unittest.TestCase):
         self.page.goto(url)
         self.page.evaluate("""() => {
           window.chrome = {storage: {
-            sync: {get: async () => ({spro_tema:{ativo:true,modo:'claro'}})},
+            sync: {get: async () => ({spro_tema:{versao:1,ativo:true,modo:'claro'}})},
             onChanged: {addListener: () => {}, removeListener: () => {}}
           }};
         }""")
