@@ -24,5 +24,20 @@ Em 04/12/2026, Wilson solicitou as atualizações identificadas após a publica�
 
 - O TypeScript 7.0.2 aprovou a verificação de tipos dos 28 módulos em Node.js 26.14.0. As 28 suítes dos módulos passaram na árvore de fontes preparada com a base municipal. A prova da ponte de PDF fez o envio simulado ao processo mais recente entre duas abas de processo e uma de listagem. A rodada com destino fixado confirmou 63 verificações da ponte e 127 de envio, inclusive a interrupção da operação quando o destino muda durante a escolha do tipo.
 - O ensaio local do pacote no Chromium passou 13 de 13 testes, incluindo o ícone de olho aberto e riscado, uso com Tab, Espaço e Enter, campo nativo, submissão e inicialização de calendário, ordenação e widgets no jQuery 4.
-- A montagem local conferiu 269 referências do manifesto e o SHA-256 `639b4a2d3f08282ab0e136660c40b6d2327fe3413b123e9fb0c25ac8937c2ed7` do instalador. A validação com a extensão instalada e a publicação usam o pipeline do GitHub.
+- A montagem conferiu 269 referências de recursos no manifesto e preservou as adaptações municipais de árvore, editor e login. O pacote técnico extraído e recompilado com Node.js 26.14.0 e Python 3.14.10 reproduziu o instalador oficial byte a byte. O [guia revisado](../../essencial/README.md) inclui a instalação do módulo compartilhado `sei-comum`, usada para a compilação do Assistente.
+- O `npm audit --omit=dev` retornou zero ocorrências nos grafos de produção das Ferramentas de PDF e do Assistente.
 - A sessão institucional autenticada continua como verificação de campo. A consulta ao formulário público foi somente de leitura, sem submissão.
+
+## Publicação
+
+A [versão estável SEI.RIO Essencial 1.4.1](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.1) foi publicada em **04/12/2026 às 01h06min49s**, em Brasília. A tag `v3.9.5-rio.essencial-1.4.1` aponta para `edef4fc4b696afbe94d34622f99b493676b06235`. O GitHub confirma a release como a estável mais recente. O manifesto do instalador traz o número interno `3.9.5.3`.
+
+- A [PR #2](https://github.com/WilsonMPeixoto-2/sei-pro/pull/2) foi integrada às 01h01min45s. A árvore do commit integrado coincide com a do commit revisado `4e32b77c05e45430089eb16fc8c82f26529c6f05`. As validações da candidata `47262824696` e `47262861115` passaram.
+- A [execução de produção 47263489949](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47263489949) aprovou a verificação de tipos e as 28 suítes dos módulos, 13 regressões no Chromium e 6 testes com a extensão Manifest V3 instalada. A abertura dos PDFs na árvore, a exportação, as opções novas e os dois estados do olho no login foram conferidos com dados fictícios.
+- O job de publicação baixou e comparou os cinco arquivos com os artefatos aprovados no mesmo fluxo antes de promover a release. O SHA-256 do instalador da versão publicada coincide com o do ZIP reconstruído de forma independente.
+
+| Arquivo | SHA-256 |
+| --- | --- |
+| [Instalador](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4.1/SEI_RIO_ESSENCIAL_1_4_1.zip) | `ffe06afc7f02fce0b0a15dfc59c5212f3a8438c5469013e3e4368b5e5c4f3396` |
+| [Pacote técnico](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4.1/SEI_RIO_ESSENCIAL_1_4_1_FONTE_TESTES.zip) | `aa5bf69ac74741e58414a93819f68872933dc1197a533e94eb7883b6ebe20a5f` |
+
