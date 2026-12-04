@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(sys.argv.pop(1)).resolve()
+ATUALIZADO = '--atualizado' in sys.argv
+if ATUALIZADO:
+    sys.argv.remove('--atualizado')
 SEI = 'https://prefeitura.sei.rio'
 CONTROL = f'{SEI}/sei/controlador.php'
 
@@ -83,7 +86,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.3' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -108,8 +111,29 @@ class InstalledExtension(unittest.TestCase):
         self.page.goto(url)
         expect(self.page.locator('#frmLogin input[name="pwdSenha"]')).to_have_count(1)
         expect(self.page.locator('#pwdSenha')).to_have_attribute('autocomplete', 'current-password')
-        expect(self.page.get_by_role('button', name='Mostrar senha')).to_be_visible()
+        show = self.page.get_by_role('button', name='Mostrar senha')
+        expect(show).to_be_visible()
         expect(self.page.locator('#pwdSenha')).to_have_value('SenhaFicticia')
+        if ATUALIZADO:
+            expect(show.locator('svg circle')).to_have_count(1)
+            expect(show).to_have_attribute('aria-controls', 'pwdSenha')
+            show.click()
+            hide = self.page.get_by_role('button', name='Ocultar senha')
+            expect(hide.locator('svg path[d="m2 2 20 20"]')).to_have_count(1)
+            expect(self.page.locator('#pwdSenha')).to_have_attribute('type', 'text')
+            hide.click()
+            expect(self.page.locator('#pwdSenha')).to_have_attribute('type', 'password')
+
+    @unittest.skipUnless(ATUALIZADO, 'recursos da versão 1.4.1')
+    def test_municipal_options_are_available_and_opt_in(self):
+        self.page.goto(self.origin + '/html/options.html')
+        for name in ('avisoatribuicao', 'baseconhecimento', 'protegersessao'):
+            option = self.page.locator(f'#itemConfigGeral_{name}')
+            expect(option).to_be_visible()
+            expect(option).not_to_be_checked()
+        self.assertIn('idle', self.manifest['optional_permissions'])
+        self.assertNotIn('idle', self.manifest['permissions'])
+        self.assertEqual(self.errors, [])
 
     def test_pdf_attachment_opens_in_process_viewer(self):
         process = f'{CONTROL}?acao=procedimento_visualizar&id_procedimento=123'

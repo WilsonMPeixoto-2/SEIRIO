@@ -11,7 +11,6 @@
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true,
     "types": ["chrome", "node"],
-    "baseUrl": ".",
     "paths": { "@comum/*": ["../sei-comum/src/*"] }
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"]

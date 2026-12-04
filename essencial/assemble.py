@@ -45,6 +45,28 @@ PDF_BUILD_PATHS = (
     'js/sei-pro-ferramentaspdf.js', 'js/init_ferramentaspdf.js', 'js/init_agente.js',
     'js/sei-pro-agente-editor.js', 'html/agente.html', 'html/fluxos.html', 'css/agente.css',
 )
+ATUALIZACAO_BUILD_PATHS = (
+    'js/init_grade_controle.js', 'js/init_aviso_atribuicao.js', 'js/aviso-atribuicao-bg.js',
+    'js/init_base_conhecimento.js', 'js/base-conhecimento/pagina.js', 'html/options.js',
+)
+JQUERY_ANTIGO = 'js/lib/jquery-3.4.1.min.js'
+JQUERY_NOVO = 'js/lib/jquery-4.1.0.min.js'
+JQUERY_MIGRATE = 'js/lib/jquery-migrate-4.0.2.min.js'
+NOVAS_BIBLIOTECAS = {
+    'jquery-4.1.0.min.js': (
+        JQUERY_NOVO, '86346f3e414b3b52466453171abcdda46e9396c1c3ca3a783d07aa2d645c3339',
+    ),
+    'jquery-migrate-4.0.2.min.js': (
+        JQUERY_MIGRATE, '3bf3d2b2fd7dd169fe1897f0e5eb18aff602e6d75b0318ad6dc598d98c07c7b8',
+    ),
+    'jquery.tablesorter-2.32.0.min.js': (
+        'js/lib/jquery.tablesorter.combined.min.js',
+        '370c8144fb90f0399c8ddc8c3e023d85b23e3c7b61c25f5fd86278e5b2551f1e',
+    ),
+    'protecao-sessao.js': (
+        'js/protecao-sessao.js', '816c510763df05851f2afd10ba42c345958a871dc6347930e3f498e370478049',
+    ),
+}
 LEGACY_PDF = {'js/lib/pdfjs.js', 'js/lib/pdf.worker.min.js'}
 
 
@@ -142,7 +164,80 @@ def remove_legacy_pdf(out, manifest):
         (out / path).unlink()
 
 
-def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf_dist=None):
+def add_municipal_features(manifest):
+    manifest['optional_permissions'].append('idle')
+    manifest['content_scripts'] += [
+        {
+            'matches': [HOST + '/sei/*controlador.php?acao=procedimento_controlar*'],
+            'js': ['js/init_aviso_atribuicao.js'], 'run_at': 'document_idle',
+        },
+        {
+            'matches': [HOST + '/sei/*'], 'js': ['js/init_base_conhecimento.js'],
+            'run_at': 'document_start', 'all_frames': True,
+        },
+        {
+            'matches': [HOST + '/sei/*'], 'js': ['js/protecao-sessao.js'],
+            'run_at': 'document_start',
+        },
+    ]
+    manifest['web_accessible_resources'].append({
+        'matches': [HOST + '/*'], 'resources': ['js/base-conhecimento/pagina.js'],
+    })
+
+
+def install_updates(out, manifest, dist):
+    dist = Path(dist)
+    for name in ATUALIZACAO_BUILD_PATHS:
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(dist / name, target)
+    copy_checked_vendor(out, NOVAS_BIBLIOTECAS)
+    for project in ('jquery-migrate', 'lucide', 'tablesorter'):
+        filename = f'{project}-LICENSE.txt'
+        shutil.copyfile(VENDOR_DIR / filename, out / 'licenses' / 'essencial' / filename)
+    shutil.copyfile(VENDOR_DIR / 'jquery4-LICENSE.txt', out / 'licenses' / 'essencial' / 'jquery-LICENSE.txt')
+    (out / JQUERY_ANTIGO).unlink()
+    for group, key in (('content_scripts', 'js'), ('web_accessible_resources', 'resources')):
+        for entry in manifest[group]:
+            scripts = entry.get(key, [])
+            if JQUERY_ANTIGO in scripts:
+                index = scripts.index(JQUERY_ANTIGO)
+                scripts[index:index + 1] = [JQUERY_NOVO, JQUERY_MIGRATE]
+    # O SEI 5 usa o jQuery nativo da página. A extensão só instala o seu
+    # no mundo da página quando o próprio SEI não oferece uma versão adequada.
+    patch(out, 'js/init.js',
+          f'$.getScript(getUrlExtension("{JQUERY_ANTIGO}"), function () {{\n'
+          '        $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
+          '    });',
+          f'$.getScript(getUrlExtension("{JQUERY_NOVO}"), function () {{\n'
+          f'        $.getScript(getUrlExtension("{JQUERY_MIGRATE}"), function () {{\n'
+          '            $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
+          '        });\n'
+          '    });')
+    patch(out, 'js/init_db.js', JQUERY_ANTIGO, JQUERY_NOVO)
+    for name in ('sei-functions-pro.js', 'sei-pro.js', 'sei-pro-arvore.js',
+                 'sei-pro-atividades.js', 'sei-pro-projetos.js'):
+        path = out / 'js' / name
+        write(path, path.read_text(encoding='utf-8').replace('$.isArray(', 'Array.isArray('))
+    patch(out, 'js/sei-legis.js', '$.isNumeric(textSearch[0].toString().charAt(0))',
+          r'/^\d$/.test(textSearch[0].toString().charAt(0))')
+    patch(out, 'js/sei-functions-pro.js', '$.trim(lines[i])', 'String(lines[i] ?? "").trim()')
+    # No SEI 5.0.6, o campo Nome na Árvore divide a linha com o Número.
+    patch(out, 'js/sei-functions-pro.js', """find('#txtNumero').css('width','46%')""",
+          """find('#txtNumero').css('width', ifrVisualizacao.find('#txtNomeArvore').length ? '' : '46%')""")
+    for old, new in [
+        ("$.trim(num || '')", "String(num || '').trim()"),
+        ("$.trim(motivo || '')", "String(motivo || '').trim()"),
+        ('$.trim(lerHtmlPro(\'<div>\' + String(texto).replace(/<[^>]*>/g, \' \') + \'</div>\').text())',
+         'lerHtmlPro(\'<div>\' + String(texto).replace(/<[^>]*>/g, \' \') + \'</div>\').text().trim()'),
+    ]:
+        patch(out, 'js/sei-pro.js', old, new)
+    background = out / 'background.js'
+    write(background, 'importScripts("js/aviso-atribuicao-bg.js");\n' + background.read_text(encoding='utf-8'))
+    add_municipal_features(manifest)
+
+
+def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf_dist=None, atualizado=False):
     final = pdf_dist is not None
     out=Path(out).resolve()
     if out.exists() and any(out.iterdir()): raise ValueError('Diretório de saída não vazio; escolha um novo diretório')
@@ -160,6 +255,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     with zipfile.ZipFile(legacy) as z:
         if z.testzip(): raise ValueError('ZIP legado danificado')
         files={name:z.read(name).decode('utf-8') for name in ['login.js','login.css','editor.js','editor.css','tree.js','tree.css']}
+    if atualizado:
+        files['login.js'] = (VENDOR_DIR.parent / 'overlay' / 'login.js').read_text(encoding='utf-8')
     overlay=out/'essencial';overlay.mkdir()
     # Login keeps the recovered exact field conversion; original init_pwd excluded only in municipal login.
     # Restore the AI entrypoint while retaining the existing editor controls and listeners.
@@ -205,6 +302,10 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m['version_name'] = '1.4 (núcleo 3.9.5)' if final else '1.4 RC3 (núcleo 3.9.5)'
     if final:
         remove_legacy_pdf(out, m)
+    if atualizado:
+        install_updates(out, m, pdf_dist)
+        m['version'] = '3.9.5.3'
+        m['version_name'] = '1.4.1 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -227,6 +328,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
             'Licenças adicionais em licenses/essencial.\n'
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
+        if atualizado:
+            source_note = source_note.replace('1.4 ', '1.4.1 ').replace('essencial-1.4\n', 'essencial-1.4.1\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
@@ -256,5 +359,7 @@ if __name__ == '__main__':
     editions = parser.add_mutually_exclusive_group()
     editions.add_argument('--modernizar', action='store_true', help='Gera a RC3 com bibliotecas atualizadas.')
     editions.add_argument('--final', metavar='PDF_DIST', help='Gera a 1.4 estável com PDF e Assistente recompilados.')
+    editions.add_argument('--atualizado', metavar='DIST', help='Gera a 1.4.1 a partir dos módulos recompilados.')
     args = parser.parse_args()
-    assemble(args.base, args.legacy, args.out, args.zip, args.license, modernizar=args.modernizar, pdf_dist=args.final)
+    assemble(args.base, args.legacy, args.out, args.zip, args.license, modernizar=args.modernizar,
+             pdf_dist=args.atualizado or args.final, atualizado=args.atualizado is not None)

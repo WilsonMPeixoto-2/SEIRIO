@@ -12,7 +12,19 @@ const nomeDe = (el: Element) => el.getAttribute("data-name") ?? "";
 /** Opcoes que existiam na pagina legada e foram removidas de proposito (pedido do usuario em 10/10/2026). */
 export const REMOVIDAS = ["gerenciarformularios", "natjus", "sincronizarprocessos"];
 /** Opcoes novas, que nao existiam na pagina legada (Demandas, versao 2.8; alerta de processo parado da capa nova; Modelo limpo). */
-export const ADICIONADAS = ["gerenciardemandas", "gradecontrole", "processoparado", "filtroarvore", "modelolimpo"];
+export const ADICIONADAS = [
+  "gerenciardemandas",
+  "gradecontrole",
+  "processoparado",
+  "filtroarvore",
+  "modelolimpo",
+  "avisoatribuicao",
+  "avisoatribuicao_intervalo",
+  "avisoatribuicao_inicio",
+  "avisoatribuicao_fim",
+  "protegersessao",
+  "baseconhecimento",
+];
 
 export function verificarSchema(): void {
   secao("schema: paridade com a pagina de opcoes legada");
@@ -22,8 +34,8 @@ export function verificarSchema(): void {
   const schema = new Map(todasAsOpcoes().map((o) => [o.nome, o]));
 
   checar(
-    "73 no legado; 75 no schema (menos as 3 removidas, mais as 5 adicionadas)",
-    todosLegados.length === 73 && legados.length === 70 && schema.size === 75 && todasAsOpcoes().length === 75,
+    "73 no legado; 81 no schema (menos as 3 removidas, mais as 11 adicionadas)",
+    todosLegados.length === 73 && legados.length === 70 && schema.size === 81 && todasAsOpcoes().length === 81,
     {
       legado: todosLegados.length,
       schema: schema.size,
@@ -54,6 +66,11 @@ export function verificarSchema(): void {
         SECOES_GERAL.flatMap((x) => x.opcoes.map((o) => o.nome)).indexOf("filtroarvore"),
   );
   checar("processoparado: so no Lab", parado?.visivelEm === "lab");
+  const base = schema.get("baseconhecimento");
+  checar(
+    "baseconhecimento: chave DESLIGADA por padrao, so no Lab, com manual",
+    base?.tipo === "chave" && base.padrao === false && base.visivelEm === "lab" && base.manual === "BASECONHECIMENTO",
+  );
   const demandas = schema.get("gerenciardemandas");
   checar(
     "gerenciardemandas: chave ligada por padrao, logo depois de Gerenciar Projetos, com manual e ajuda",

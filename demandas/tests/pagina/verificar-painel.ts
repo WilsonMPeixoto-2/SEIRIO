@@ -36,7 +36,7 @@ export async function verificarPainel(): Promise<void> {
   pintarAlertas(titulo, { atrasadas: 0, semana: 0 }, true, () => undefined);
   checar(
     "sem alertas, sem pilulas",
-    !titulo.querySelector(".spro-dem-pilula") && (titulo.querySelector(".spro-dem-alertas") as HTMLElement).hidden,
+    !titulo.querySelector(".spro-dem-pilula") && (titulo.querySelector(".spro-dem-alertas") as HTMLElement).hidden === true,
   );
 
   secao("painel: pilulas ligadas as demandas da unidade (so as minhas)");

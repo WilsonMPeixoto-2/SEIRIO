@@ -49,7 +49,7 @@ export function cartaoDeErro(texto: string, diagnostico?: Diagnostico): HTMLElem
     expandir.classList.toggle("aberta", sim);
     expandir.title = sim ? "Esconder os detalhes" : "Ver detalhes do erro";
   };
-  expandir.addEventListener("click", () => abrir(detalhes.hidden));
+  expandir.addEventListener("click", () => abrir(Boolean(detalhes.hidden)));
 
   cartao.append(h("span", { class: "erro-acoes" }, copiar, expandir), detalhes);
   return cartao;

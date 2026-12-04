@@ -180,11 +180,11 @@ export async function verificarIntegracaoProjetos(): Promise<void> {
     const semEtapa = await caixaDeConcluir(undefined, () => etapasAbertasDaUnidade(repos));
     void abrirDialogoConclusao(semEtapa.tc.deps, semEtapa.viva);
     await tique(20);
-    checar("demanda sem etapa: nao oferece", (dlg(semEtapa.tc).querySelector(".dem-concluir-etapa") as HTMLElement).hidden);
+    checar("demanda sem etapa: nao oferece", (dlg(semEtapa.tc).querySelector(".dem-concluir-etapa") as HTMLElement).hidden === true);
     const fechada = await caixaDeConcluir({ ...aberta, etapa: etFeita.id }, () => etapasAbertasDaUnidade(repos));
     void abrirDialogoConclusao(fechada.tc.deps, fechada.viva);
     await tique(20);
-    checar("etapa ja concluida: nao oferece", (dlg(fechada.tc).querySelector(".dem-concluir-etapa") as HTMLElement).hidden);
+    checar("etapa ja concluida: nao oferece", (dlg(fechada.tc).querySelector(".dem-concluir-etapa") as HTMLElement).hidden === true);
 
     // O fluxo completo (moverPara): marcado, conclui a demanda e a etapa; so avisa o resto.
     const fluxo = await caixaDeConcluir(aberta, () => etapasAbertasDaUnidade(repos));

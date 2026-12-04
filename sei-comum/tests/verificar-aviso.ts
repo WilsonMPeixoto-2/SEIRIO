@@ -4,7 +4,10 @@ import { checar, disparar, instalarDom, secao } from "./util";
 /** O `:modal` do navegador: o linkedom não conhece a pseudo-classe (lança), então a prova finge a resposta. */
 function fingirModal(el: Element, modal: boolean): void {
   const original = el.matches.bind(el);
-  el.matches = (sel: string) => (sel === ":modal" ? modal : original(sel));
+  Object.defineProperty(el, "matches", {
+    configurable: true,
+    value: (sel: string) => (sel === ":modal" ? modal : original(sel)),
+  });
 }
 
 export function verificarAviso(): void {

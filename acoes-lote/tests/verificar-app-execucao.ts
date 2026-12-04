@@ -1139,7 +1139,7 @@ export async function verificarAppExecucao(): Promise<void> {
     const raiz2 = doc2.getElementById("r")!;
     igual("reabrir na mesma aba logo depois: retomada", app2.tela, "retomada");
     checar("sem aviso de outra aba", !(raiz2.textContent ?? "").includes(AVISO_OUTRA_ABA), raiz2.textContent);
-    checar("sem Continuar mesmo assim", !botao(raiz2, "Continuar mesmo assim") || botao(raiz2, "Continuar mesmo assim")!.hidden);
+    checar("sem Continuar mesmo assim", !botao(raiz2, "Continuar mesmo assim") || botao(raiz2, "Continuar mesmo assim")!.hidden === true);
     app2.destruir();
 
     const salvo = (await repo.doProcesso("99"))!;

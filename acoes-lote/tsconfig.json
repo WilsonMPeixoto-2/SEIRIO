@@ -12,7 +12,6 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "types": ["chrome", "node"],
-    "baseUrl": ".",
     "paths": {
       "@al/*": ["./src/*"],
       "@comum/*": ["../sei-comum/src/*"],

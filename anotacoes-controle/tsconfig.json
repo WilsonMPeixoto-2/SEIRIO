@@ -19,7 +19,6 @@
       "chrome",
       "node"
     ],
-    "baseUrl": ".",
     "paths": {
       "@comum/*": [
         "../sei-comum/src/*"
