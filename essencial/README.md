@@ -1,8 +1,10 @@
-# SEI.RIO Essencial 1.4.3
+# SEI.RIO Essencial 1.4.4
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
 ## O que mudou
+
+- Candidata de manutenção 1.4.4: recompila e distribui Favoritos, Histórico e Demandas com a proteção do armazenamento já presente no fonte; CI e guia usam a mesma lista de 14 módulos. A aprovação e a homologação institucional ainda precisam ser registradas.
 
 - A Grade, as janelas de blocos, prazos, ordem dos painéis e o balão de projetos acompanham a aparência escolhida. Os avisos do painel de Projetos e os textos secundários foram ajustados para leitura sobre fundos personalizados.
 - No Controle de Processos, uma linha marcada conserva a mesma cor de realce mesmo quando o SEI pinta também suas células. Campos de busca, o seletor de unidade, o editor e o foco do teclado têm contornos visíveis. O selo de urgência pode passar para a linha seguinte em uma coluna estreita.
@@ -11,10 +13,10 @@ Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui 
 
 ## Instalar no Chrome
 
-1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_3.zip** em uma pasta permanente.
+1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_4.zip** em uma pasta permanente.
 2. Em `chrome://extensions/`, desative as cópias anteriores do SEI Pro ou do Essencial e ative o modo do desenvolvedor.
 3. Use **Carregar sem compactação** e selecione a pasta do `manifest.json`. Abra uma nova aba do SEI.Rio.
-4. Para retornar à versão anterior, desative a 1.4.3 e reative a extensão que já estava instalada.
+4. Para retornar à versão anterior, desative a 1.4.4 e reative a extensão que já estava instalada.
 
 A instalação em outro caminho pode gerar um ID diferente no Chrome. As preferências locais da instalação anterior podem exigir nova configuração.
 
@@ -26,7 +28,7 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no quadro de vi
 
 O modo `--atualizado` copia os sete arquivos municipais diretamente de `essencial/overlay/`, sem reler o ZIP 1.3. O arquivo legado permanece disponível para reproduzir as edições históricas.
 
-O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_3.md)
+O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_4.md)
 
 O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A validação em sessão institucional depende do ambiente da unidade.
 
@@ -46,15 +48,14 @@ manifest = json.loads(path.read_text())
 add_municipal_features(manifest)
 path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 PY
-for module in sei-comum estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
-  npm ci --prefix "$module" --ignore-scripts
+for definition in */package.json; do
+  module="${definition%%/*}"
+  npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
 done
-for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
-  node "$module/build.mjs"
-done
+python essencial/rebuild.py
 python essencial/assemble.py --atualizado dist \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_3.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_4.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 python essencial/test_essencial.py instalar --atualizado

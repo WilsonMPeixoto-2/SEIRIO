@@ -53,6 +53,28 @@ ATUALIZACAO_BUILD_PATHS = (
     'js/init_blocos_assinatura.js', 'js/init_prazos.js', 'js/init_ordem_paineis.js',
     'js/init_projetos.js', 'js/projetos/pagina.js', 'js/projetos/pagina-comum.js',
     'js/projetos/balao.js', 'js/projetos/app.js', 'html/projetos.html', 'css/projetos.css',
+    # favoritos: todas as saídas do build, inclusive o shell e os chunks.
+    'js/init_favoritos.js',
+    'js/favoritos/app.js',
+    'js/favoritos/painel.js',
+    'js/favoritos/opcoes.js',
+    'html/favoritos.html',
+    'html/painel.html',
+    'css/favoritos.css',
+    'css/painel.css',
+    # historico: todas as saídas do build, inclusive o shell e os chunks.
+    'js/init_historico.js',
+    'js/historico/app.js',
+    'html/historico.html',
+    'css/historico.css',
+    # demandas: todas as saídas do build, inclusive o shell e os chunks.
+    'js/init_demandas.js',
+    'js/demandas/app.js',
+    'js/demandas/pagina.js',
+    'js/demandas/balao.js',
+    'js/demandas/pagina-comum.js',
+    'html/demandas.html',
+    'css/demandas.css',
 )
 JQUERY_ANTIGO = 'js/lib/jquery-3.4.1.min.js'
 JQUERY_NOVO = 'js/lib/jquery-4.1.0.min.js'
@@ -310,6 +332,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     extract_checked(base,out,BASE_SHA)
     if final:
         install_pdf_build(out, pdf_dist)
+    if final and not atualizado:
+        # Edições históricas usam o bundle antigo; a atual recompila a correção do fonte.
         patch(
             out, 'js/demandas/app.js',
             'o.size||(n.vazio=Gf,i.el.disabled=!0),i.atualizar()',
@@ -373,8 +397,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m, pdf_dist)
-        m['version'] = '3.9.5.5'
-        m['version_name'] = '1.4.3 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.6'
+        m['version_name'] = '1.4.4 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -398,7 +422,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.3 ').replace('essencial-1.4\n', 'essencial-1.4.3\n')
+            source_note = source_note.replace('1.4 ', '1.4.4 ').replace('essencial-1.4\n', 'essencial-1.4.4\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
