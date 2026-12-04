@@ -1,6 +1,6 @@
 import { CONFIG_PADRAO, esquemaResolvido, normalizarConfig } from "../src/tema/config";
-import { contraste } from "../src/tema/paleta";
-import { gerarFolha, gerarTokens } from "../src/tema/tokens";
+import { contraste, FUNDOS } from "../src/tema/paleta";
+import { camadasDoTom, gerarFolha, gerarTokens } from "../src/tema/tokens";
 import { checar, secao } from "./util";
 
 export function verificarTema(): void {
@@ -72,6 +72,18 @@ export function verificarTema(): void {
     "escuro usa as superficies de base.css",
     ["#141619", "#1a1d21", "#22262b", "#2b3036"].every((c) => esc.includes(c)),
   );
+
+  for (const esq of ["claro", "escuro"] as const) {
+    for (const fundo of FUNDOS[esq]) {
+      const cfg = esq === "claro" ? { ...CONFIG_PADRAO, tomClaro: fundo.id, fundoClaro: fundo.cor } : { ...CONFIG_PADRAO, tomEscuro: fundo.id, fundoEscuro: fundo.cor };
+      const t = gerarTokens(cfg, esq);
+      const camadas = camadasDoTom(t);
+      for (const tokenTexto of ["--spro-texto", "--spro-suave", "--spro-fraco"] as const) {
+        const pior = Math.min(...camadas.map((c) => contraste(t[tokenTexto] as string, c)));
+        checar(`${esq}/${fundo.id}: ${tokenTexto} >= 4,5 em todas as camadas (pior ${pior.toFixed(2)})`, pior >= 4.5);
+      }
+    }
+  }
 }
 
 export async function verificarTemaNosPaineis(): Promise<void> {

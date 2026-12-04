@@ -9,8 +9,8 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
     "--spro-fundo-3": "#eceef2",
     "--spro-pagina": "#f3f4f7",
     "--spro-texto": "#1b1f24",
-    "--spro-suave": "#5d6772",
-    "--spro-fraco": "#8b939c",
+    "--spro-suave": "#4a535e",
+    "--spro-fraco": "#5f6873",
     "--spro-borda": "#e3e6eb",
     "--spro-borda-forte": "#cfd4db",
     "--spro-perigo": "#d1352b",
@@ -34,8 +34,8 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
     "--spro-fundo-3": "#2b3036",
     "--spro-pagina": "#141619",
     "--spro-texto": "#e7e9ec",
-    "--spro-suave": "#a4abb3",
-    "--spro-fraco": "#767e87",
+    "--spro-suave": "#adb4bc",
+    "--spro-fraco": "#919aa4",
     "--spro-borda": "#2f343a",
     "--spro-borda-forte": "#3d434a",
     "--spro-perigo": "#ff7d73",
@@ -57,11 +57,11 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
 
 /** Camadas que acompanham o tom do fundo (as demais, como os tons semânticos e as sombras, ficam como estão). */
 const CAMADAS = ["--spro-pagina", "--spro-fundo-2", "--spro-fundo-3", "--spro-borda", "--spro-borda-forte"] as const;
-/** Contraste mínimo de cada texto com a camada mais próxima dele (fundo-3): o que o tema original já tem nos dois esquemas. */
+/** Contraste mínimo de cada texto com a camada mais próxima dele (fundo-3): todos atingem WCAG AA (>= 4,5:1). */
 const TEXTOS = [
   ["--spro-texto", 10.5],
-  ["--spro-suave", 4.8],
-  ["--spro-fraco", 2.7],
+  ["--spro-suave", 5.5],
+  ["--spro-fraco", 4.5],
 ] as const;
 
 /**
@@ -111,8 +111,7 @@ const TEXTO_DO_DESTAQUE: Record<Esquema, string> = { claro: "#ffffff", escuro: "
 /** Tokens do tema como pares nome/valor (sem seletor). */
 export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, string> {
   const sup = superficiesDoFundo(esquema, esquema === "escuro" ? cfg.fundoEscuro : cfg.fundoClaro);
-  // Tom padrão: a mesma tabela de sempre e o destaque de sempre (folha idêntica à de antes do tom de fundo).
-  const b = derivarBarra(cfg.corBarra, esquema, sup === SUPERFICIES[esquema] ? sup["--spro-fundo"] : camadasDoTom(sup));
+  const b = derivarBarra(cfg.corBarra, esquema, camadasDoTom(sup));
   return {
     ...sup,
     "--spro-barra": b.barra,
@@ -124,7 +123,7 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
     "--spro-destaque": b.destaque,
     "--spro-destaque-texto": TEXTO_DO_DESTAQUE[esquema],
     "--spro-destaque-suave": "color-mix(in srgb, var(--spro-destaque) 12%, transparent)",
-    "--spro-destaque-medio": "color-mix(in srgb, var(--spro-destaque) 22%, transparent)",
+    "--spro-destaque-medio": "color-mix(in srgb, var(--spro-destaque) 18%, transparent)",
     "--spro-anel": "0 0 0 3px color-mix(in srgb, var(--spro-destaque) 30%, transparent)",
     "--spro-raio-p": "6px",
     "--spro-raio": "8px",

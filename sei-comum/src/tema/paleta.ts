@@ -27,8 +27,14 @@ export interface BarraDerivada {
 export const AZUL_PADRAO = "#1f5fbf";
 const AZUL_ESCURO = "#79acff";
 const TEXTO_ESCURO = "#14181d";
-const FUNDO_DO_ESQUEMA: Record<Esquema, string> = { claro: "#ffffff", escuro: "#1a1d21" };
+const FUNDOS_PADRAO: Record<Esquema, readonly string[]> = {
+  claro: ["#ffffff", "#f6f7f9", "#eceef2", "#f3f4f7"],
+  escuro: ["#1a1d21", "#22262b", "#2b3036", "#141619"],
+};
+const TEXTO_DO_DESTAQUE: Record<Esquema, string> = { claro: "#ffffff", escuro: "#0a1526" };
 const CONTRASTE_MIN = 4.5;
+export const MIX_DESTAQUE_SUAVE = 0.12;
+export const MIX_DESTAQUE_MEDIO = 0.18;
 
 export const PALETAS: readonly { id: string; nome: string; cor: string }[] = [
   { id: "sei-pro", nome: "SEI Pro", cor: "#1f5fbf" },
@@ -152,6 +158,14 @@ function luminancia(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** Mistura sRGB equivalente a `color-mix(in srgb, cor fracao, fundo)` (fracao em 0..1). */
+export function misturarSrgb(cor: string, fundo: string, fracao: number): string {
+  const a = lerHex(cor) ?? [0, 0, 0];
+  const b = lerHex(fundo) ?? [255, 255, 255];
+  const p = limitar(fracao);
+  return paraHex([a[0] * p + b[0] * (1 - p), a[1] * p + b[1] * (1 - p), a[2] * p + b[2] * (1 - p)]);
+}
+
 /** Contraste WCAG entre duas cores `#rrggbb`: de 1 a 21. */
 export function contraste(a: string, b: string): number {
   const [x, y] = [luminancia(a), luminancia(b)];
@@ -185,11 +199,24 @@ export function derivarBarra(corBase: string, esquema: Esquema, fundoDoTema?: st
   const borda = deOklch({ l: l - 0.08, c, h });
   const menu = deOklch({ l: Math.min(l, 0.26), c: c * 0.55, h });
 
-  // O destaque (links, botões) precisa de contraste com o fundo em uso, que pode ser um tom escolhido: aí conta a
-  // camada de pior contraste (os cartões ficam sobre fundo-2/fundo-3). Sem tom, só o fundo padrão, como sempre foi.
+  // O destaque (links, botoes, abas ativas) precisa de >= 4,5:1 contra todas as camadas de fundo,
+  // contra o proprio texto de destaque e contra as superficies realcadas (suave 12% e medio 18%,
+  // usadas em linhas selecionadas/marcadas e menu ativo).
   const escolhidos = (typeof fundoDoTema === "string" ? [fundoDoTema] : (fundoDoTema ?? [])).filter((f) => lerHex(f));
-  const fundos = escolhidos.length ? escolhidos : [FUNDO_DO_ESQUEMA[esquema]];
-  const contrasteMin = (cor: string) => Math.min(...fundos.map((f) => contraste(cor, f)));
+  const fundos = escolhidos.length ? escolhidos : FUNDOS_PADRAO[esquema];
+  const textoDestaque = TEXTO_DO_DESTAQUE[esquema];
+  const contrasteMin = (cor: string) => {
+    let menor = contraste(cor, textoDestaque);
+    for (const f of fundos) {
+      menor = Math.min(
+        menor,
+        contraste(cor, f),
+        contraste(cor, misturarSrgb(cor, f, MIX_DESTAQUE_SUAVE)),
+        contraste(cor, misturarSrgb(cor, f, MIX_DESTAQUE_MEDIO)),
+      );
+    }
+    return menor;
+  };
   const origem = paraOklch(semCroma ? (esquema === "escuro" ? AZUL_ESCURO : AZUL_PADRAO) : base);
   let dl = esquema === "escuro" ? Math.max(origem.l, 0.7) : Math.min(origem.l, 0.55);
   let destaque = deOklch({ l: dl, c: origem.c, h: origem.h });

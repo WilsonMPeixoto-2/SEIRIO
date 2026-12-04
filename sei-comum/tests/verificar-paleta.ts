@@ -1,7 +1,21 @@
-import { AZUL_PADRAO, contraste, deOklch, derivarBarra, PALETAS, paraOklch } from "../src/tema/paleta";
+import {
+  AZUL_PADRAO,
+  contraste,
+  deOklch,
+  derivarBarra,
+  MIX_DESTAQUE_MEDIO,
+  MIX_DESTAQUE_SUAVE,
+  misturarSrgb,
+  PALETAS,
+  paraOklch,
+} from "../src/tema/paleta";
 import { checar, secao } from "./util";
 
-const FUNDO = { claro: "#ffffff", escuro: "#1a1d21" } as const;
+const FUNDOS_CAMADAS = {
+  claro: ["#ffffff", "#f6f7f9", "#eceef2", "#f3f4f7"],
+  escuro: ["#1a1d21", "#22262b", "#2b3036", "#141619"],
+} as const;
+const TEXTO_DESTAQUE = { claro: "#ffffff", escuro: "#0a1526" } as const;
 
 /** PRNG semeado (mulberry32): o teste tem de ser repetível. */
 function prng(semente: number): () => number {
@@ -41,6 +55,9 @@ export function verificarPaleta(): void {
   for (const esquema of ["claro", "escuro"] as const) {
     let pior = 99;
     let piorDest = 99;
+    let piorDestSuave = 99;
+    let piorDestMedio = 99;
+    let piorDestTexto = 99;
     let invalida = 0;
     let menuRuim = 99;
     const g = prng(esquema === "claro" ? 7 : 11);
@@ -59,12 +76,20 @@ export function verificarPaleta(): void {
       for (const v of Object.values(d)) if (!/^#[0-9a-f]{6}$/.test(v)) invalida++;
       pior = Math.min(pior, contraste(d.texto, d.barra));
       menuRuim = Math.min(menuRuim, contraste("#f2f4f7", d.menu));
-      piorDest = Math.min(piorDest, contraste(d.destaque, FUNDO[esquema]));
+      piorDestTexto = Math.min(piorDestTexto, contraste(d.destaque, TEXTO_DESTAQUE[esquema]));
+      for (const camada of FUNDOS_CAMADAS[esquema]) {
+        piorDest = Math.min(piorDest, contraste(d.destaque, camada));
+        piorDestSuave = Math.min(piorDestSuave, contraste(d.destaque, misturarSrgb(d.destaque, camada, MIX_DESTAQUE_SUAVE)));
+        piorDestMedio = Math.min(piorDestMedio, contraste(d.destaque, misturarSrgb(d.destaque, camada, MIX_DESTAQUE_MEDIO)));
+      }
     }
     checar(`${esquema}: todos os campos sao #rrggbb`, invalida === 0, invalida);
     checar(`${esquema}: texto/barra >= 4,5 (pior ${pior.toFixed(2)})`, pior >= 4.5);
     checar(`${esquema}: texto do menu/menu >= 4,5 (pior ${menuRuim.toFixed(2)})`, menuRuim >= 4.5);
-    checar(`${esquema}: destaque/fundo >= 4,5 (pior ${piorDest.toFixed(2)})`, piorDest >= 4.5);
+    checar(`${esquema}: destaque/camadas >= 4,5 (pior ${piorDest.toFixed(2)})`, piorDest >= 4.5);
+    checar(`${esquema}: destaque/destaque-suave >= 4,5 (pior ${piorDestSuave.toFixed(2)})`, piorDestSuave >= 4.5);
+    checar(`${esquema}: destaque/destaque-medio >= 4,5 (pior ${piorDestMedio.toFixed(2)})`, piorDestMedio >= 4.5);
+    checar(`${esquema}: destaque/texto-destaque >= 4,5 (pior ${piorDestTexto.toFixed(2)})`, piorDestTexto >= 4.5);
   }
 
   checar("cinza cai no azul padrao no destaque", derivarBarra("#808080", "claro").destaque === derivarBarra(AZUL_PADRAO, "claro").destaque);

@@ -127,20 +127,20 @@
   font-size: 14px;
   letter-spacing: 0.2px;
 }
-/* Pesquisa rápida: pílula translúcida que vira superfície ao focar */
+/* Pesquisa rápida: pílula sobre superfície do tema (garante contraste >= 4,5:1 de texto e placeholder em qualquer cor da barra) */
 :root[data-spro-tema-ativo] #txtPesquisaRapida {
   height: 36px;
   padding-left: 16px;
-  color: var(--spro-barra-texto);
-  background-color: color-mix(in srgb, var(--spro-barra-texto) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--spro-barra-texto) 22%, transparent);
+  color: var(--spro-texto);
+  background-color: var(--spro-fundo-2);
+  border: 1px solid color-mix(in srgb, var(--spro-barra-texto) 26%, transparent);
   border-radius: 999px 0 0 999px;
   transition:
     background-color var(--spro-dur),
     border-color var(--spro-dur);
 }
 :root[data-spro-tema-ativo] #txtPesquisaRapida::placeholder {
-  color: color-mix(in srgb, var(--spro-barra-texto) 72%, transparent);
+  color: var(--spro-fraco);
 }
 :root[data-spro-tema-ativo] #txtPesquisaRapida:focus {
   color: var(--spro-texto);

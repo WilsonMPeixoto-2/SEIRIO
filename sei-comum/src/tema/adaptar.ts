@@ -58,18 +58,21 @@ export function lerCorCss(css: string): string | null {
   return paraHex(rgb);
 }
 
-export function adaptarCor(css: string, papel: "texto" | "fundo"): string | null {
+export function adaptarCor(css: string, papel: "texto" | "fundo", fundoAlvo?: string): string | null {
   const hex = lerCorCss(css);
   if (!hex) return null;
   const { l, c, h } = paraOklch(hex);
   const neutra = c < 0.02;
 
   if (papel === "texto") {
-    if (neutra && (l < 0.3 || l > 0.9)) return TEXTO_CLARO;
+    const referencia = fundoAlvo && lerHex(fundoAlvo) ? fundoAlvo : FUNDO_ESCURO;
+    if (neutra && (l < 0.3 || l > 0.9)) {
+      if (contraste(TEXTO_CLARO, referencia) >= 4.5) return TEXTO_CLARO;
+    }
     // Texto claro (branco sobre célula colorida) segue claro; o escuro vira claro.
     let alvo = l >= 0.75 ? Math.max(0.85, l) : 0.62 + (1 - l) * 0.33;
     let saida = deOklch({ l: alvo, c, h });
-    for (let i = 0; i < 40 && contraste(saida, FUNDO_ESCURO) < 4.5; i++) {
+    for (let i = 0; i < 40 && contraste(saida, referencia) < 4.5; i++) {
       alvo += 0.01;
       saida = deOklch({ l: alvo, c, h });
     }
