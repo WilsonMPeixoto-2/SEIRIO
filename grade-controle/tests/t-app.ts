@@ -703,6 +703,7 @@ await teste('app: icone de origem (recebido/gerado) com dica e icone para abrir 
   const doc = ativarToggle(docFixture('caixa_prazos.html'));
   const l = lerTabelas(doc);
   l.processos[1]!.grupo = 'gerados';
+  Object.assign(l.processos[1]!, { urgente: true, trancado: true, sigiloso: true });
   (globalThis as unknown as { document: Document }).document = doc;
   const app = criarApp({ doc, inicial: l, agora: () => Date.UTC(2026, 9, 11, 12), hoje: () => '2026-10-11', armazem: criarArmazem({ local: areaMemoria(), sync: areaMemoria() }, 'u'), fonte: null,
     mover: { marcador: async () => undefined, atribuir: async () => undefined }, acoes: () => [], css: '', escuro: false, baixar: () => undefined, novoId: () => 'i', semDebounce: true,
@@ -721,6 +722,10 @@ await teste('app: icone de origem (recebido/gerado) com dica e icone para abrir 
   assert.equal(nova.getAttribute('rel'), 'noopener');
   assert.equal(nova.getAttribute('href'), g.querySelector('.spro-proc')!.getAttribute('href'));
   assert.equal(nova.previousElementSibling, g.querySelector('.spro-proc'), 'logo depois do numero');
+  const identificacao = g.querySelector('.spro-identificacao-processo')!;
+  assert.equal(nova.parentElement, identificacao);
+  assert.deepEqual(Array.from(identificacao.querySelectorAll('.spro-sigilo, .spro-urgente')).map(selo => selo.textContent),
+    ['sigiloso', 'urgente', 'trancado']);
   app.fechar();
 });
 await teste('app: botao Copiar numero do processo ao lado do abrir em nova guia (uma vez por linha, copia, nao propaga, feedback, teclado)', async () => {

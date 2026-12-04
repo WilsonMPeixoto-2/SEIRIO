@@ -99,7 +99,7 @@ export function acompanharTemaEstilo2(doc: Document, deps: DepsTemaPainel, opcoe
       if (comTom && sup[p]) raiz.style.setProperty(p, sup[p]);
       else raiz.style.removeProperty(p);
     }
-    raiz.style.setProperty("--spro-destaque", derivarBarra(cfg.corBarra, esquema, comTom ? camadasDoTom(sup) : undefined).destaque);
+    raiz.style.setProperty("--spro-destaque", derivarBarra(cfg.corBarra, esquema, camadasDoTom(sup)).destaque);
     raiz.style.setProperty("--spro-destaque-texto", TEXTO_DO_DESTAQUE[esquema]);
   };
 

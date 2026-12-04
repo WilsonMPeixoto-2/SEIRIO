@@ -6,7 +6,8 @@
  */
 
 import cssBase from "@comum/ui/base.css";
+import cssContraste from "@comum/ui/contraste-hospedeiro.css";
 import { abrirBalaoProcesso } from "./balaoProcesso";
 import type { ModuloBalao } from "./sobDemanda";
 
-export const abrirBalao: ModuloBalao["abrirBalao"] = (ancora, processo, d) => abrirBalaoProcesso(ancora, processo, { ...d, cssBase });
+export const abrirBalao: ModuloBalao["abrirBalao"] = (ancora, processo, d) => abrirBalaoProcesso(ancora, processo, { ...d, cssBase: `${cssBase}\n${cssContraste}` });

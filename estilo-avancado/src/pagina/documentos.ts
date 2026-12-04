@@ -22,6 +22,11 @@ const IGNORADOS = new Set(["IMG", "CANVAS", "SVG", "IFRAME", "EMBED", "OBJECT", 
 const REGRAS = `
 :root[data-spro-tema="escuro"]:not([${ATRIBUTO_ORIGINAL}]) [${ATRIBUTO_ADAPTADO}~="t"] { color: var(${VAR_TEXTO}) !important; }
 :root[data-spro-tema="escuro"]:not([${ATRIBUTO_ORIGINAL}]) [${ATRIBUTO_ADAPTADO}~="f"] { background-color: var(${VAR_FUNDO}) !important; }
+:root[data-spro-tema-ativo][data-spro-papel][${ATRIBUTO_ORIGINAL}],
+:root[data-spro-tema-ativo][${ATRIBUTO_ORIGINAL}],
+:root[${ATRIBUTO_ORIGINAL}] { background-color: #f3f4f7; color-scheme: light; }
+:root[data-spro-tema-ativo][data-spro-papel][${ATRIBUTO_ORIGINAL}] body,
+:root[data-spro-tema-ativo][${ATRIBUTO_ORIGINAL}] body,
 :root[${ATRIBUTO_ORIGINAL}] body { background: #fff; color: #000; }
 [${MARCA_BOTAO}] { position: fixed; bottom: 12px; left: 12px; z-index: 2147483000; padding: 4px 10px;
   font: 12px/1.4 var(--spro-fonte, system-ui, sans-serif); color: var(--spro-texto); background: var(--spro-fundo);
@@ -62,23 +67,23 @@ function corPropria(el: Element, papel: "texto" | "fundo"): string {
 
 function adaptarElemento(el: Element, estilosOriginais: Map<Element, string | null>): void {
   if (IGNORADOS.has(el.tagName.toUpperCase()) || el.closest?.(`[${MARCA_BOTAO}]`)) return;
-  let marca = "";
+  const marcas: string[] = [];
   const guardar = () => {
     if (!estilosOriginais.has(el)) estilosOriginais.set(el, el.getAttribute("style"));
   };
-  const texto = adaptarCor(corPropria(el, "texto"), "texto");
-  if (texto) {
-    guardar();
-    (el as HTMLElement).style.setProperty(VAR_TEXTO, texto);
-    marca += "t";
-  }
   const fundo = adaptarCor(corPropria(el, "fundo"), "fundo");
   if (fundo) {
     guardar();
     (el as HTMLElement).style.setProperty(VAR_FUNDO, fundo);
-    marca += "f";
+    marcas.push("f");
   }
-  if (marca) el.setAttribute(ATRIBUTO_ADAPTADO, marca);
+  const texto = adaptarCor(corPropria(el, "texto"), "texto", fundo ?? undefined);
+  if (texto) {
+    guardar();
+    (el as HTMLElement).style.setProperty(VAR_TEXTO, texto);
+    marcas.push("t");
+  }
+  if (marcas.length) el.setAttribute(ATRIBUTO_ADAPTADO, marcas.join(" "));
 }
 
 /** Remove tudo que o remapeamento pôs num elemento (ou nos seus descendentes). */

@@ -6,6 +6,7 @@
 import { iniciar } from './controle';
 import { CHAVE, type Config, configVazia, deLegado, normalizar } from './modelo';
 import cssBase from '../../sei-comum/src/ui/base.css';
+import cssContraste from '../../sei-comum/src/ui/contraste-hospedeiro.css';
 import cssModal from './modal.css';
 import css from './style.css';
 
@@ -27,7 +28,7 @@ function montar() {
     cfg => {
       chrome.storage.sync.set({ [CHAVE]: cfg }).catch(() => { /* sem sincronização: vale nesta aba até recarregar */ });
     },
-    `${cssBase}\n${cssModal}`,
+    `${cssBase}\n${cssModal}\n${cssContraste}`,
   );
   let mudou = false;
   chrome.storage.onChanged.addListener((mudancas, area) => {

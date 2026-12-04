@@ -1,3 +1,4 @@
+import { contraste } from "@comum/tema/paleta";
 import {
   ATRIBUTO_ADAPTADO,
   ATRIBUTO_ORIGINAL,
@@ -79,6 +80,25 @@ export async function verificarDocumentos(): Promise<void> {
       alternarOriginal(doc) === false &&
       !doc.documentElement.hasAttribute(ATRIBUTO_ORIGINAL),
   );
+  const folhaDoc = doc.querySelector("style[data-spro-tema-doc]")?.textContent ?? "";
+  checar(
+    "ver original vence [data-spro-tema-ativo][data-spro-papel] body",
+    folhaDoc.includes(`:root[data-spro-tema-ativo][data-spro-papel][${ATRIBUTO_ORIGINAL}] body`),
+  );
+
+  const destaque = doc.createElement("span");
+  destaque.setAttribute("style", "background-color:#ffff00;color:#808000");
+  doc.body.appendChild(destaque);
+  aoMudar?.([{ type: "childList", addedNodes: [destaque], target: doc.body }]);
+  await tique(30);
+  const corTxt = destaque.style.getPropertyValue(VAR_TEXTO);
+  const corFnd = destaque.style.getPropertyValue(VAR_FUNDO);
+  checar(
+    "texto sobre fundo colorido adaptado mantem contraste >= 4,5 e separa tokens de atributo",
+    destaque.getAttribute(ATRIBUTO_ADAPTADO) === "f t" && !!corTxt && !!corFnd && contraste(corTxt, corFnd) >= 4.5,
+    { attr: destaque.getAttribute(ATRIBUTO_ADAPTADO), corTxt, corFnd, ratio: corTxt && corFnd ? contraste(corTxt, corFnd) : 0 },
+  );
+  destaque.remove();
 
   novo.remove();
 

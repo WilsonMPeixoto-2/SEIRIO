@@ -344,13 +344,13 @@ html[data-theme=dark] {
 
 /* ---------- SEI Pro: Frappe nas cores e na fonte do SEI Pro (spec 3.4) ---------- */
 .spro-gantt .gantt-container {
-  --g-arrow-color: var(--spro-fraco);
+  --g-arrow-color: var(--spro-projetos-fraco);
   --g-bar-color: var(--spro-fundo-3);
   --g-bar-border: transparent;
   --g-tick-color-thick: var(--spro-borda-forte);
   --g-tick-color: var(--spro-borda);
   --g-border-color: color-mix(in srgb, var(--spro-borda) 60%, transparent);
-  --g-text-muted: var(--spro-suave);
+  --g-text-muted: var(--spro-projetos-suave);
   --g-text-light: var(--spro-destaque-texto);
   --g-text-dark: var(--spro-texto);
   --g-progress-color: var(--spro-borda-forte);
@@ -361,7 +361,7 @@ html[data-theme=dark] {
   --g-weekend-highlight-color: var(--spro-fundo-2);
   --g-weekend-label-color: var(--spro-fundo-3);
   --g-actions-background: var(--spro-fundo-3);
-  --g-handle-color: var(--spro-suave);
+  --g-handle-color: var(--spro-projetos-suave);
   font-family: var(--spro-fonte);
   border-radius: 0;
 }
@@ -379,7 +379,7 @@ html[data-theme=dark] {
   color: var(--spro-texto);
 }
 .spro-gantt .gantt-container .lower-text {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-size: 11.5px;
 }
 /* O dia de hoje no cabecalho: a regra acima venceria a da Frappe e deixaria o texto cinza sobre o azul. */

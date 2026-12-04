@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { CONFIG_PADRAO, esquemaResolvido, normalizarConfig } from "../src/tema/config";
-import { contraste } from "../src/tema/paleta";
-import { gerarFolha, gerarTokens } from "../src/tema/tokens";
+import { contraste, FUNDOS, misturarSrgb, PALETAS } from "../src/tema/paleta";
+import { camadasDoTom, fundosDaGrade, gerarFolha, gerarTokens, gerarTokensGrade, gerarTokensDialogos, HOSPEDEIROS_DIALOGOS } from "../src/tema/tokens";
 import { checar, secao } from "./util";
 
 export function verificarTema(): void {
@@ -72,6 +73,101 @@ export function verificarTema(): void {
     "escuro usa as superficies de base.css",
     ["#141619", "#1a1d21", "#22262b", "#2b3036"].every((c) => esc.includes(c)),
   );
+
+  for (const esq of ["claro", "escuro"] as const) {
+    for (const fundo of FUNDOS[esq]) {
+      const cfg = esq === "claro" ? { ...CONFIG_PADRAO, tomClaro: fundo.id, fundoClaro: fundo.cor } : { ...CONFIG_PADRAO, tomEscuro: fundo.id, fundoEscuro: fundo.cor };
+      const t = gerarTokens(cfg, esq);
+      const camadas = camadasDoTom(t);
+      for (const tokenTexto of ["--spro-texto", "--spro-suave", "--spro-fraco"] as const) {
+        const pior = Math.min(...camadas.map((c) => contraste(t[tokenTexto] as string, c)));
+        checar(`${esq}/${fundo.id}: ${tokenTexto} >= 4,5 em todas as camadas (pior ${pior.toFixed(2)})`, pior >= 4.5);
+      }
+    }
+  }
+
+  secao("tema/Grade: paleta e fundos sobrepostos");
+  const extremos = ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff"];
+  const cssProjetos = readFileSync(new URL("../../projetos/estatico/projetos.css", import.meta.url), "utf8");
+  const misturasProjetos = ["suave", "fraco", "perigo", "aviso", "ok"].map(papel => {
+    const nome = ["suave", "fraco"].includes(papel) ? papel : papel + "-texto";
+    const linha = cssProjetos.split("\n").find(l => l.trimStart().startsWith(`--spro-projetos-${nome}: color-mix(`));
+    const percentual = linha?.match(/(\d+)%/);
+    if (!percentual || !linha!.includes(`var(--spro-${papel})`) || !linha!.includes("var(--spro-texto)")) {
+      throw new Error("Mistura de cor ausente no CSS de Projetos: " + nome);
+    }
+    return [papel, Number(percentual[1]) / 100] as const;
+  });
+  let casosGrade = 0;
+  const falhasGrade: string[] = [];
+  let menorGrade = Infinity;
+  let menorDialogos = Infinity;
+  let menorProjetos = Infinity;
+  const falhasProjetos: string[] = [];
+  const falhasDialogos: string[] = [];
+  for (const esq of ["claro", "escuro"] as const) {
+    const fundos = [...FUNDOS[esq], ...extremos.map((cor) => ({ id: "livre", cor }))];
+    const paletas = [...PALETAS, ...extremos.map((cor) => ({ id: "livre", cor }))];
+    for (const fundo of fundos) {
+      for (const paleta of paletas) {
+        const cfg = normalizarConfig({
+          ...CONFIG_PADRAO, ativo: true, modo: esq, paleta: paleta.id, corBarra: paleta.cor,
+          ...(esq === "claro" ? { tomClaro: fundo.id, fundoClaro: fundo.cor } : { tomEscuro: fundo.id, fundoEscuro: fundo.cor }),
+        });
+        const tokens = gerarTokens(cfg, esq);
+        const grade = gerarTokensGrade(tokens);
+        const superficies = fundosDaGrade(tokens);
+        casosGrade++;
+        for (const nome of ["--spro-texto", "--spro-suave", "--spro-fraco", "--spro-grade-perigo-texto", "--spro-grade-aviso-texto", "--spro-grade-ok-texto"]) {
+          const pior = Math.min(...superficies.map((f) => contraste(grade[nome]!, f)));
+          menorGrade = Math.min(menorGrade, pior);
+          if (pior < 4.5) falhasGrade.push(`${esq}/${fundo.cor}/${paleta.cor}/${nome}: ${pior.toFixed(3)}`);
+        }
+        for (const fundoBase of camadasDoTom(tokens)) {
+          for (const mix of [0, 0.10, 0.12, 0.14, 0.18]) {
+            const pior = contraste(grade["--spro-destaque"]!, misturarSrgb(grade["--spro-destaque"]!, fundoBase, mix));
+            if (pior < 4.5) falhasGrade.push(`destaque ${esq}/${fundo.cor}/${paleta.cor}/${mix}: ${pior.toFixed(3)}`);
+          }
+        }
+        if (contraste(grade["--spro-destaque"]!, grade["--spro-destaque-texto"]!) < 4.5) {
+          falhasGrade.push(`botao ${esq}/${fundo.cor}/${paleta.cor}`);
+        }
+        if (grade["--spro-destaque"] !== tokens["--spro-destaque"]) falhasGrade.push("paleta divergente");
+        const dialogo = gerarTokensDialogos(tokens);
+        const fundosDialogo = [...superficies, ...camadasDoTom(tokens).map(f => misturarSrgb(tokens["--spro-aviso"]!, f, 0.08))];
+        for (const nome of ["--spro-suave", "--spro-fraco", "--spro-modal-perigo-texto", "--spro-modal-ok-texto"]) {
+          const pior = Math.min(...fundosDialogo.map(f => contraste(dialogo[nome]!, f)));
+          menorDialogos = Math.min(menorDialogos, pior);
+          if (pior < 4.5) falhasDialogos.push(`${esq}/${fundo.cor}/${paleta.cor}/${nome}: ${pior.toFixed(3)}`);
+        }
+        const solido = contraste(dialogo["--spro-perigo"]!, dialogo["--spro-modal-perigo-rotulo"]!);
+        menorDialogos = Math.min(menorDialogos, solido);
+        if (solido < 4.5) falhasDialogos.push(`rotulo perigo ${esq}: ${solido.toFixed(3)}`);
+        if (dialogo["--spro-destaque"] !== tokens["--spro-destaque"]) falhasDialogos.push("paleta divergente nos dialogos");
+        // Mesmas proporcoes de projetos.css, incluindo o selo currentColor (14%).
+        const texto = tokens["--spro-texto"]!;
+        for (const [papel, fracao] of misturasProjetos) {
+          const fg = misturarSrgb(tokens[`--spro-${papel}`]!, texto, fracao);
+          const fundosProjetos = [...superficies, ...camadasDoTom(tokens).flatMap(f => [
+            misturarSrgb(fg, f, 0.14), misturarSrgb(tokens["--spro-perigo"]!, f, 0.09),
+          ])];
+          const pior = Math.min(...fundosProjetos.map(f => contraste(fg, f)));
+          menorProjetos = Math.min(menorProjetos, pior);
+          if (pior < 4.5) falhasProjetos.push(`${esq}/${fundo.cor}/${paleta.cor}/${papel}: ${pior.toFixed(3)}`);
+        }
+      }
+    }
+    const cfg = normalizarConfig({ ...CONFIG_PADRAO, ativo: true, modo: esq, paleta: "vinho" });
+    const tokens = gerarTokens(cfg, esq);
+    const css = gerarFolha(cfg, esq);
+    const regraGrade = css.match(/:root\[data-spro-tema-ativo\] #spro-grade \{[^}]+\}/)?.[0] ?? "";
+    checar(`${esq}: Grade recebe destaque com fundo padrao`, regraGrade.includes(`--spro-destaque: ${tokens["--spro-destaque"]};`));
+    const regraDialogos = css.split(`:root[data-spro-tema-ativo] :is(${HOSPEDEIROS_DIALOGOS}) {`)[1]?.split("}")[0] ?? "";
+    checar(`${esq}: quatro dialogos recebem paleta mesmo com fundo padrao`, regraDialogos.includes(`--spro-destaque: ${tokens["--spro-destaque"]};`));
+  }
+  checar(`Grade: ${casosGrade} combinacoes, textos e semantica >= 4,5:1 (minimo ${menorGrade.toFixed(2)})`, falhasGrade.length === 0, falhasGrade.slice(0, 20));
+  checar(`Dialogos: ${casosGrade} combinacoes >= 4,5:1 (minimo ${menorDialogos.toFixed(2)})`, falhasDialogos.length === 0, falhasDialogos.slice(0, 20));
+  checar(`Projetos: ${casosGrade} combinacoes >= 4,5:1 (minimo ${menorProjetos.toFixed(2)})`, falhasProjetos.length === 0, falhasProjetos.slice(0, 20));
 }
 
 export async function verificarTemaNosPaineis(): Promise<void> {

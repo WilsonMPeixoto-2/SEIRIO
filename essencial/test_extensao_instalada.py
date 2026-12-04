@@ -86,7 +86,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.3' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.5' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -196,6 +196,111 @@ class InstalledExtension(unittest.TestCase):
         pdf_assets = ROOT / 'vendor/ferramentas-pdf/pdfjs'
         self.assertIn(b'6.5.438', (pdf_assets / 'pdf.worker.min.mjs').read_bytes())
         self.assertFalse(any((pdf_assets / 'wasm').glob('quickjs-eval.*')))
+
+    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.3')
+    def test_estilo_avancado_options_and_menu_contrast_in_mv3(self):
+        self.page.goto(self.origin + '/html/options.html')
+        aparencia = self.page.locator('#secao-aparencia')
+        expect(aparencia).to_be_visible()
+        aparencia.get_by_role('switch', name='Ativar o Estilo Avançado').check()
+        aparencia.get_by_role('radio', name='Claro').click()
+        aparencia.get_by_role('button', name='Âmbar').click()
+        expect(aparencia.get_by_role('button', name='Âmbar')).to_have_attribute('aria-pressed', 'true')
+        self.page.wait_for_function(
+            """async () => {
+                const { spro_tema } = await chrome.storage.sync.get('spro_tema');
+                return !!(spro_tema && spro_tema.ativo === true && spro_tema.modo === 'claro' && spro_tema.paleta === 'ambar');
+            }""",
+            timeout=10000,
+        )
+        self.assertEqual(self.errors, [])
+        url = f'{CONTROL}?acao=procedimento_controlar'
+        self.html_fixture(url, """
+            <div id="divInfraAreaTelaE" class="divInfraAreaTelaE">
+              <div id="menuApp" style="background-color:#f5f6f7;color:#000"><span>Aplicativo SEI</span></div>
+            </div>
+        """)
+        self.page.goto(url)
+        expect(self.page.locator('html[data-spro-tema-ativo]')).to_have_count(1)
+        fg, bg = self.page.evaluate("""() => {
+            const el = document.querySelector('#menuApp span');
+            const box = document.querySelector('#menuApp');
+            return [getComputedStyle(el).color, getComputedStyle(box).backgroundColor];
+        }""")
+        self.assertEqual(fg, 'rgb(27, 31, 36)')
+        self.assertEqual(bg, 'rgb(246, 247, 249)')
+
+    @unittest.skipUnless(ATUALIZADO, 'Contraste do painel de Projetos no MV3')
+    def test_projects_panel_contrast_in_mv3(self):
+        self.page.goto(self.origin + '/html/projetos.html#modo=lateral')
+        self.page.wait_for_function("document.documentElement.dataset.modo === 'lateral'")
+        previous = self.page.evaluate("async () => await chrome.storage.sync.get('spro_tema')")
+        markup = '''<section id="contraste-projetos">
+          <div class="prj-cartao" style="padding:12px">
+            <p class="prj-dica" id="prova-dica">Orientação</p>
+            <div class="prj-lin prj-realce"><span class="prj-dica" id="prova-linha">Linha selecionada</span></div>
+            <span class="prj-sinc-pendente" id="prova-sync">Pendente</span>
+            <span class="prj-sinc-erro" id="prova-syncerr">Falha de sincronização</span>
+            <div class="prj-erros" id="prova-erro">Erro ao salvar</div>
+            <p class="prj-docok" id="prova-ok">Documento confirmado</p>
+            <p class="prj-docok prj-docok-falta" id="prova-falta">Documento faltando</p>
+            <input class="spro-campo" id="prova-busca" placeholder="Buscar">
+            <button class="spro-botao primario perigo" id="prova-remover">Remover</button>
+          </div>
+          <div class="prj-lat-grupo prj-lat-grupo-semana"><span class="prj-lat-conta" id="prova-vencimentos">3</span></div>
+          <div class="prj-lat-grupo prj-lat-grupo-atrasadas"><span class="prj-lat-conta" id="prova-atrasos">4</span></div>
+        </section>'''
+        self.page.evaluate('''markup => {
+            const t = document.createElement('template');
+            t.innerHTML = markup;
+            document.body.append(t.content);
+        }''', markup)
+        measure = '''() => {
+            const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+            ctx.canvas.width = ctx.canvas.height = 1;
+            const rgb = c => {
+                ctx.clearRect(0,0,1,1); ctx.fillStyle = '#000'; ctx.fillStyle = c;
+                ctx.fillRect(0,0,1,1); return [...ctx.getImageData(0,0,1,1).data];
+            };
+            const over = (f,b) => f.slice(0,3).map((v,i) => v*f[3]/255+b[i]*(1-f[3]/255)).concat(255);
+            const lum = v => v.slice(0,3).map(x=>x/255)
+                .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+                .reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
+            return [...document.querySelectorAll('#contraste-projetos [id^="prova-"]')].map(el => {
+                const chain = [];
+                for (let n = el; n; n = n.parentElement) chain.push(rgb(getComputedStyle(n).backgroundColor));
+                const bg = chain.reverse().reduce((a,f)=>over(f,a),[255,255,255,255]);
+                const css = getComputedStyle(el, el.id === 'prova-busca' ? '::placeholder' : null);
+                const fg = over(rgb(css.color),bg);
+                return [el.id,(Math.max(lum(bg),lum(fg))+.05)/(Math.min(lum(bg),lum(fg))+.05)];
+            });
+        }'''
+        try:
+            for modo in ('claro', 'escuro'):
+                with self.subTest(modo=modo, ativo=True):
+                    cfg = {'versao':1, 'ativo':True, 'modo':modo, 'paleta':'livre', 'corBarra':'#ffff00',
+                           'tomClaro':'livre','fundoClaro':'#000000','tomEscuro':'livre','fundoEscuro':'#ffffff'}
+                    self.page.evaluate("async cfg => await chrome.storage.sync.set({spro_tema:cfg})", cfg)
+                    self.page.wait_for_function('''modo => document.documentElement.dataset.tema === modo &&
+                        !!document.documentElement.style.getPropertyValue('--spro-fundo')''', arg=modo)
+                    pairs = self.page.evaluate(measure)
+                    self.assertEqual(len(pairs), 11)
+                    self.assertEqual([(key,round(r,3)) for key,r in pairs if r < 4.5], [])
+            self.page.evaluate("async () => await chrome.storage.sync.set({spro_tema:{versao:1,ativo:false}})")
+            self.page.wait_for_function("!document.documentElement.style.getPropertyValue('--spro-destaque')")
+            for modo, scheme in (('claro','light'),('escuro','dark')):
+                with self.subTest(modo=modo, ativo=False):
+                    self.page.emulate_media(color_scheme=scheme)
+                    self.page.wait_for_function("scheme => getComputedStyle(document.documentElement).colorScheme === scheme", arg=scheme)
+                    pairs = self.page.evaluate(measure)
+                    self.assertEqual(len(pairs),11)
+                    self.assertEqual([(key,round(r,3)) for key,r in pairs if r < 4.5], [])
+            self.assertEqual(self.errors, [])
+        finally:
+            self.page.evaluate('''async previous => {
+                if ('spro_tema' in previous) await chrome.storage.sync.set(previous);
+                else await chrome.storage.sync.remove('spro_tema');
+            }''', previous)
 
 
 if __name__ == '__main__':

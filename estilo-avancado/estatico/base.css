@@ -49,8 +49,8 @@
 }
 :root[data-spro-tema-ativo] .divInfraAreaTelaE,
 :root[data-spro-tema-ativo] #divInfraPesquisarMenu {
-  background-color: var(--spro-menu);
-  color: var(--spro-menu-texto);
+  background-color: var(--spro-fundo);
+  color: var(--spro-texto);
 }
 
 /* O botão da unidade e os da barra conjugada têm cor fixa com !important no SEI */
@@ -142,7 +142,25 @@
   color: var(--spro-texto);
 }
 :root[data-spro-tema-ativo] a.newLink:hover {
+  background-color: var(--spro-destaque-suave) !important;
   color: var(--spro-destaque);
+}
+:root[data-spro-tema-ativo] .newLink_active,
+:root[data-spro-tema-ativo] a.newLink.filterIfraTable.newLink_active,
+:root[data-spro-tema-ativo] a.newLink.filterTableProcessos.newLink_active {
+  background-color: var(--spro-destaque-suave) !important;
+  color: var(--spro-texto) !important;
+}
+:root[data-spro-tema-ativo] .newLink_active i {
+  color: var(--spro-destaque) !important;
+}
+:root[data-spro-tema-ativo] .newLink_selected,
+:root[data-spro-tema-ativo] .newLink_selected i,
+:root[data-spro-tema-ativo] a.newLink_confirm,
+:root[data-spro-tema-ativo] a.newLink_confirm:hover,
+:root[data-spro-tema-ativo] a.newLink_confirm i {
+  background-color: var(--spro-destaque) !important;
+  color: var(--spro-destaque-texto) !important;
 }
 :root[data-spro-tema-ativo] .txt_cinza,
 :root[data-spro-tema-ativo] .label.txt_cinza {
@@ -213,10 +231,13 @@
 :root[data-spro-tema-ativo] tr.infraTrAlerta {
   background-color: color-mix(in srgb, var(--spro-aviso) 16%, var(--spro-fundo)) !important;
 }
-/* Caixa do menu do SEI 5 (aplicativo do SEI) com fundo claro inline */
+/* Caixa do menu do SEI 5 (aplicativo do SEI) com fundo claro inline: usa texto normal, nunca --spro-menu-texto */
 :root[data-spro-tema-ativo] #divInfraAreaTelaE div[style*="f5f6f7"] {
   background-color: var(--spro-fundo-2) !important;
-  color: var(--spro-menu-texto) !important;
+  color: var(--spro-texto) !important;
+}
+:root[data-spro-tema-ativo] #divInfraAreaTelaE div[style*="f5f6f7"] * {
+  color: inherit;
 }
 /* Botões claros do Bootstrap do SEI 5 e o quadro do modal */
 :root[data-spro-tema-ativo] .btn-light,
@@ -285,6 +306,11 @@
 :root[data-spro-tema-ativo] tr.infraTrMarcada td,
 :root[data-spro-tema-ativo] td.infraTdMarcada {
   background-color: var(--spro-destaque-medio) !important;
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] tr.infraTrSelecionada td.prazoBoxDisplay a.addControlePrazo {
+  background-color: var(--spro-fundo-3);
+  color: var(--spro-texto);
 }
 /* Iniciar Processo: a lista de tipos (SEI 5 força branco com !important) e os tipos sigilosos (vermelho do SEI) */
 :root[data-spro-tema-ativo] table.tabelaOpcoes,
@@ -507,9 +533,9 @@
 :root[data-spro-tema-ativo] select,
 :root[data-spro-tema-ativo] .chosen-container-single .chosen-single,
 :root[data-spro-tema-ativo] .chosen-container-multi .chosen-choices {
-  background-color: var(--spro-fundo);
+  background: var(--spro-fundo);
   color: var(--spro-texto);
-  border: 1px solid var(--spro-borda-forte);
+  border: 1px solid var(--spro-fraco);
   border-radius: var(--spro-raio-p);
 }
 :root[data-spro-tema-ativo] input.infraText:focus,
@@ -531,6 +557,7 @@
 }
 :root[data-spro-tema-ativo] ::placeholder {
   color: var(--spro-fraco);
+  opacity: 1;
 }
 
 /* Botões */
@@ -579,6 +606,118 @@
 :root[data-spro-tema-ativo] .ui-widget-overlay {
   background: var(--spro-veu);
   opacity: 1;
+}
+
+/* Abas e estados jQuery UI (evitam o cinza claro #f6f6f6 e o azul #007fff do jquery-ui.css e a colisao com a { color }) */
+:root[data-spro-tema-ativo] .ui-tabs .ui-tabs-nav {
+  background-color: var(--spro-fundo-2);
+  border-color: var(--spro-borda);
+}
+:root[data-spro-tema-ativo] .ui-state-default,
+:root[data-spro-tema-ativo] .ui-widget-content .ui-state-default,
+:root[data-spro-tema-ativo] .ui-widget-header .ui-state-default,
+:root[data-spro-tema-ativo] .ui-button {
+  background: var(--spro-fundo-2);
+  border-color: var(--spro-borda-forte);
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .ui-state-default a,
+:root[data-spro-tema-ativo] .ui-state-default a:link,
+:root[data-spro-tema-ativo] .ui-state-default a:visited {
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .ui-state-hover,
+:root[data-spro-tema-ativo] .ui-widget-content .ui-state-hover,
+:root[data-spro-tema-ativo] .ui-widget-header .ui-state-hover,
+:root[data-spro-tema-ativo] .ui-state-focus,
+:root[data-spro-tema-ativo] .ui-widget-content .ui-state-focus,
+:root[data-spro-tema-ativo] .ui-widget-header .ui-state-focus {
+  background: var(--spro-fundo-3);
+  border-color: var(--spro-borda-forte);
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .ui-state-hover a,
+:root[data-spro-tema-ativo] .ui-state-focus a {
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .ui-state-active,
+:root[data-spro-tema-ativo] .ui-widget-content .ui-state-active,
+:root[data-spro-tema-ativo] .ui-widget-header .ui-state-active,
+:root[data-spro-tema-ativo] .ui-button.ui-state-active:hover {
+  background: var(--spro-destaque);
+  border-color: var(--spro-destaque);
+  color: var(--spro-destaque-texto);
+}
+:root[data-spro-tema-ativo] .ui-state-active a,
+:root[data-spro-tema-ativo] .ui-state-active a:link,
+:root[data-spro-tema-ativo] .ui-state-active a:visited,
+:root[data-spro-tema-ativo] .ui-tabs .ui-tabs-nav li.ui-tabs-active .ui-tabs-anchor {
+  color: var(--spro-destaque-texto);
+}
+/* sei-pro.css forca #fff !important em icones da aba ativa; no escuro --spro-destaque e claro e exige --spro-destaque-texto */
+:root[data-spro-tema-ativo] .ui-state-active .ui-tabs-anchor i,
+:root[data-spro-tema-ativo] .ui-tabs-active .closeReport {
+  color: var(--spro-destaque-texto) !important;
+}
+
+/* Abas Bootstrap (SEI 5) */
+:root[data-spro-tema-ativo] .nav-tabs {
+  border-bottom-color: var(--spro-borda);
+}
+:root[data-spro-tema-ativo] .nav-tabs .nav-link,
+:root[data-spro-tema-ativo] .nav-pills .nav-link {
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .nav-tabs .nav-link:hover,
+:root[data-spro-tema-ativo] .nav-pills .nav-link:hover {
+  background-color: var(--spro-fundo-2);
+  border-color: var(--spro-borda);
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .nav-tabs .nav-link.active,
+:root[data-spro-tema-ativo] .nav-tabs .nav-item.show .nav-link {
+  background-color: var(--spro-fundo);
+  border-color: var(--spro-borda) var(--spro-borda) var(--spro-fundo);
+  color: var(--spro-destaque);
+}
+:root[data-spro-tema-ativo] .nav-pills .nav-link.active,
+:root[data-spro-tema-ativo] .nav-pills .show > .nav-link {
+  background-color: var(--spro-destaque);
+  color: var(--spro-destaque-texto);
+}
+
+/* Listas suspensas Chosen (o chosen.min.css fixa fundo branco e texto cinza claro) */
+/* A folha do SEI Pro fixa o fundo, o contorno e a legenda do Chosen com !important. */
+:root[data-spro-tema-ativo] .chosen-container-single a.chosen-single {
+  background: var(--spro-fundo) !important;
+}
+:root[data-spro-tema-ativo] .chosen-container-single:not(.requiredNull) a.chosen-single {
+  border-color: var(--spro-fraco) !important;
+}
+:root[data-spro-tema-ativo] .chosen-container-single a.chosen-single span {
+  color: var(--spro-texto) !important;
+}
+:root[data-spro-tema-ativo] .chosen-container-active .chosen-single,
+:root[data-spro-tema-ativo] .chosen-container-active .chosen-choices {
+  outline: 2px solid var(--spro-destaque);
+  outline-offset: 1px;
+}
+:root[data-spro-tema-ativo] .chosen-container .chosen-drop {
+  background-color: var(--spro-fundo);
+  border-color: var(--spro-borda-forte);
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .chosen-container .chosen-results,
+:root[data-spro-tema-ativo] .chosen-container-single .chosen-single span {
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .chosen-container .chosen-results li.highlighted {
+  background: var(--spro-destaque);
+  color: var(--spro-destaque-texto);
+}
+:root[data-spro-tema-ativo] .chosen-container .chosen-results li.no-results {
+  background-color: var(--spro-fundo-2);
+  color: var(--spro-suave);
 }
 
 /* Rolagem */

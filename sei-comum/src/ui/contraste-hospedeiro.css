@@ -1,0 +1,34 @@
+/* Contrast of the modal/balloon hosts, without changing the native SEI or other modules.
+ * External theme tokens override these defaults when Estilo Avancado is enabled.
+ */
+:host {
+  --spro-suave: #4a535e;
+  --spro-fraco: #4e5864;
+  --spro-modal-perigo-texto: #a52b25;
+  --spro-modal-ok-texto: #0b6546;
+  --spro-modal-perigo-rotulo: #ffffff;
+}
+:host([data-tema="escuro"]) {
+  --spro-suave: #b6bec6;
+  --spro-fraco: #b3bbc4;
+  --spro-modal-perigo-texto: #ffaea8;
+  --spro-modal-ok-texto: #75dfaa;
+  --spro-modal-perigo-rotulo: #0a1526;
+}
+.spro-campo::placeholder,
+.spro-combo-busca::placeholder {
+  opacity: 1;
+}
+.spro-botao.perigo,
+.spro-combo-falha,
+.spro-menu-perigo {
+  color: var(--spro-modal-perigo-texto);
+}
+.spro-botao.primario.perigo {
+  color: var(--spro-modal-perigo-rotulo);
+}
+/* Keep the tested foreground/background pair in every scheme, including a dark accent near the AA threshold. */
+.spro-botao.primario:not(.perigo):hover {
+  background: var(--spro-destaque);
+  box-shadow: var(--spro-anel);
+}

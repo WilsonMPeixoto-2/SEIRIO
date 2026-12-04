@@ -78,9 +78,10 @@ const HANDLER = /\bon[a-z]+\s*=\s*\\?["']/;
 // Enderecos do SEI que o content script nunca chama (arvore do processo e lista do formulario de atribuicao).
 const SEI_PROIBIDO = ["procedimento_visualizar", "arvore_montar", "procedimento_atribuicao_cadastrar"];
 // Modulos que nao podem entrar no carregador (o pacote pesado) nem no pacote da pagina (o balao sob demanda).
-const PESADOS = ["src/repositorio.ts", "sei-comum/src/ui/base.css", "src/pagina/principal.ts", "src/pagina/pacoteBalao.ts"];
+const PESADOS = ["src/repositorio.ts", "sei-comum/src/ui/base.css", "sei-comum/src/ui/contraste-hospedeiro.css", "src/pagina/principal.ts", "src/pagina/pacoteBalao.ts"];
 const DO_BALAO = [
   "sei-comum/src/ui/base.css",
+  "sei-comum/src/ui/contraste-hospedeiro.css",
   "src/pagina/pacoteBalao.ts",
   "src/pagina/balaoProcesso.ts",
   "src/pagina/balao.ts",

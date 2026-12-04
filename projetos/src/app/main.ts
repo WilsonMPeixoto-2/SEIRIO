@@ -26,6 +26,7 @@ import { PonteLateral } from "@comum/ponte/lateral";
 import type { PortaRpc, Rpc } from "@comum/ponte/rpc";
 import { temSeletorDeArquivo } from "@comum/sincronia/arquivo";
 import { acompanharTemaDoPainel, aplicarTemaDoContexto } from "@comum/tema/painel";
+import { derivarBarra } from "@comum/tema/paleta";
 import { definirEmissorDeAviso } from "@comum/ui/aviso";
 import { baixar, criarAbrirModal, criarConfirmar } from "@comum/ui/dialogo";
 import { h } from "@comum/ui/dom";
@@ -61,6 +62,17 @@ else if (modo === "lateral") void iniciarLateral().catch(mostrarErro);
 else if (conexao) void iniciarEmbutido(conexao).catch(mostrarErro);
 else erro("Este modo do painel ainda não está disponível.");
 
+/** Preserva o matiz do SEI legado, mas nao usa uma cor bruta que possa apagar o texto. */
+function aplicarTemaProjetos(ctx: ContextoProjetos): void {
+  aplicarTemaDoContexto(html, ctx);
+  if (ctx.corTema) {
+    const cor = derivarBarra(ctx.corTema, ctx.temaEscuro ? "escuro" : "claro").destaque;
+    html.style.setProperty("--spro-projetos-cor-contexto", cor);
+  } else {
+    html.style.removeProperty("--spro-projetos-cor-contexto");
+  }
+}
+
 async function iniciarEmbutido(conectar: Promise<Rpc>): Promise<void> {
   const rpc = await conectar;
   const ctx = await rpc.chamar<ContextoProjetos>("contexto");
@@ -70,13 +82,13 @@ async function iniciarEmbutido(conectar: Promise<Rpc>): Promise<void> {
     return;
   }
   // Painel abaixo da lista: segue o SEI (modo noturno do SEI Pro e a cor da barra do sistema).
-  html.dataset.tema = ctx.temaEscuro ? "escuro" : "claro";
-  if (ctx.corTema) {
-    html.style.setProperty("--spro-cor-sei", ctx.corTema);
-    html.dataset.corSei = "";
-  }
+  aplicarTemaProjetos(ctx);
   acompanharTemaDoPainel(document, {
-    aoDesligar: async () => aplicarTemaDoContexto(html, await rpc.chamar<ContextoProjetos>("contexto")),
+    aoDesligar: async () => {
+      const contexto = await rpc.chamar<ContextoProjetos>("contexto");
+      // O pedido ao SEI pode terminar depois que o usuario religou o Estilo Avancado.
+      if (!html.style.getPropertyValue("--spro-destaque")) aplicarTemaProjetos(contexto);
+    },
   });
   const altura = observarAltura(rpc);
   // A lista de um seletor ou menu aberto perto do fim do painel: o iframe cresce até ela caber.

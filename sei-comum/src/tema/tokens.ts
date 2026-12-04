@@ -1,5 +1,5 @@
 import type { ConfigTema } from "./config";
-import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, paraOklch } from "./paleta";
+import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, MIX_DESTAQUE_MEDIO, MIX_DESTAQUE_SUAVE, misturarSrgb, paraOklch } from "./paleta";
 
 /** Superfícies em camadas (pagina < fundo < fundo-2 < fundo-3); as do escuro são as de ui/base.css. */
 const SUPERFICIES: Record<Esquema, Record<string, string>> = {
@@ -9,8 +9,8 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
     "--spro-fundo-3": "#eceef2",
     "--spro-pagina": "#f3f4f7",
     "--spro-texto": "#1b1f24",
-    "--spro-suave": "#5d6772",
-    "--spro-fraco": "#8b939c",
+    "--spro-suave": "#4a535e",
+    "--spro-fraco": "#5f6873",
     "--spro-borda": "#e3e6eb",
     "--spro-borda-forte": "#cfd4db",
     "--spro-perigo": "#d1352b",
@@ -34,8 +34,8 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
     "--spro-fundo-3": "#2b3036",
     "--spro-pagina": "#141619",
     "--spro-texto": "#e7e9ec",
-    "--spro-suave": "#a4abb3",
-    "--spro-fraco": "#767e87",
+    "--spro-suave": "#adb4bc",
+    "--spro-fraco": "#919aa4",
     "--spro-borda": "#2f343a",
     "--spro-borda-forte": "#3d434a",
     "--spro-perigo": "#ff7d73",
@@ -57,11 +57,11 @@ const SUPERFICIES: Record<Esquema, Record<string, string>> = {
 
 /** Camadas que acompanham o tom do fundo (as demais, como os tons semânticos e as sombras, ficam como estão). */
 const CAMADAS = ["--spro-pagina", "--spro-fundo-2", "--spro-fundo-3", "--spro-borda", "--spro-borda-forte"] as const;
-/** Contraste mínimo de cada texto com a camada mais próxima dele (fundo-3): o que o tema original já tem nos dois esquemas. */
+/** Contraste mínimo de cada texto com a camada mais próxima dele (fundo-3): todos atingem WCAG AA (>= 4,5:1). */
 const TEXTOS = [
   ["--spro-texto", 10.5],
-  ["--spro-suave", 4.8],
-  ["--spro-fraco", 2.7],
+  ["--spro-suave", 5.5],
+  ["--spro-fraco", 4.5],
 ] as const;
 
 /**
@@ -111,8 +111,7 @@ const TEXTO_DO_DESTAQUE: Record<Esquema, string> = { claro: "#ffffff", escuro: "
 /** Tokens do tema como pares nome/valor (sem seletor). */
 export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, string> {
   const sup = superficiesDoFundo(esquema, esquema === "escuro" ? cfg.fundoEscuro : cfg.fundoClaro);
-  // Tom padrão: a mesma tabela de sempre e o destaque de sempre (folha idêntica à de antes do tom de fundo).
-  const b = derivarBarra(cfg.corBarra, esquema, sup === SUPERFICIES[esquema] ? sup["--spro-fundo"] : camadasDoTom(sup));
+  const b = derivarBarra(cfg.corBarra, esquema, camadasDoTom(sup));
   return {
     ...sup,
     "--spro-barra": b.barra,
@@ -123,9 +122,9 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
     "--spro-menu-texto": "#f2f4f7",
     "--spro-destaque": b.destaque,
     "--spro-destaque-texto": TEXTO_DO_DESTAQUE[esquema],
-    "--spro-destaque-suave": "color-mix(in srgb, var(--spro-destaque) 12%, transparent)",
-    "--spro-destaque-medio": "color-mix(in srgb, var(--spro-destaque) 22%, transparent)",
-    "--spro-anel": "0 0 0 3px color-mix(in srgb, var(--spro-destaque) 30%, transparent)",
+    "--spro-destaque-suave": misturarSrgb(b.destaque, sup["--spro-fundo"]!, MIX_DESTAQUE_SUAVE),
+    "--spro-destaque-medio": misturarSrgb(b.destaque, sup["--spro-fundo"]!, MIX_DESTAQUE_MEDIO),
+    "--spro-anel": "0 0 0 2px var(--spro-destaque)",
     "--spro-raio-p": "6px",
     "--spro-raio": "8px",
     "--spro-raio-g": "12px",
@@ -144,7 +143,7 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
 export function gerarFolha(cfg: ConfigTema, esquema: Esquema, baseCss = ""): string {
   const tokens = gerarTokens(cfg, esquema);
   const linhas = Object.entries(tokens).map(([k, v]) => `  ${k}: ${v};`);
-  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${baseCss}`;
+  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${cssDaGrade(tokens)}${cssDosDialogos(tokens, esquema)}${baseCss}`;
 }
 
 /**
@@ -171,4 +170,68 @@ function cssDosHospedeiros(cfg: ConfigTema, esquema: Esquema, tokens: Record<str
   if (!fundo || fundo.toLowerCase() === FUNDOS[esquema][0]!.cor) return "";
   const linhas = DO_TOM.filter((k) => tokens[k]).map((k) => `  ${k}: ${tokens[k]};`);
   return `:root[data-spro-tema-ativo] :is(${HOSPEDEIROS}) {\n${linhas.join("\n")}\n}\n`;
+}
+
+/** A Grade usa também os fundos sobrepostos de linhas e filtros, além das quatro superfícies do tema. */
+export function fundosDaGrade(tokens: Record<string, string>): string[] {
+  const camadas = camadasDoTom(tokens);
+  return camadas.flatMap((fundo) => [
+    fundo,
+    ...[0.10, 0.12, 0.14, 0.18].map((p) => misturarSrgb(tokens["--spro-destaque"]!, fundo, p)),
+    misturarSrgb(tokens["--spro-perigo"]!, fundo, 0.16),
+    misturarSrgb(tokens["--spro-ok"]!, fundo, 0.18),
+  ]);
+}
+
+/** Ajusta o primeiro plano, sem modificar as cores sólidas de perigo/aviso nem os outros hospedeiros. */
+export function gerarTokensGrade(tokens: Record<string, string>): Record<string, string> {
+  const fundos = fundosDaGrade(tokens);
+  const texto = tokens["--spro-texto"]!;
+  const legivel = (cor: string, minimo: number): string => {
+    for (let i = 0; i <= 20; i++) {
+      const candidata = misturarSrgb(texto, cor, i / 20);
+      if (fundos.every((fundo) => contraste(candidata, fundo) >= minimo)) return candidata;
+    }
+    return texto;
+  };
+  const nomes = [...DO_TOM, "--spro-destaque-texto", "--spro-destaque-suave", "--spro-destaque-medio"];
+  const grade = Object.fromEntries(nomes.map((nome) => [nome, tokens[nome]!]));
+  grade["--spro-suave"] = legivel(tokens["--spro-suave"]!, 5.5);
+  grade["--spro-fraco"] = legivel(tokens["--spro-fraco"]!, 4.65);
+  for (const semantico of ["perigo", "aviso", "ok"]) {
+    const cor = misturarSrgb(tokens[`--spro-${semantico}`]!, texto, 0.52);
+    grade[`--spro-grade-${semantico}-texto`] = legivel(cor, 4.65);
+  }
+  return grade;
+}
+
+/** Sempre sincroniza a Grade com o Estilo Avançado ativo, inclusive com o fundo padrão. */
+function cssDaGrade(tokens: Record<string, string>): string {
+  const linhas = Object.entries(gerarTokensGrade(tokens)).map(([nome, valor]) => `  ${nome}: ${valor};`);
+  return `:root[data-spro-tema-ativo] #spro-grade {\n${linhas.join("\n")}\n}\n`;
+}
+
+/** Os quatro hospedeiros usam a mesma derivação de texto da Grade, mas mantêm as cores semânticas sólidas. */
+export const HOSPEDEIROS_DIALOGOS = ".spro-blk-host, .spro-prz-host, .spro-pnl-host, .spro-prj-balao";
+export function gerarTokensDialogos(tokens: Record<string, string>): Record<string, string> {
+  const grade = gerarTokensGrade(tokens);
+  const nomes = [...DO_TOM, "--spro-destaque-texto", "--spro-destaque-suave", "--spro-destaque-medio"];
+  return {
+    ...Object.fromEntries(nomes.map((nome) => [nome, grade[nome]!])),
+    "--spro-perigo": tokens["--spro-perigo"]!,
+    "--spro-aviso": tokens["--spro-aviso"]!,
+    "--spro-ok": tokens["--spro-ok"]!,
+    "--spro-sombra-1": tokens["--spro-sombra-1"]!,
+    "--spro-sombra-2": tokens["--spro-sombra-2"]!,
+    "--spro-sombra-3": tokens["--spro-sombra-3"]!,
+    "--spro-veu": tokens["--spro-veu"]!,
+    "--spro-modal-perigo-texto": grade["--spro-grade-perigo-texto"]!,
+    "--spro-modal-ok-texto": grade["--spro-grade-ok-texto"]!,
+    "--spro-modal-perigo-rotulo": tokens["--spro-destaque-texto"]!,
+  };
+}
+
+function cssDosDialogos(tokens: Record<string, string>, esquema: Esquema): string {
+  const linhas = Object.entries(gerarTokensDialogos(tokens)).map(([nome, valor]) => `  ${nome}: ${valor};`);
+  return `:root[data-spro-tema-ativo] :is(${HOSPEDEIROS_DIALOGOS}) {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n`;
 }

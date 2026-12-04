@@ -80,7 +80,7 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   padding: 1px 6px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   background: var(--spro-fundo-3);
   border-radius: 999px;
 }
@@ -113,17 +113,17 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   gap: 5px;
   margin-right: 4px;
   font-size: 12px;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   white-space: nowrap;
 }
 .prj-sinc-pendente {
-  color: var(--spro-aviso);
+  color: var(--spro-projetos-aviso-texto);
 }
 .prj-sinc-erro {
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
 }
 .prj-sinc-ok .spro-icone {
-  color: var(--spro-ok);
+  color: var(--spro-projetos-ok-texto);
 }
 
 /* ---------- Cartao, cabecalho e controles ---------- */
@@ -148,10 +148,10 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-meta .spro-icone {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-vis {
   display: inline-flex;
@@ -205,7 +205,7 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   border-bottom: 1px solid var(--spro-borda);
 }
 .prj-lista-cab span:last-child {
@@ -241,7 +241,7 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   background: var(--spro-fundo-2);
 }
 .prj-lin-seta {
@@ -255,17 +255,17 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-lin-etapa.prj-concluida .prj-lin-nome {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-lin-escopo {
   display: inline-flex;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-lin-nova {
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   border-bottom: 0;
   cursor: text;
 }
@@ -279,7 +279,7 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   color: var(--spro-texto);
 }
 .prj-lin-nova input::placeholder {
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-av-vazio {
   flex: none;
@@ -365,7 +365,7 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   letter-spacing: 0.4px;
   text-align: left;
   text-transform: uppercase;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   border-bottom: 1px solid var(--spro-borda);
 }
 .prj-tabela td {
@@ -384,13 +384,13 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   background: var(--spro-fundo-2);
 }
 .prj-tab-conta {
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-tab-st {
   width: 20px;
@@ -418,14 +418,14 @@ html[data-sobreposto="abrindo"] dialog.spro-dialogo::backdrop {
   background: var(--spro-destaque);
 }
 .prj-tab-prog {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-nada {
   display: grid;
   justify-items: center;
   gap: 8px;
   padding: 26px 16px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-nada p {
   margin: 0;
@@ -455,7 +455,7 @@ dialog.prj-filtro-pop {
   font-size: 12px;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-chips {
   display: flex;
@@ -494,7 +494,7 @@ dialog.prj-filtro-pop {
 }
 .prj-balao-sub {
   margin-bottom: 10px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-balao-li {
   display: flex;
@@ -505,11 +505,11 @@ dialog.prj-filtro-pop {
 }
 .prj-balao-li > .spro-icone {
   margin-top: 1px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-balao-li small {
   display: block;
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
 }
 .prj-balao-li a {
   font-weight: 500;
@@ -522,7 +522,7 @@ dialog.prj-filtro-pop {
   align-items: center;
   gap: 10px;
   margin: 10px 0 4px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-balao-prog input {
   flex: 1;
@@ -535,7 +535,7 @@ dialog.prj-filtro-pop {
 }
 .prj-balao-nota {
   font-size: 12px;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-balao-acoes {
   display: flex;
@@ -569,7 +569,7 @@ dialog.prj-filtro-pop {
   max-width: 420px;
   margin: 0;
   line-height: 1.5;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-vazio-botoes {
   display: flex;
@@ -626,16 +626,16 @@ dialog.prj-filtro-pop {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-opcional {
   font-weight: 400;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-dica {
   font-size: 12px;
   line-height: 1.45;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-linha {
   display: flex;
@@ -656,7 +656,7 @@ dialog.prj-filtro-pop {
   height: 32px;
   padding: 0 10px;
   white-space: nowrap;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   background: var(--spro-fundo-2);
   border-radius: var(--spro-raio);
 }
@@ -665,7 +665,7 @@ dialog.prj-filtro-pop {
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-chips-x {
   display: flex;
@@ -688,7 +688,7 @@ dialog.prj-filtro-pop {
   border-radius: 999px;
 }
 .prj-chip-x .spro-icone {
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .spro-combo.spro-combo-compacto {
   min-height: 26px;
@@ -724,7 +724,7 @@ dialog.prj-filtro-pop {
 .prj-opcao span {
   font-size: 12px;
   line-height: 1.4;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-opcao:has(input:checked) {
   background: var(--spro-destaque-suave);
@@ -740,7 +740,7 @@ dialog.prj-filtro-pop {
   gap: 6px;
   padding: 10px 12px;
   font-size: 12.5px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   background: var(--spro-fundo-2);
   border: 1px solid var(--spro-borda);
   border-radius: var(--spro-raio);
@@ -776,10 +776,10 @@ dialog.prj-filtro-pop {
 .prj-previa-d {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-previa-mais {
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 
 /* Secoes recolhidas com resumo */
@@ -811,7 +811,7 @@ dialog.prj-filtro-pop {
   box-shadow: inset var(--spro-anel);
 }
 .prj-sec > button .spro-icone {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-sec-seta {
   display: inline-flex;
@@ -831,7 +831,7 @@ dialog.prj-filtro-pop {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-sec-conteudo {
   display: none;
@@ -861,7 +861,7 @@ dialog.prj-filtro-pop {
 }
 .prj-item.prj-feito span {
   text-decoration: line-through;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-docok {
   display: flex;
@@ -869,16 +869,16 @@ dialog.prj-filtro-pop {
   gap: 6px;
   margin-top: 4px;
   font-size: 12px;
-  color: var(--spro-ok);
+  color: var(--spro-projetos-ok-texto);
 }
 .prj-docok-falta {
-  color: var(--spro-aviso);
+  color: var(--spro-projetos-aviso-texto);
 }
 .prj-hist {
   display: grid;
   gap: 6px;
   font-size: 12.5px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-hist b {
   font-weight: 600;
@@ -887,7 +887,7 @@ dialog.prj-filtro-pop {
 .prj-erros {
   padding: 8px 10px;
   font-size: 12.5px;
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
   background: color-mix(in srgb, var(--spro-perigo) 9%, transparent);
   border-radius: var(--spro-raio);
 }
@@ -910,13 +910,13 @@ dialog.prj-filtro-pop {
 }
 .prj-arquivado-nome span {
   font-size: 12px;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 
 /* ---------- Impressao ---------- */
 .prj-impressao-meta {
   margin: 0 0 12px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 html[data-modo="impressao"] #app {
   padding: 16px;
@@ -952,7 +952,7 @@ html[data-modo="impressao"] .prj-gantt {
 /* Mensagem do app quando nao abre (sem unidade, endereco incompleto). */
 .prj-erro {
   margin: 8px 4px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 
 /* ---------- P4: faixas e consentimentos do Texto Padrao ---------- */
@@ -1031,7 +1031,7 @@ html[data-modo="impressao"] .prj-gantt {
   color: var(--spro-texto);
 }
 .prj-sync-erro {
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
 }
 .prj-sync-extra:empty,
 .prj-sync-acoes:empty {
@@ -1087,7 +1087,7 @@ html[data-modo="impressao"] .prj-gantt {
 }
 .prj-modelo > .spro-icone {
   flex: none;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-modelo-texto {
   display: grid;
@@ -1123,7 +1123,7 @@ html[data-modo="impressao"] .prj-gantt {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-historico-reg {
   display: flex;
@@ -1136,12 +1136,12 @@ html[data-modo="impressao"] .prj-gantt {
   display: inline-flex;
   flex: none;
   align-self: center;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-historico-hora {
   flex: none;
   font-family: var(--spro-mono);
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 
 /* ---------- P4: enviar e receber projeto por arquivo ---------- */
@@ -1180,7 +1180,7 @@ html[data-modo="impressao"] .prj-gantt {
 /* O projeto que nao cabe (mais etapas que o limite): a caixa desligada, a linha mais apagada. */
 .prj-importar-item:has(input:disabled) {
   cursor: default;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
 }
 .prj-importar-resumo {
   margin: 0;
@@ -1219,7 +1219,7 @@ html[data-modo="lateral"] #app {
   gap: 5px;
   min-width: 0;
   overflow: hidden;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1255,17 +1255,17 @@ html[data-modo="lateral"] #app {
   align-items: center;
   gap: 6px;
   margin: 6px 2px 0;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
 .prj-lat-grupo-atrasadas {
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
 }
 .prj-lat-grupo-semana {
-  color: var(--spro-aviso);
+  color: var(--spro-projetos-aviso-texto);
 }
 .prj-lat-conta {
   padding: 0 6px;
@@ -1331,7 +1331,7 @@ html[data-modo="lateral"] #app {
   gap: 6px;
   min-width: 0;
   padding-left: 24px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-size: 12px;
 }
 .prj-lat-projeto {
@@ -1353,7 +1353,7 @@ html[data-modo="lateral"] #app {
 }
 .prj-lat-escopo {
   display: inline-flex;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
 }
 .prj-lat-pct {
   font-size: 12px;
@@ -1363,21 +1363,21 @@ html[data-modo="lateral"] #app {
   margin: 0;
 }
 .prj-lat-l3 {
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-size: 12px;
 }
 /* Depois de .prj-lat-l3: a mesma especificidade, e o vermelho do atraso tem de valer na linha do resumo. */
 .prj-lat-perigo {
-  color: var(--spro-perigo);
+  color: var(--spro-projetos-perigo-texto);
 }
 .prj-lat-nada {
   margin: 12px 4px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   text-align: center;
 }
 .prj-lat-dica {
   margin: 4px 8px;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   font-size: 12px;
   line-height: 1.45;
   text-align: center;
@@ -1409,7 +1409,7 @@ html[data-modo="lateral"] #app {
 .prj-mg-meses {
   display: grid;
   grid-template-columns: 150px 1fr;
-  color: var(--spro-fraco);
+  color: var(--spro-projetos-fraco);
   font-size: 10.5px;
   border-bottom: 1px solid var(--spro-borda);
 }
@@ -1429,7 +1429,7 @@ html[data-modo="lateral"] #app {
 }
 .prj-mg-fase {
   padding: 6px 10px 3px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -1517,9 +1517,51 @@ html[data-modo="lateral"] #app {
   justify-items: center;
   gap: 4px;
   margin: 40px 16px;
-  color: var(--spro-suave);
+  color: var(--spro-projetos-suave);
   text-align: center;
 }
 .prj-lat-sem-aba p {
   margin: 0;
+}
+
+/* Primeiros planos acessiveis sobre fundos, linhas realcadas e selos de contagem.
+ * As cores de preenchimento continuam semanticas; o tema dos outros modulos nao muda.
+ * O destaque legado e derivado no app e o Estilo Avancado continua a vencer via estilo inline.
+ */
+:root,
+:root[data-tema],
+:root:not([data-tema]) {
+  --spro-projetos-suave: color-mix(in srgb, var(--spro-suave) 40%, var(--spro-texto));
+  --spro-projetos-fraco: color-mix(in srgb, var(--spro-fraco) 30%, var(--spro-texto));
+  --spro-projetos-perigo-texto: color-mix(in srgb, var(--spro-perigo) 30%, var(--spro-texto));
+  --spro-projetos-aviso-texto: color-mix(in srgb, var(--spro-aviso) 30%, var(--spro-texto));
+  --spro-projetos-ok-texto: color-mix(in srgb, var(--spro-ok) 30%, var(--spro-texto));
+  --spro-destaque-suave: color-mix(in srgb, var(--spro-destaque) 12%, transparent);
+  --spro-destaque-medio: color-mix(in srgb, var(--spro-destaque) 18%, transparent);
+}
+:root[data-cor-sei][data-tema] {
+  --spro-destaque: var(--spro-projetos-cor-contexto, var(--spro-cor-sei));
+}
+.spro-campo::placeholder,
+.spro-combo-busca::placeholder,
+.prj-lin-nova input::placeholder {
+  color: var(--spro-projetos-fraco);
+  opacity: 1;
+}
+.spro-combo-cabeca,
+.spro-combo-resumo,
+.spro-menu-dica {
+  color: var(--spro-projetos-fraco);
+}
+.spro-botao.perigo,
+.spro-combo-falha,
+.spro-menu-perigo {
+  color: var(--spro-projetos-perigo-texto);
+}
+.spro-botao.primario.perigo {
+  color: var(--spro-destaque-texto);
+}
+.spro-botao.primario:not(.perigo):hover {
+  background: var(--spro-destaque);
+  box-shadow: var(--spro-anel);
 }
