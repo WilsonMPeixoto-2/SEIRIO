@@ -41,9 +41,8 @@ jobs:
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/fonte" "$RUNNER_TEMP/trabalho"
-          mapfile -t modules < <(git ls-files '*/package.json' | cut -d/ -f1 | sort -u)
-          git archive HEAD LICENSE.txt README.md CREDITOS.md essencial docs/continuity "${modules[@]}" \
-            .github/workflows/validate-essencial.yml | tar -x -C "$RUNNER_TEMP/fonte"
+          git archive HEAD -- . ':(exclude)img' ':(exclude)_og' ':(exclude)dist' \
+            | tar -x -C "$RUNNER_TEMP/fonte"
           cp "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" "$RUNNER_TEMP/fonte/"
           (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip" .)
           unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip"
