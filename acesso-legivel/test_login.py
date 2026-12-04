@@ -173,31 +173,75 @@ class TestLogin(unittest.TestCase):
         expect(self.field).to_have_value(SENHA)
         self.assertEqual(self.submissions, [])
 
-    def test_aviso_de_caps_lock_e_verificacao_visual(self):
+    def test_aviso_de_caps_lock(self):
         self.open_login()
         self.field.focus()
-        self.field.evaluate("""el => {
-            const ev = new KeyboardEvent('keydown');
-            ev.getModifierState = key => key === 'CapsLock';
-            el.dispatchEvent(ev);
-        }""")
-        aviso = self.page.get_by_role("status")
-        expect(aviso).to_have_text("Caps Lock ativado")
+        aviso = self.page.locator("#frmLogin .sei-rio-caps")
+        expect(aviso).to_have_count(1)
+        expect(aviso).to_be_hidden()
+
+        def emitir(tipo, ativo):
+            # O content script MV3 roda em um mundo isolado. Sobrescrever o metodo
+            # getModifierState no objeto JS da pagina nao altera o estado nativo
+            # do evento visto pela extensao. Use EventModifierInit do navegador.
+            estado = self.field.evaluate("""(el, [tipo, ativo]) => {
+                const ev = new KeyboardEvent(tipo, {
+                    key: 'A', modifierCapsLock: ativo, bubbles: true
+                });
+                el.dispatchEvent(ev);
+                return ev.getModifierState('CapsLock');
+            }""", [tipo, ativo])
+            self.assertEqual(estado, ativo)
+
+        emitir("keydown", True)
+        expect(self.page.get_by_role("status")).to_have_text("Caps Lock ativado")
+        expect(aviso).to_be_visible()
+        emitir("keyup", True)
+        expect(aviso).to_be_visible()
+        emitir("keyup", False)
+        expect(aviso).to_be_hidden()
+        emitir("keydown", True)
+        expect(aviso).to_be_visible()
+        emitir("keydown", False)
+        expect(aviso).to_be_hidden()
+        emitir("keydown", True)
         expect(aviso).to_be_visible()
         self.page.locator("#txtUsuario").focus()
         expect(aviso).to_be_hidden()
+        self.assertEqual(self.submissions, [])
+
+    def test_verificacao_visual_captcha_dinamico(self):
+        self.open_login()
         self.page.locator("#frmLogin").evaluate("""form => {
             const bloco = document.createElement('div');
             bloco.id = 'divCaptcha';
-            bloco.innerHTML = '<img alt="Imagem de teste"><input autocomplete="on">';
+            // Imagem puramente sintetica, sem desafio real nem requisicao de rede.
+            const image = document.createElement('img');
+            image.alt = 'Imagem de teste';
+            image.width = 80;
+            image.height = 30;
+            image.src = 'data:image/svg+xml,' + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30">' +
+                '<rect width="80" height="30" fill="gray"/></svg>'
+            );
+            const field = document.createElement('input');
+            field.autocomplete = 'on';
+            bloco.append(image, field);
             form.append(bloco);
         }""")
+        image = self.page.locator("#divCaptcha img")
+        expect(image).to_be_visible()
+        self.page.wait_for_function("document.querySelector('#divCaptcha img')?.naturalWidth === 80")
+        expect(image).to_have_css("height", "30px")
         ampliar = self.page.get_by_role("button", name="Ampliar desafio")
-        ampliar.click()
-        expect(self.page.locator("#divCaptcha img")).to_have_class("sei-rio-captcha-ampliado")
+        expect(ampliar).to_have_count(1)
         expect(self.page.locator("#divCaptcha input")).to_have_attribute("autocomplete", "off")
+        ampliar.click()
+        expect(image).to_have_class("sei-rio-captcha-ampliado")
+        expect(image).to_have_css("height", "110px")
         self.page.get_by_role("button", name="Restaurar desafio").click()
-        expect(self.page.locator("#divCaptcha img")).not_to_have_class("sei-rio-captcha-ampliado")
+        expect(image).not_to_have_class("sei-rio-captcha-ampliado")
+        expect(image).to_have_css("height", "30px")
         self.assertEqual(self.submissions, [])
 
     def test_execucao_repetida_conserva_um_botao(self):

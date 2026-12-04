@@ -15,3 +15,12 @@ O manifesto declara apenas a página de login municipal com HTTPS, com ou sem pa
 - Todo o tráfego HTTP e HTTPS do cenário é tratado localmente. A validação na sessão institucional e nas políticas do Chrome de cada estação permanece a conferir.
 
 [Instalação e montagem](../../acesso-legivel/README.md)
+
+
+## Continuação — diagnóstico e correção da primeira falha de CI
+
+- Branch `acesso-legivel-1-3`, base `1dbab24d867a9e313a72ae43700f08d33e7a1dde`. Autorização do usuário: continuar a correção, com operações rotineiras no GitHub já autorizadas. Não alterar a versão completa publicada nem acessar processos/credenciais institucionais.
+- [CI 47350781163](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47350781163): montagem determinística, integridade do ZIP e sintaxe do JavaScript aprovadas; 7/8 testes aprovados em Chromium 159.0.8154.6 (Playwright 1.65.3). Inclui o preenchimento real pelo gerenciador de senhas do navegador em perfil descartável, para os dois tipos de formulário. Falha isolada em `test_aviso_de_caps_lock_e_verificacao_visual`, antes das asserções do CAPTCHA. Checksum final e upload não executados.
+- Causa reproduzida localmente em Chromium 144.0.7559.96, em uma página sintética sem rede, com o listener de Caps Lock do módulo instalado num contexto isolado via CDP: o método sobrescrito pelo teste no mundo da página retornava true, mas o aviso continuava oculto. Com o parâmetro nativo `modifierCapsLock` de `KeyboardEventInit`, o aviso respondeu aos eventos keydown/keyup, ao desligamento da tecla e à perda de foco. O ambiente local bloqueou a navegação da tentativa de teste com extensão carregada (ERR_BLOCKED_BY_ADMINISTRATOR); a prova isolada não equivale à execução integral MV3.
+- Correção restrita a `acesso-legivel/test_login.py`: simulação do estado nativo do evento, checagem do aviso inicialmente oculto, estados ligados/desligados e perda de foco. CAPTCHA dinâmico em teste separado, com imagem geométrica sintética sem rede, medida de altura de 30px para 110px e retorno a 30px, botão único, autocomplete desativado e ausência de submissão. Não houve alteração dos arquivos compartilhados de produção, permissões, manifesto ou funcionalidades de autenticação.
+- Novo CI deverá executar 9 testes. Resultado, checksum e disponibilização do instalador ainda a confirmar. Homologação no ambiente institucional permanece pendente.
