@@ -1,5 +1,5 @@
 """Offline regression tests. No SEI requests, credentials or API calls."""
-import json, os, pathlib, sys, unittest
+import json, os, pathlib, sys, tempfile, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
@@ -52,6 +52,19 @@ class TestAssembly(unittest.TestCase):
             for p in c.get('js',[])+c.get('css',[]): self.assertTrue((ROOT/p).is_file(),p)
         for name in ('login.js','login.css','editor.js','editor.css','tree.js','tree.css','ai.css'):
             self.assertTrue(asset(name).exists(),name)
+    @unittest.skipUnless(ATUALIZADO, 'Overlays versionados no modo atualizado')
+    def test_overlays_use_versioned_files_without_legacy_zip(self):
+        from assemble import OVERLAY_FILES, install_current_overlays
+        source = pathlib.Path(__file__).parent / 'overlay'
+        self.assertEqual(set(OVERLAY_FILES), {p.name for p in source.iterdir()})
+        with tempfile.TemporaryDirectory() as temp:
+            target = pathlib.Path(temp)
+            install_current_overlays(target)
+            self.assertEqual({p.name for p in target.iterdir()}, set(OVERLAY_FILES))
+            for name in OVERLAY_FILES:
+                self.assertEqual((target / name).read_bytes(), (source / name).read_bytes(), name)
+                self.assertEqual(asset(name).read_bytes(), (source / name).read_bytes(), name)
+
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
         self.assertIn('tipo:"abrirAgente"',s)
@@ -59,6 +72,8 @@ class TestAssembly(unittest.TestCase):
         self.assertIn('e.data?.__seiProAgente==="abrir"',s)
         self.assertNotIn('fa-robot roxoColor',(ROOT/'js/sei-pro-editor.js').read_text())
         self.assertIn('sr-assistente-icone',(ROOT/'js/sei-pro-editor.js').read_text())
+        self.assertIn('getPlataformAIButtom',(ROOT/'js/sei-pro-editor.js').read_text())
+        self.assertIn('.getPlataformAIButtom',asset('editor.js').read_text())
         self.assertIn('modeloPadrao:"gemini-4-hydrogen"',(ROOT/'js/agente/painel.js').read_text())
         self.assertNotIn('.getPlataformAIButtom,.iconPro_agenteia,#iconAIActions,#seiProAgenteMenu',asset('editor.css').read_text())
 
@@ -223,6 +238,87 @@ class TestBrowser(unittest.TestCase):
         outer.set_content(f'<div id="divArvoreAcoes"><a href="{signed}" target="ifrVisualizacao">Ordenar</a></div><iframe id="ifrVisualizacao" name="ifrVisualizacao"></iframe>')
         frame.evaluate('window.dispatchEvent(new Event("focus"))'); f.get_by_role('button',name='Ordenar documentos').click()
         self.assertEqual(outer.locator('#ifrVisualizacao').get_attribute('src'),signed);self.assertIsNone(self.page.locator('#ifrConteudoVisualizacao').get_attribute('src'))
+
+    @unittest.skipUnless(ATUALIZADO, 'Contraste da Grade em Shadow DOM')
+    def test_grade_shadow_semantic_contrast(self):
+        source = pathlib.Path(__file__).resolve().parents[1]
+        css = '\n'.join((source / path).read_text(encoding='utf-8') for path in (
+            'sei-comum/src/ui/base.css', 'grade-controle/src/style.css',
+        ))
+        # Verify the rebuilt Grade bundle actually carries the new scoped tokens.
+        bundle = (ROOT / 'js' / 'init_grade_controle.js').read_text(encoding='utf-8')
+        self.assertIn('--spro-grade-rotulo-solido', bundle)
+        self.assertIn('--spro-grade-aviso-texto', bundle)
+        markup = '''<div class="spro-app">
+          <input id="busca" class="spro-busca" placeholder="Buscar processos">
+          <div id="status" class="spro-status spro-status-alerta">Carga incompleta</div>
+          <div class="spro-tabela">
+            <div class="spro-linha spro-sel">
+              <a id="novo" class="spro-novo" href="#exemplo">Processo novo</a>
+              <span id="sigilo" class="spro-sigilo">Sigiloso</span>
+              <span id="prio" class="spro-prio">Prioridade</span>
+              <span id="atrasado" class="spro-prazo spro-prazo-atrasado">Vencido</span>
+              <span id="hoje" class="spro-prazo spro-prazo-hoje">Hoje</span>
+              <span id="urgente" class="spro-urgente">Urgente</span>
+            </div>
+            <div class="spro-linha" id="linhaHover"><span id="prioHover" class="spro-prio">Prioridade</span>
+              <a id="novoHover" class="spro-novo" href="#exemplo">Processo novo</a></div>
+          </div>
+          <div class="spro-col"><span id="vazio" class="spro-col-vazia">Nenhum processo</span>
+            <span id="excedeu" class="spro-excedeu">Limite excedido</span></div>
+          <div id="aviso" class="spro-aviso">Não foi possível salvar</div>
+        </div>'''
+        setup = '''({modo, css, markup}) => {
+          document.body.style.background = modo === 'escuro' ? '#141619' : '#f3f4f7';
+          const host = document.getElementById('spro-grade');
+          host.dataset.tema = modo;
+          const shadow = host.attachShadow({mode: 'open'});
+          const style = document.createElement('style');
+          style.textContent = css;
+          const fixture = document.createElement('div');
+          fixture.innerHTML = markup;
+          shadow.append(style, fixture);
+          fixture.firstElementChild.classList.toggle('spro-escuro', modo === 'escuro');
+        }'''
+        measure = '''() => {
+          const shadow = document.getElementById('spro-grade').shadowRoot;
+          const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+          ctx.canvas.width = ctx.canvas.height = 1;
+          const rgb = color => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = '#000';
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data];
+          };
+          const over = (fg, bg) => fg.slice(0, 3).map((v, i) =>
+            v * fg[3] / 255 + bg[i] * (1 - fg[3] / 255)).concat(255);
+          const lum = values => values.slice(0, 3).map(v => v / 255)
+            .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const ids = ['busca','status','novo','sigilo','prio','atrasado','hoje','urgente',
+                       'prioHover','novoHover','vazio','excedeu','aviso'];
+          return Object.fromEntries(ids.map(id => {
+            const el = shadow.getElementById(id);
+            const chain = [];
+            for (let cur = el; cur; cur = cur.parentElement || cur.getRootNode().host)
+              chain.push(rgb(getComputedStyle(cur).backgroundColor));
+            const bg = chain.reverse().reduce((acc, fg) => over(fg, acc), [255,255,255,255]);
+            const style = getComputedStyle(el, id === 'busca' ? '::placeholder' : null);
+            const fg = over(rgb(style.color), bg);
+            const a = lum(fg), b = lum(bg);
+            return [id, (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)];
+          }));
+        }'''
+        for modo in ('claro', 'escuro'):
+            with self.subTest(modo=modo):
+                self.page.set_content('<!doctype html><div id="spro-grade"></div>')
+                self.page.evaluate(setup, {'modo': modo, 'css': css, 'markup': markup})
+                self.page.mouse.move(950, 700)
+                self.page.locator('#linhaHover').hover()
+                self.assertTrue(self.page.locator('#linhaHover').evaluate("el => el.matches(':hover')"))
+                ratios = self.page.evaluate(measure)
+                self.assertEqual({k: round(v, 3) for k, v in ratios.items() if v < 4.5}, {})
 
     @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
     def test_estilo_avancado_contrast_across_palettes(self):

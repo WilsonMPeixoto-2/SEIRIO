@@ -25,6 +25,8 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no quadro de vi
 
 ## Fonte e validação
 
+O modo `--atualizado` copia os sete arquivos municipais diretamente de `essencial/overlay/`, sem reler o ZIP 1.3. O arquivo legado permanece disponível para reproduzir as edições históricas.
+
 O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_2.md)
 
 O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A validação em sessão institucional depende do ambiente da unidade.
@@ -53,7 +55,6 @@ for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atr
 done
 python essencial/assemble.py --atualizado dist \
   --base sei-pro-rio-5.0.5.zip \
-  --legacy essencial/legacy/SEI_RIO_ESSENCIAL_1_3.zip \
   --out instalar --zip SEI_RIO_ESSENCIAL_1_4_2.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
