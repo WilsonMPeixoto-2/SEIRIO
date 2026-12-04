@@ -93,6 +93,26 @@ export async function verificarAreaChrome(): Promise<void> {
     checar("contexto da extensao invalidado (erro sincrono em storage.get) vira Promise rejeitada", rejeitou);
     bruto.get = getOriginal;
 
+    // O contexto também pode ser invalidado entre a inscrição e a remoção do listener.
+    const evento = chrome.storage.onChanged;
+    const addOriginal = evento.addListener;
+    const removeOriginal = evento.removeListener;
+    const invalidado = () => { throw new Error("Extension context invalidated."); };
+    try {
+      evento.addListener = invalidado;
+      evento.removeListener = invalidado;
+      let protegido = true;
+      try {
+        c.local.aoMudar(() => undefined)();
+      } catch {
+        protegido = false;
+      }
+      checar("contexto invalidado ao registrar ou remover listener nao interrompe a aba", protegido);
+    } finally {
+      evento.addListener = addOriginal;
+      evento.removeListener = removeOriginal;
+    }
+
     secao("areaChrome: o selo e a aba do painel seguem o storage");
     const doc = instalarDom('<html><body><div id="painel"></div></body></html>');
     const raiz = doc.getElementById("painel")!;

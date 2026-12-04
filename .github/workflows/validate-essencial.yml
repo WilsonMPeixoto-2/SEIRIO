@@ -1,4 +1,4 @@
-name: Validar e publicar SEI.RIO Essencial 1.4.3
+name: Validar e publicar SEI.RIO Essencial 1.4.4
 
 on:
   push:
@@ -44,9 +44,9 @@ jobs:
           git archive HEAD -- . ':(exclude)img' ':(exclude)_og' ':(exclude)dist' \
             | tar -x -C "$RUNNER_TEMP/fonte"
           cp "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" "$RUNNER_TEMP/fonte/"
-          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_3_FONTE_TESTES.zip" .)
-          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_3_FONTE_TESTES.zip"
-          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_3_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
+          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_4_FONTE_TESTES.zip" .)
+          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_4_FONTE_TESTES.zip"
+          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_4_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
       - name: Instalar dependências fixadas e recompilar os módulos
         working-directory: ${{ runner.temp }}/trabalho
         run: |
@@ -65,9 +65,7 @@ jobs:
             module="${definition%%/*}"
             npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
           done
-          for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina blocos-assinatura prazos ordem-paineis projetos; do
-            node "$module/build.mjs"
-          done
+          python essencial/rebuild.py
       - name: Verificar tipos e executar as suítes dos 28 módulos
         working-directory: ${{ runner.temp }}/trabalho
         run: |
@@ -84,8 +82,8 @@ jobs:
           python essencial/assemble.py --atualizado dist \
             --base sei-pro-rio-5.0.5.zip \
             --out "$RUNNER_TEMP/montagem" \
-            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_3.zip"
-          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_3.zip" "$RUNNER_TEMP/instalar"
+            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_4.zip"
+          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_4.zip" "$RUNNER_TEMP/instalar"
           diff -r "$RUNNER_TEMP/montagem" "$RUNNER_TEMP/instalar"
           diff -r essencial/overlay "$RUNNER_TEMP/instalar/essencial"
           python - <<'PY'
@@ -118,7 +116,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: SEI-RIO-Essencial-1.4.3
+          name: SEI-RIO-Essencial-1.4.4
           path: ${{ runner.temp }}/output/
           if-no-files-found: error
 
@@ -132,17 +130,17 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: publicar-sei-rio-essencial-1-4-3
+      group: publicar-sei-rio-essencial-1-4-4
       cancel-in-progress: false
     env:
-      TAG: v3.9.5-rio.essencial-1.4.3
+      TAG: v3.9.5-rio.essencial-1.4.4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: SEI-RIO-Essencial-1.4.3
+          name: SEI-RIO-Essencial-1.4.4
           path: ${{ runner.temp }}/release
       - name: Conferir o artefato e promover a versão estável
         shell: bash
@@ -164,7 +162,7 @@ jobs:
             done
           else
             gh release create "$TAG" "$RUNNER_TEMP/release/"* --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "SEI.RIO Essencial 1.4.3" \
+              --target "$GITHUB_SHA" --title "SEI.RIO Essencial 1.4.4" \
               --notes-file essencial/README.md --draft
           fi
           mkdir "$RUNNER_TEMP/conferir"

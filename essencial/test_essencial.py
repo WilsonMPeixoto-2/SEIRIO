@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.5', '1.4.3 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.6', '1.4.4 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -64,6 +64,41 @@ class TestAssembly(unittest.TestCase):
             for name in OVERLAY_FILES:
                 self.assertEqual((target / name).read_bytes(), (source / name).read_bytes(), name)
                 self.assertEqual(asset(name).read_bytes(), (source / name).read_bytes(), name)
+
+    @unittest.skipUnless(ATUALIZADO, 'Bundles recompilados no modo atualizado')
+    def test_storage_modules_are_rebuilt_and_shipped(self):
+        from assemble import ATUALIZACAO_BUILD_PATHS
+        from rebuild import MODULES
+        self.assertTrue({'favoritos', 'historico', 'demandas'}.issubset(MODULES))
+        expected = (
+            'js/init_favoritos.js',
+            'js/favoritos/app.js',
+            'js/favoritos/painel.js',
+            'js/favoritos/opcoes.js',
+            'html/favoritos.html',
+            'html/painel.html',
+            'css/favoritos.css',
+            'css/painel.css',
+            'js/init_historico.js',
+            'js/historico/app.js',
+            'html/historico.html',
+            'css/historico.css',
+            'js/init_demandas.js',
+            'js/demandas/app.js',
+            'js/demandas/pagina.js',
+            'js/demandas/balao.js',
+            'js/demandas/pagina-comum.js',
+            'html/demandas.html',
+            'css/demandas.css',
+        )
+        for rel in expected:
+            self.assertIn(rel, ATUALIZACAO_BUILD_PATHS)
+            self.assertTrue((ROOT / rel).is_file(), rel)
+        # A proteção está no código compilado, não apenas no adaptador fonte.
+        for rel in ('js/init_favoritos.js', 'js/init_historico.js', 'js/demandas/pagina.js', 'js/demandas/app.js'):
+            code = (ROOT / rel).read_text(encoding='utf-8')
+            for method in ('addListener', 'removeListener'):
+                self.assertRegex(code, rf'try\{{[^{{}}]*chrome\.storage\.onChanged\.{method}\([^{{}}]*\)\}}catch', rel)
 
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
@@ -516,7 +551,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.3')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.4')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>
