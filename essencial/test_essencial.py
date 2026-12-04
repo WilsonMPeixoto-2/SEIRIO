@@ -1,9 +1,14 @@
 """Offline regression tests. No SEI requests, credentials or API calls."""
-import json, pathlib, sys, unittest
+import json, os, pathlib, sys, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
-CAPTURES = pathlib.Path(__file__).parent / 'capturas'
+FINAL = '--final' in sys.argv
+MODERNIZED = FINAL or '--modernizar' in sys.argv
+for flag in ('--modernizar', '--final'):
+    if flag in sys.argv:
+        sys.argv.remove(flag)
+CAPTURES = pathlib.Path(os.environ.get('SEI_ESSENCIAL_CAPTURAS', pathlib.Path(__file__).parent / 'capturas'))
 CAPTURES.mkdir(exist_ok=True)
 
 def asset(name): return ROOT / 'essencial' / name
@@ -13,7 +18,12 @@ class TestAssembly(unittest.TestCase):
         m = json.loads((ROOT/'manifest.json').read_text())
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
-        self.assertEqual(m['version_name'], '1.4 RC2 (núcleo 3.9.5)')
+        if FINAL:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
+        elif MODERNIZED:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.1', '1.4 RC3 (núcleo 3.9.5)'))
+        else:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5', '1.4 RC2 (núcleo 3.9.5)'))
         self.assertEqual(m['permissions'], ['storage','sidePanel','alarms'])
         old = [c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js', [])]
         self.assertEqual(len(old),1)
@@ -26,7 +36,7 @@ class TestAssembly(unittest.TestCase):
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
         self.assertIn('tipo:"abrirAgente"',s)
-        self.assertIn('a.textContent="Assistente de IA"',s)
+        self.assertIn('.textContent="Assistente de IA"',s)
         self.assertIn('e.data?.__seiProAgente==="abrir"',s)
         self.assertNotIn('fa-robot roxoColor',(ROOT/'js/sei-pro-editor.js').read_text())
         self.assertIn('sr-assistente-icone',(ROOT/'js/sei-pro-editor.js').read_text())
@@ -36,9 +46,14 @@ class TestAssembly(unittest.TestCase):
 class TestBrowser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pw=sync_playwright().start(); cls.browser=cls.pw.chromium.launch(executable_path='/usr/bin/chromium' if pathlib.Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    @classmethod
-    def tearDownClass(cls): cls.browser.close();cls.pw.stop()
+        cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
+        cls.browser = cls.pw.chromium.launch(
+            executable_path=os.environ.get('SEI_ESSENCIAL_CHROMIUM'),
+            headless=True,
+            args=['--no-sandbox', '--disable-dev-shm-usage'],
+        )
+        cls.addClassCleanup(cls.browser.close)
     def setUp(self):
         self.context=self.browser.new_context(viewport={'width':1000,'height':760})
         self.context.route('**/*',lambda route: route.abort()) # prohibit actual network
@@ -50,6 +65,60 @@ class TestBrowser(unittest.TestCase):
         for n in names:
             if n.endswith('.css'): self.page.add_style_tag(path=asset(n))
             else:self.page.add_script_tag(path=asset(n))
+    def add_library(self, name):
+        self.page.add_script_tag(path=ROOT / 'js' / 'lib' / name)
+
+    def test_sanitizer_preserves_document_markup(self):
+        url = 'https://fixture.invalid/controle'
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html', body='<main></main>'))
+        self.page.goto(url)
+        self.add_library('jquery-3.4.1.min.js')
+        self.add_library('purify.min.js')
+        self.page.add_script_tag(path=ROOT / 'js' / 'sei-functions-pro.js')
+        self.assertEqual(self.page.evaluate('DOMPurify.version'), '3.5.1' if MODERNIZED else '3.2.5')
+        self.page.evaluate('''() => {
+            const table = document.createElement('table');
+            table.append(fragmentoLimpoPro('<tr><td><a href="/sei/" target="_blank" accesskey="d">Documento</a></td></tr>'));
+            document.querySelector('main').append(table);
+        }''')
+        link = self.page.get_by_role('link', name='Documento')
+        self.assertEqual(link.get_attribute('target'), '_blank')
+        self.assertEqual(link.get_attribute('accesskey'), 'd')
+        self.assertEqual(link.get_attribute('href'), '/sei/')
+        self.assertEqual(self.page.locator('tr > td').count(), 1)
+
+    def test_jquery_keeps_legacy_widgets_working(self):
+        self.page.set_content('''
+            <ul id="ordenar"><li>Grupo A</li><li>Grupo B</li></ul>
+            <input id="data" type="text">
+            <table id="processos"><thead><tr><th>Processo</th></tr></thead>
+            <tbody><tr><td>100</td></tr><tr><td>050</td></tr></tbody></table>
+        ''')
+        for library in ('jquery-3.4.1.min.js', 'jquery-ui.min.js', 'jquery.tablesorter.combined.min.js'):
+            self.add_library(library)
+        self.assertEqual(self.page.evaluate('jQuery.fn.jquery'), '3.8.0' if MODERNIZED else '3.4.1')
+        self.assertEqual(self.page.evaluate('jQuery.ui.version'), '1.14.2' if FINAL else '1.12.1')
+        self.assertTrue(self.page.evaluate('jQuery.isArray([]) && jQuery.isNumeric("42")'))
+        self.page.evaluate('''() => {
+            jQuery('#ordenar').sortable();
+            jQuery('#data').datepicker({dateFormat: 'dd/mm/yy'}).datepicker('setDate', new Date(2026, 11, 3));
+            jQuery('#processos').tablesorter({sortList: [[0, 0]]});
+        }''')
+        self.assertTrue(self.page.locator('#ordenar').evaluate("el => !!jQuery(el).sortable('instance')"))
+        self.assertEqual(self.page.locator('#data').input_value(), '03/12/2026')
+        self.assertEqual(self.page.locator('#processos tbody tr').all_text_contents(), ['050', '100'])
+
+    def test_zip_export_and_import(self):
+        self.add_library('jszip.min.js')
+        self.assertEqual(self.page.evaluate('JSZip.version'), '3.10.2' if MODERNIZED else '3.10.0')
+        content = self.page.evaluate('''async () => {
+            const zip = new JSZip();
+            zip.file('processos.csv', 'Número;Descrição\\n42;Processo de exemplo');
+            const archive = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
+            const reopened = await JSZip.loadAsync(archive, {checkCRC32: true});
+            return reopened.file('processos.csv').async('string');
+        }''')
+        self.assertEqual(content, 'Número;Descrição\n42;Processo de exemplo')
     def test_login_real_field_and_native_submission(self):
         self.load('''<style>body{font:16px system-ui;padding:35px;background:#f1f5f9}form{width:360px;background:white;padding:25px;border:1px solid #ccd5e0;border-radius:8px}input{height:36px;border:1px solid #ccd5e0;box-sizing:border-box;padding:8px}#txtUsuario{width:100%}</style><form id="frmLogin"><h2>SEI.Rio</h2><label for="txtUsuario">Usuário</label><input id="txtUsuario" name="txtUsuario"><p><label for="pwdSenha">Senha</label></p><div id="divSenha"><span class="input-group"><input type="password" style="display:none" name="pwdSenha" value="Teste123"><input id="pwdSenha" type="text" class="form-control masked" value="••••••••" placeholder="Senha"></span></div><p><select name="selOrgao"><option>SME</option></select></p><button type="submit">Acessar</button></form><script>document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.sent=new FormData(e.target).get('pwdSenha')})</script>''','login.css','login.js')
         p=self.page; self.assertEqual(p.locator('#frmLogin input[name="pwdSenha"]').count(),1)

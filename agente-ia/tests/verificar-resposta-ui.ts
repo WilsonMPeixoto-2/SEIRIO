@@ -14,14 +14,18 @@ export async function verificarRespostaUi(): Promise<void> {
   (globalThis as { document?: Document }).document = doc;
   const copiados: string[] = [];
   let falhar = false;
-  (globalThis as { navigator?: unknown }).navigator = {
-    clipboard: {
-      writeText: async (t: string) => {
-        if (falhar) throw new Error("sem foco");
-        copiados.push(t);
+  const navegadorOriginal = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: {
+        writeText: async (t: string) => {
+          if (falhar) throw new Error("sem foco");
+          copiados.push(t);
+        },
       },
     },
-  };
+  });
   const { rodapeDaResposta } = await import("../src/painel/resposta-ui");
 
   secao("resposta: botao de copiar");
@@ -43,4 +47,6 @@ export async function verificarRespostaUi(): Promise<void> {
   b.click();
   await new Promise((r) => setTimeout(r, 10));
   checar("avisa que nao copiou, em vez de falhar calado", /Não foi possível copiar/.test(b.title), b.title);
+  if (navegadorOriginal) Object.defineProperty(globalThis, "navigator", navegadorOriginal);
+  else Reflect.deleteProperty(globalThis, "navigator");
 }

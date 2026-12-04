@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { blindarPastas } from "../ferramentas-pdf/sem-codigo-remoto.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(AQUI, "..", "dist");
+const DIST = resolve(process.env.SEI_PRO_DIST ?? join(AQUI, "..", "dist"));
 const SAIDA_PAINEL = join(DIST, "js", "agente");
 const SAIDA_ESTUDIO = join(DIST, "js", "estudio");
 
@@ -40,6 +40,8 @@ await rm(SAIDA_PAINEL, { recursive: true, force: true });
 await mkdir(SAIDA_PAINEL, { recursive: true });
 await rm(SAIDA_ESTUDIO, { recursive: true, force: true });
 await mkdir(SAIDA_ESTUDIO, { recursive: true });
+await mkdir(join(DIST, "html"), { recursive: true });
+await mkdir(join(DIST, "css"), { recursive: true });
 
 await build({
   ...comum,

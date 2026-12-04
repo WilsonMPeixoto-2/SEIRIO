@@ -21,7 +21,7 @@ import { enviarAoProcesso } from "@/ui/enviarAoProcesso";
 import type { FerramentaMontada } from "@/ui/moldura";
 
 interface Pagina {
-  /** Indice ORIGINAL da página, base 1. E o que o nucleo espera em `ordem`. */
+  /** Número original da página exibido na interface, em base 1. */
   original: number;
   giro: number;
   removida: boolean;
@@ -159,11 +159,11 @@ export function montar(): FerramentaMontada {
     }
     mensagemEnvio = null;
     const rotacoes: Record<number, number> = {};
-    ativas.forEach((p, i) => {
-      if (p.giro % 360 !== 0) rotacoes[i + 1] = ((p.giro % 360) + 360) % 360;
+    ativas.forEach((p) => {
+      if (p.giro % 360 !== 0) rotacoes[p.original - 1] = ((p.giro % 360) + 360) % 360;
     });
     await f.processar("organizar", {
-      ordem: ativas.map((p) => p.original),
+      ordem: ativas.map((p) => p.original - 1),
       rotacoes: Object.keys(rotacoes).length ? rotacoes : undefined,
     });
   }
