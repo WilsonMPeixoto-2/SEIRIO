@@ -200,7 +200,7 @@ export const SERVICOS: Record<Servico, ServicoInfo> = {
     ajuda: "Conta direto com o Google, pela camada compat\u00EDvel com OpenAI do Gemini.",
     painelChave: { texto: "aistudio.google.com/apikey", url: "https://aistudio.google.com/apikey" },
     ancoraDoc: "gemini",
-    modeloPadrao: "gemini-2.5-flash",
+    modeloPadrao: "gemini-4-hydrogen",
   },
   anthropic: {
     nome: "Anthropic",

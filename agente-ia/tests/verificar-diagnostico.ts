@@ -95,7 +95,11 @@ export async function verificarCartaoDeErro(): Promise<void> {
   const doc = new DOMParser().parseFromString("<html><body></body></html>", "text/html") as unknown as Document;
   (globalThis as { document?: Document }).document = doc;
   const copiados: string[] = [];
-  (globalThis as { navigator?: unknown }).navigator = { clipboard: { writeText: async (t: string) => void copiados.push(t) } };
+  const navegadorOriginal = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { clipboard: { writeText: async (t: string) => void copiados.push(t) } },
+  });
   const { cartaoDeErro } = await import("../src/painel/erro-ui");
 
   secao("cartao de erro: os dois botoes");
@@ -126,4 +130,6 @@ export async function verificarCartaoDeErro(): Promise<void> {
   checar("e com o diagnostico junto", /Diagn\u00F3stico do Agente de IA/.test(copiados[0] ?? ""));
   checar("sem a chave do servico", !/SEGREDO-QUE-NAO-PODE-VAZAR/.test(copiados[0] ?? ""));
   checar("sem o numero do processo", !(copiados[0] ?? "").includes("99906.713-630.000032/2025-82"));
+  if (navegadorOriginal) Object.defineProperty(globalThis, "navigator", navegadorOriginal);
+  else Reflect.deleteProperty(globalThis, "navigator");
 }

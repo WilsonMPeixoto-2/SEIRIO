@@ -4,6 +4,11 @@
 
 **Compatível com as versões 4 e 5 do SEI**
 
+
+## SEI.RIO Essencial
+
+A extensão completa do projeto para o SEI.Rio está em [Releases](https://github.com/WilsonMPeixoto-2/sei-pro/releases/latest). Consulte as [instruções de instalação e montagem](essencial/README.md) e o [registro da versão 1.4](docs/continuity/SEI_RIO_ESSENCIAL_1_4_FINAL.md).
+
 ## Como começar?
 
 Instale a extensão para seu navegador preferido:

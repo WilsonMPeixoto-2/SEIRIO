@@ -62,8 +62,9 @@ export function montarCampoEtapa(o: {
       }
       if (!etapas.size) {
         // Nada a escolher (sem o Projetos, ou sem etapas abertas) e nada guardado: o campo diz por que não abre.
-        cfg.vazio = TEXTO_SEM_ETAPAS;
         combo.el.disabled = true;
+        combo.definirVazio(TEXTO_SEM_ETAPAS);
+        return;
       }
       combo.atualizar();
     })

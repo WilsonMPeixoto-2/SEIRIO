@@ -28,6 +28,24 @@ UPDATED_LIBRARIES = {
         '7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1',
     ),
 }
+JQUERY_UI_FILES = {
+    'jquery-ui.min.js': ('js/lib/jquery-ui.min.js', '99b95259f6d8cdaabf7fee1a93232113a5c42c2a2ee236e480fbfe2503c44763'),
+    'jquery-ui.css': ('css/jquery-ui.css', 'f08d29ae5d045deee58feeaf95ca979f898cbd97626e28cb438862fbb9efb722'),
+}
+JQUERY_UI_ICONS = {
+    '444444': '6cc3b993997771d68d08b0daaf7713101afe80c613b903d92df5c7ab56f75412',
+    '555555': '1236707e2452dae4dfc909e62c30f719348d863734594441787b4b25bda8e71f',
+    '777620': '4c9505f919ef8025219ea75b7c610a859c0cd470a879033d256eb24274c162f3',
+    '777777': '26410c2b41a85e74cb6383558ccc823080dcf3eff73cb8582ac35eeab97f3133',
+    'cc0000': '849ecb82887c11e620354e80b55fdaa32984b40f8e266061daa8ce8c0412fc42',
+    'ffffff': 'd95f988ed1c82b625ba6154e0097326a22c0d3eca95c2c57266159bdfdf268c5',
+}
+PDF_BUILD_PATHS = (
+    'js/ferramentas-pdf', 'vendor/ferramentas-pdf', 'js/agente', 'js/estudio',
+    'js/sei-pro-ferramentaspdf.js', 'js/init_ferramentaspdf.js', 'js/init_agente.js',
+    'js/sei-pro-agente-editor.js', 'html/agente.html', 'html/fluxos.html', 'css/agente.css',
+)
+LEGACY_PDF = {'js/lib/pdfjs.js', 'js/lib/pdf.worker.min.js'}
 
 
 def extract_checked(archive, destination, expected):
@@ -78,25 +96,65 @@ def validate(root, manifest):
     return len(refs)
 
 
-def update_libraries(out):
-    for filename, (destination, expected_sha) in UPDATED_LIBRARIES.items():
-        content = (VENDOR_DIR / filename).read_bytes()
+def copy_checked_vendor(out, files):
+    for name, (destination, expected_sha) in files.items():
+        content = (VENDOR_DIR / name).read_bytes()
         if hashlib.sha256(content).hexdigest() != expected_sha:
-            raise ValueError(f'Hash divergente na biblioteca {filename}')
+            raise ValueError(f'Hash divergente na biblioteca {name}')
         (out / destination).write_bytes(content)
 
+
+def update_libraries(out, final):
+    copy_checked_vendor(out, UPDATED_LIBRARIES)
     licenses = out / 'licenses' / 'essencial'
     licenses.mkdir(parents=True, exist_ok=True)
-    for project in ('dompurify', 'jquery', 'jszip'):
+    projects = ['dompurify', 'jquery', 'jszip']
+    if final:
+        copy_checked_vendor(out, JQUERY_UI_FILES)
+        for color, expected_sha in JQUERY_UI_ICONS.items():
+            name = f'ui-icons_{color}_256x240.png'
+            copy_checked_vendor(out, {f'jquery-ui-images/{name}': (f'css/images/{name}', expected_sha)})
+        projects.append('jquery-ui')
+    for project in projects:
         filename = f'{project}-LICENSE.txt'
         shutil.copyfile(VENDOR_DIR / filename, licenses / filename)
 
 
-def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False):
+def install_pdf_build(out, source):
+    source = Path(source)
+    for name in PDF_BUILD_PATHS:
+        origin = source / name
+        destination = out / name
+        if origin.is_dir():
+            shutil.rmtree(destination)
+            shutil.copytree(origin, destination)
+        else:
+            shutil.copyfile(origin, destination)
+
+
+def remove_legacy_pdf(out, manifest):
+    for group in manifest['content_scripts']:
+        if 'js' in group:
+            group['js'] = [path for path in group['js'] if path not in LEGACY_PDF]
+    for group in manifest.get('web_accessible_resources', []):
+        group['resources'] = [path for path in group['resources'] if path not in LEGACY_PDF]
+    for path in LEGACY_PDF:
+        (out / path).unlink()
+
+
+def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf_dist=None):
+    final = pdf_dist is not None
     out=Path(out).resolve()
     if out.exists() and any(out.iterdir()): raise ValueError('Diretório de saída não vazio; escolha um novo diretório')
     out.mkdir(parents=True,exist_ok=True)
     extract_checked(base,out,BASE_SHA)
+    if final:
+        install_pdf_build(out, pdf_dist)
+        patch(
+            out, 'js/demandas/app.js',
+            'o.size||(n.vazio=Gf,i.el.disabled=!0),i.atualizar()',
+            'o.size?i.atualizar():(i.el.disabled=!0,i.definirVazio(Gf))',
+        )
     # Load legacy overlay directly from its original ZIP, checked by exact hash.
     if hashlib.sha256(Path(legacy).read_bytes()).hexdigest()!=LEGACY_SHA: raise ValueError('Hash legado divergente')
     with zipfile.ZipFile(legacy) as z:
@@ -123,26 +181,30 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False):
     for name,content in files.items():write(overlay/name,content)
     write(out/'icons/menu/botpro_icon.svg',SVG)
     patch(out,'js/sei-pro-editor.js',r"'Agente de intelig\u00EAncia artificial',\n                isNewEditor ? 'fab fa-robot roxoColor' : icon16baseOpenAI".replace(r'\n','\n'),"'Assistente de IA',\n                isNewEditor ? 'sr-assistente-icone' : icon16baseOpenAI")
-    p=out/'js/init_agente.js';s=p.read_text(); start=s.index('function ga(){');end=s.index('function ha(){',start);body=s[start:end]
-    if len(re.findall(r't\.setAttribute\("d","[^"\n]+"\)',body))!=1:raise ValueError('Ícone do menu não encontrado')
-    body=re.sub(r't\.setAttribute\("d","[^"\n]+"\)',f't.setAttribute("d","{STAR}")',body,count=1)
-    s=s[:start]+body+s[end:]
-    s=unique(s,'a.textContent="Agente de IA"','a.textContent="Assistente de IA"')
-    s=unique(s,'r.title="Abrir o Agente de IA do SEI Pro no painel lateral"','r.title="Abrir o Assistente de IA no painel lateral"')
-    write(p,s)
+    if not final:
+        p=out/'js/init_agente.js';s=p.read_text(); start=s.index('function ga(){');end=s.index('function ha(){',start);body=s[start:end]
+        if len(re.findall(r't\.setAttribute\("d","[^"\n]+"\)',body))!=1:raise ValueError('Ícone do menu não encontrado')
+        body=re.sub(r't\.setAttribute\("d","[^"\n]+"\)',f't.setAttribute("d","{STAR}")',body,count=1)
+        s=s[:start]+body+s[end:]
+        s=unique(s,'a.textContent="Agente de IA"','a.textContent="Assistente de IA"')
+        s=unique(s,'r.title="Abrir o Agente de IA do SEI Pro no painel lateral"','r.title="Abrir o Assistente de IA no painel lateral"')
+        write(p,s)
     # Update only visible labels in legacy toolbar markup, not protocol strings, config keys or dispatch.
     for path in ['js/sei-functions-pro.js','js/sei-pro.js']:
         p=out/path;s=p.read_text()
         for old,new in [('data-spro-tip="Agente de IA"','data-spro-tip="Assistente de IA"'),('alt="Agente de IA" title="Agente de IA"','alt="Assistente de IA" title="Assistente de IA"'),('>Agente de IA</span>','>Assistente de IA</span>')]:
             s=s.replace(old,new)
         write(p,s)
-    # Merely propose model on selecting Gemini, no automatic provider activation, billing, or fallback.
-    patch(out,'js/agente/painel.js','modeloPadrao:"gemini-2.5-flash"','modeloPadrao:"gemini-4-hydrogen"')
+    if not final:
+        # Merely propose model on selecting Gemini, no automatic provider activation, billing, or fallback.
+        patch(out,'js/agente/painel.js','modeloPadrao:"gemini-2.5-flash"','modeloPadrao:"gemini-4-hydrogen"')
     m=json.loads((out/'manifest.json').read_text());m['name']='SEI.RIO Essencial (SEI Pro Lab)';m['short_name']='SEI Pro Lab';m['version_name']='1.4 RC2 (núcleo 3.9.5)'
-    if modernizar:
-        update_libraries(out)
-        m['version'] = '3.9.5.1'
-        m['version_name'] = '1.4 RC3 (núcleo 3.9.5)'
+    if modernizar or final:
+        update_libraries(out, final)
+        m['version'] = '3.9.5.2' if final else '3.9.5.1'
+        m['version_name'] = '1.4 (núcleo 3.9.5)' if final else '1.4 RC3 (núcleo 3.9.5)'
+    if final:
+        remove_legacy_pdf(out, m)
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -155,14 +217,24 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False):
     ]
     write(out/'manifest.json',json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     source_note = '''SEI.RIO Essencial 1.4 RC2 — candidata à homologação institucional\nBase: SEI Pro Lab, autoria e avisos originais preservados.\nFork municipal cd9d0d31d85b1a3d651ac33405fe560074a221dd, v3.9.5-rio.1.\nCódigo-fonte correspondente, personalizações, montagem e licença AGPL-3.0:\nhttps://github.com/WilsonMPeixoto-2/sei-pro/tree/sei-rio-essencial-1-4\nCódigo original: https://github.com/SEI-Pro/sei-pro\nNão é release oficial do desenvolvedor original nem o ZIP 1.4 do checkpoint anterior.\nDesative (não remova) todas as versões SEI Pro / Essencial antigas antes de carregar esta extensão.\nNenhuma chave de IA incluída. Não habilite cobrança para testar o Gemini; confirme a política institucional antes de enviar documentos a provedor externo.\n'''
-    if modernizar:
+    if final:
+        source_note = (
+            'SEI.RIO Essencial 1.4 — versão estável do projeto\n'
+            'Base municipal: SEI Pro Lab, v3.9.5-rio.1, autoria original preservada.\n'
+            'Código correspondente e instruções de montagem (AGPL-3.0):\n'
+            'https://github.com/WilsonMPeixoto-2/sei-pro/tree/v3.9.5-rio.essencial-1.4\n'
+            'Código original: https://github.com/SEI-Pro/sei-pro\n'
+            'Licenças adicionais em licenses/essencial.\n'
+        )
+        license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
+    elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
         source_note += 'Bibliotecas atualizadas: DOMPurify 3.5.1, jQuery 3.8.0 e JSZip 3.10.2. Licenças em licenses/essencial.\n'
     write(out/'FONTE-E-LICENCA.txt', source_note)
     if license_path: shutil.copyfile(license_path,out/'LICENSE.txt')
     print(f'Referências de recursos verificadas: {validate(out,m)}; grupos: {len(m["content_scripts"])}')
-    # Stable order, timestamps and permissions. Exclude nothing from verified base.
+    # Stable order, timestamps and permissions.
     archive=Path(archive).resolve();archive.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in sorted(out.rglob('*')):
@@ -181,6 +253,8 @@ if __name__ == '__main__':
     parser.add_argument('--out', required=True)
     parser.add_argument('--zip', required=True)
     parser.add_argument('--license')
-    parser.add_argument('--modernizar', action='store_true', help='Gera a RC3 com bibliotecas atualizadas.')
+    editions = parser.add_mutually_exclusive_group()
+    editions.add_argument('--modernizar', action='store_true', help='Gera a RC3 com bibliotecas atualizadas.')
+    editions.add_argument('--final', metavar='PDF_DIST', help='Gera a 1.4 estável com PDF e Assistente recompilados.')
     args = parser.parse_args()
-    assemble(args.base, args.legacy, args.out, args.zip, args.license, modernizar=args.modernizar)
+    assemble(args.base, args.legacy, args.out, args.zip, args.license, modernizar=args.modernizar, pdf_dist=args.final)

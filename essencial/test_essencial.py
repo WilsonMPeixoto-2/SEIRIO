@@ -3,9 +3,11 @@ import json, os, pathlib, sys, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
-MODERNIZED = '--modernizar' in sys.argv
-if MODERNIZED:
-    sys.argv.remove('--modernizar')
+FINAL = '--final' in sys.argv
+MODERNIZED = FINAL or '--modernizar' in sys.argv
+for flag in ('--modernizar', '--final'):
+    if flag in sys.argv:
+        sys.argv.remove(flag)
 CAPTURES = pathlib.Path(os.environ.get('SEI_ESSENCIAL_CAPTURAS', pathlib.Path(__file__).parent / 'capturas'))
 CAPTURES.mkdir(exist_ok=True)
 
@@ -16,8 +18,12 @@ class TestAssembly(unittest.TestCase):
         m = json.loads((ROOT/'manifest.json').read_text())
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
-        self.assertEqual(m['version'], '3.9.5.1' if MODERNIZED else '3.9.5')
-        self.assertEqual(m['version_name'], '1.4 RC3 (núcleo 3.9.5)' if MODERNIZED else '1.4 RC2 (núcleo 3.9.5)')
+        if FINAL:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
+        elif MODERNIZED:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.1', '1.4 RC3 (núcleo 3.9.5)'))
+        else:
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5', '1.4 RC2 (núcleo 3.9.5)'))
         self.assertEqual(m['permissions'], ['storage','sidePanel','alarms'])
         old = [c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js', [])]
         self.assertEqual(len(old),1)
@@ -30,7 +36,7 @@ class TestAssembly(unittest.TestCase):
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
         self.assertIn('tipo:"abrirAgente"',s)
-        self.assertIn('a.textContent="Assistente de IA"',s)
+        self.assertIn('.textContent="Assistente de IA"',s)
         self.assertIn('e.data?.__seiProAgente==="abrir"',s)
         self.assertNotIn('fa-robot roxoColor',(ROOT/'js/sei-pro-editor.js').read_text())
         self.assertIn('sr-assistente-icone',(ROOT/'js/sei-pro-editor.js').read_text())
@@ -84,19 +90,23 @@ class TestBrowser(unittest.TestCase):
     def test_jquery_keeps_legacy_widgets_working(self):
         self.page.set_content('''
             <ul id="ordenar"><li>Grupo A</li><li>Grupo B</li></ul>
-            <table><thead><tr><th>Processo</th></tr></thead>
+            <input id="data" type="text">
+            <table id="processos"><thead><tr><th>Processo</th></tr></thead>
             <tbody><tr><td>100</td></tr><tr><td>050</td></tr></tbody></table>
         ''')
         for library in ('jquery-3.4.1.min.js', 'jquery-ui.min.js', 'jquery.tablesorter.combined.min.js'):
             self.add_library(library)
         self.assertEqual(self.page.evaluate('jQuery.fn.jquery'), '3.8.0' if MODERNIZED else '3.4.1')
+        self.assertEqual(self.page.evaluate('jQuery.ui.version'), '1.14.2' if FINAL else '1.12.1')
         self.assertTrue(self.page.evaluate('jQuery.isArray([]) && jQuery.isNumeric("42")'))
         self.page.evaluate('''() => {
             jQuery('#ordenar').sortable();
-            jQuery('table').tablesorter({sortList: [[0, 0]]});
+            jQuery('#data').datepicker({dateFormat: 'dd/mm/yy'}).datepicker('setDate', new Date(2026, 11, 3));
+            jQuery('#processos').tablesorter({sortList: [[0, 0]]});
         }''')
         self.assertTrue(self.page.locator('#ordenar').evaluate("el => !!jQuery(el).sortable('instance')"))
-        self.assertEqual(self.page.locator('tbody tr').all_text_contents(), ['050', '100'])
+        self.assertEqual(self.page.locator('#data').input_value(), '03/12/2026')
+        self.assertEqual(self.page.locator('#processos tbody tr').all_text_contents(), ['050', '100'])
 
     def test_zip_export_and_import(self):
         self.add_library('jszip.min.js')

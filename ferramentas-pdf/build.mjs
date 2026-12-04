@@ -28,7 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const RAIZ_EXT = resolve(AQUI, "..", "dist");
+const RAIZ_EXT = resolve(process.env.SEI_PRO_DIST ?? join(AQUI, "..", "dist"));
 const VENDOR = join(RAIZ_EXT, "vendor", "ferramentas-pdf");
 const SAIDA_JS = join(RAIZ_EXT, "js", "ferramentas-pdf");
 
@@ -52,6 +52,8 @@ const EXCLUIR_DO_WASM = ["quickjs-eval.js", "quickjs-eval.wasm"];
 /** Assets copiados de node_modules (e de assets/, para o que nao vem do npm). */
 const ASSETS = [
   // pdf.js
+  { de: "node_modules/pdfjs-dist/LICENSE", para: "licenses/pdfjs-LICENSE.txt" },
+  { de: "node_modules/@cantoo/pdf-lib/LICENSE.md", para: "licenses/pdf-lib-LICENSE.md" },
   { de: "node_modules/pdfjs-dist/build/pdf.worker.min.mjs", para: "pdfjs/pdf.worker.min.mjs" },
   { de: "node_modules/pdfjs-dist/wasm", para: "pdfjs/wasm", excluir: EXCLUIR_DO_WASM },
   { de: "node_modules/pdfjs-dist/standard_fonts", para: "pdfjs/standard_fonts" },

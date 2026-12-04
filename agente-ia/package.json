@@ -14,9 +14,9 @@
   "devDependencies": {
     "@types/chrome": "^0.0.300",
     "@types/node": "^22.20.2",
-    "esbuild": "^0.25.0",
+    "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
-    "pdfjs-dist": "6.3.289",
+    "pdfjs-dist": "6.5.438",
     "tsx": "^4.19.2",
     "typescript": "^5.9.3"
   }

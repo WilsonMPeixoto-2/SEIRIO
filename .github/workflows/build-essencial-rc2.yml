@@ -1,11 +1,6 @@
 name: Empacotar SEI.RIO Essencial 1.4 RC2
 
 on:
-  push:
-    branches: [sei-rio-essencial-1-4]
-    paths:
-      - 'essencial/**'
-      - '.github/workflows/build-essencial-rc2.yml'
   workflow_dispatch:
 
 permissions:
