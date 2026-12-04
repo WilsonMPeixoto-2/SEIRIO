@@ -46,7 +46,7 @@ manifest = json.loads(path.read_text())
 add_municipal_features(manifest)
 path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 PY
-for module in ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
+for module in sei-comum ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
   npm ci --prefix "$module" --ignore-scripts
 done
 for module in ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
