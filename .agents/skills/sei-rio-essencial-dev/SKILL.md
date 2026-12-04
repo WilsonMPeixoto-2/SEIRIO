@@ -38,6 +38,10 @@ Use this runbook whenever working on `WilsonMPeixoto-2/sei-pro`.
    - `chrome.notifications.create()` must always reference an existing raster `.png` icon (e.g., `icons/lab/icon-128.png` or `icons/icon-128.png`), never an `.svg`.
    - Maintain strict MV3 CSP (`script-src 'self' 'wasm-unsafe-eval'; object-src 'self'`), minimal `permissions`, and `optional_permissions` for opt-in features.
 
+## Selective upstream evolution (mandatory, user decision 2026-12-04)
+
+The validated municipal version is the reference; never replace it wholesale with a new upstream release. Evaluate each feature for actual utility, dependencies, contrast, keyboard accessibility, interaction states, privacy, and risk. Choose incorporate, adapt, reimplement, or reject. If upstream has regressions or excessive coupling, use the behavior as a reference and implement a local solution. Preserve credits and the applicable AGPL-3.0 license. No unauthorized widening of permissions, external document transfer, or server-side installation. Do not modify Login for unrelated Plus features. Maintain the 351-case contrast matrix and the existing document/editor/PDF/login regressions; test the built ZIP and real installed extension, not just source. A failing test blocks the release; never weaken it. Record exact commits and results in the existing continuity documents, including field-homologation limitations.
+
 ## Standard Verification Procedure
 
 Before committing or opening a PR:

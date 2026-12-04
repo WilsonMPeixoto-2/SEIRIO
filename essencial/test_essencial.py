@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.7', '1.4.5 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.8', '1.4.6 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -224,6 +224,115 @@ class TestBrowser(unittest.TestCase):
             fits:el.scrollWidth<=el.clientWidth+1};
         }""")
         self.assertEqual(result, {'wrap':'normal','margin':'0px','firstWordLines':1,'fits':True})
+
+    @unittest.skipUnless(ATUALIZADO, 'Seleção real e visibilidade das ações em lote')
+    def test_bulk_toolbar_follows_checked_processes(self):
+        self.page.set_content('''<div id="commands"><a id="batch" class="iconPro_Observe botaoSEI_hide">Lote</a></div>
+          <table id="tblProcessosRecebidos"><tbody><tr id="r1"><td><input type="checkbox" class="infraCheckboxInput" id="c1"></td></tr></tbody></table>
+          <table id="tblProcessosGerados"><tbody><tr id="r2"><td><input type="checkbox" class="infraCheckboxInput" id="c2" checked></td></tr></tbody></table>
+          <input type="checkbox" class="infraCheckboxInput" id="unrelated" checked>''')
+        self.add_jquery()
+        code = (ROOT / 'js' / 'sei-pro.js').read_text(encoding='utf-8')
+        selector = code[code.index('function getElemCheckboxPro()'):code.index('const objProcessosUnidadePro')]
+        logic = code[code.index('var observerBotoesMarcadosPro ='):code.index('function getNewTabProcesso()')]
+        self.page.add_script_tag(content='var isNewSEI=true, elemCheckbox, divComandos="#commands", infraBarraComandos=""; function removeDuplicateValue(){};\n'+selector+logic)
+        self.page.evaluate('ligarBotoesMarcadosPro()')
+        self.assertFalse(self.page.locator('#batch').evaluate("el => el.classList.contains('botaoSEI_hide')"))
+        self.page.evaluate("document.querySelector('#r1').classList.add('infraTrMarcada')")
+        self.page.evaluate("document.querySelector('#r1').classList.remove('infraTrMarcada')")
+        self.page.wait_for_function("timerBotoesMarcadosPro === null")
+        self.assertFalse(self.page.locator('#batch').evaluate("el => el.classList.contains('botaoSEI_hide')"))
+        self.page.locator('#c2').uncheck()
+        self.page.wait_for_function("document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+        self.page.locator('#c1').check()
+        self.page.wait_for_function("!document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+        self.page.locator('#c1').uncheck()
+        self.page.wait_for_function("document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+        self.page.evaluate("""() => {
+          const tr=document.createElement('tr'), td=tr.insertCell(), input=document.createElement('input');
+          input.id='c3'; input.type='checkbox'; input.className='infraCheckboxInput'; input.checked=true;
+          td.append(input); document.querySelector('#tblProcessosGerados tbody').append(tr);
+        }""")
+        self.page.wait_for_function("!document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+        self.page.evaluate('ligarBotoesMarcadosPro(); ligarBotoesMarcadosPro()')
+        self.page.locator('#c3').uncheck()
+        self.page.wait_for_function("document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+        self.page.evaluate("isNewSEI=false; document.querySelector('#c3').className='infraCheckbox'")
+        self.page.locator('#c3').check()
+        self.page.wait_for_function("!document.querySelector('#batch').classList.contains('botaoSEI_hide')")
+
+    @unittest.skipUnless(ATUALIZADO, 'Fila de upload aguarda árvore e cancela tentativas antigas')
+    def test_bulk_upload_waits_for_tree_once(self):
+        self.page.set_content('<div id="commands"><a class="iconUpload_new iconLoading"></a></div><iframe id="frmCheckerProcessoPro"></iframe>')
+        self.add_jquery()
+        self.page.evaluate("""() => {
+          const d=document.querySelector('#frmCheckerProcessoPro').contentDocument;
+          const inner=d.createElement('iframe'); inner.id='ifrArvore'; d.body.append(inner);
+          window.calls=[]; window.w=inner.contentWindow;
+          w.arrayLinksArvore=[];
+          w.sendUploadArvore=(...args)=>calls.push(['upload',args[0]]);
+        }""")
+        code = (ROOT / 'js' / 'sei-pro.js').read_text(encoding='utf-8')
+        state = code[code.index('var uploadProcessFalhas ='):code.index('function initUploadFilesInProcess()')]
+        logic = code[code.index('function iniciarUploadArvoreProcessoPro('):code.index('function completeIdProtocoloSelected()')]
+        cancel = code[code.index('function removeUploadFilesInProcess()'):code.index('function onClickRemoveDragHoverHome()')]
+        self.page.add_script_tag(content="""var divComandos='#commands', containerUpload='body', arvoreDropzone=false, contentW=false;
+          function getUploadFilesInProcess(){calls.push(['initial']);}
+          function falhaUploadFilesInProcess(motivo){calls.push(['failure',motivo]);}
+          """+state+logic+cancel)
+        self.page.evaluate('uploadProcessCargaSeq=1; iniciarUploadArvoreProcessoPro(true,1); iniciarUploadArvoreProcessoPro(true,1)')
+        self.assertEqual(self.page.evaluate('calls'), [])
+        self.assertEqual(self.page.evaluate('uploadProcessTentativasArvore'), 1)
+        self.page.evaluate("w.arrayLinksArvore=[{name:'Incluir Documento',url:'fixture-only'}]")
+        self.page.wait_for_function("calls.length===1")
+        self.assertEqual(self.page.evaluate('calls'), [['initial']])
+        self.page.evaluate("""() => {
+          uploadProcessCargaSeq=2; uploadProcessTentativasArvore=0; w.arrayLinksArvore=[];
+          iniciarUploadArvoreProcessoPro(false,2); iniciarUploadArvoreProcessoPro(false,2);
+        }""")
+        self.assertEqual(self.page.evaluate('calls.length'), 1)
+        self.page.evaluate("w.arrayLinksArvore=[{name:'Incluir Documento',url:'fixture-only'}]")
+        self.page.wait_for_function('calls.length===2')
+        self.assertEqual(self.page.evaluate('calls'), [['initial'], ['upload','upload']])
+        self.page.evaluate("""() => {
+          uploadProcessCargaSeq=3; uploadProcessTentativasArvore=0; w.arrayLinksArvore=[];
+          iniciarUploadArvoreProcessoPro(false,3); removeUploadFilesInProcess();
+          w.arrayLinksArvore=[{name:'Incluir Documento',url:'fixture-only'}];
+          iniciarUploadArvoreProcessoPro(false,3);
+        }""")
+        self.assertIsNone(self.page.evaluate('uploadProcessArvoreTimer'))
+        self.assertEqual(self.page.evaluate('calls.length'), 2)
+        self.page.evaluate("""() => {
+          uploadProcessCargaSeq=5; uploadProcessTentativasArvore=40; w.arrayLinksArvore=[];
+          iniciarUploadArvoreProcessoPro(false,5); iniciarUploadArvoreProcessoPro(false,5);
+        }""")
+        self.assertEqual(self.page.evaluate('calls.length'), 3)
+        self.assertEqual(self.page.evaluate('calls[2][0]'), 'failure')
+        self.assertIsNone(self.page.evaluate('uploadProcessArvoreTimer'))
+
+    @unittest.skipUnless(ATUALIZADO, 'Nome na árvore do lote sem dupla codificação')
+    def test_bulk_upload_preserves_encoded_document_name(self):
+        from urllib.parse import parse_qs
+        code = (ROOT / 'js' / 'sei-pro.js').read_text(encoding='utf-8')
+        start = code.index("params.paramsForm.hdnAnexos = encodeUrlUploadArvore(response, params);")
+        start = code.index("var postData = '';", start)
+        end = code.index('params.paramsForm = postData;', start)
+        functions = (ROOT / 'js' / 'sei-functions-pro.js').read_text(encoding='utf-8')
+        escape = functions[functions.index('function escapeComponent('):functions.index('function escapeRegExp(')]
+        hex_encode = functions[functions.index('function encodeURI_toHex('):functions.index('function encodeJSON_toHex(')]
+        self.page.add_script_tag(content='function removeAcentos(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");}\n'+escape+hex_encode+
+          '\nfunction serializarTeste(campos){var params={paramsForm:campos};'+code[start:end]+'return postData;}')
+        for name in ['Ata de reunião + 100% & anexo', 'Ofício nº 12', 'A%20B']:
+            with self.subTest(name=name):
+                result = self.page.evaluate("""name => {
+                  const valor=escapeComponent(name);
+                  return serializarTeste({txtNomeArvore:valor,txtNumero:'',txtDescricao:'Descrição',hdnAnexos:'fixture'});
+                }""", name)
+                parsed = parse_qs(result, encoding='latin-1', keep_blank_values=True)
+                self.assertEqual(parsed['txtNomeArvore'], [name])
+                self.assertEqual(parsed['txtNumero'], [''])
+                self.assertEqual(parsed['txtDescricao'], ['Descrição'])
+                self.assertEqual(parsed['hdnAnexos'], ['fixture'])
 
     def test_sanitizer_preserves_document_markup(self):
         url = 'https://fixture.invalid/controle'
@@ -632,7 +741,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.5')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.6')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>

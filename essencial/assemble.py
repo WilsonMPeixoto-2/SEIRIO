@@ -290,6 +290,34 @@ def install_updates(out, manifest, dist):
          'lerHtmlPro(\'<div>\' + String(texto).replace(/<[^>]*>/g, \' \') + \'</div>\').text().trim()'),
     ]:
         patch(out, 'js/sei-pro.js', old, new)
+    # Manutencao seletiva do envio em lote (upstream 3.9.6): preservar o legado municipal.
+    patch(out, 'js/sei-pro.js',
+          "function getNewTabProcesso() { \n    if (verifyConfigValue('reaberturaprogramada')) initNewBtnHome();\n\n    var iconLabel = localStorage.getItem('iconLabel');\n    var iconBoxSlim = localStorage.getItem('seiSlim');\n    var observerTableControle = new MutationObserver(function(mutations) {\n        var _this = $(mutations[0].target);\n        var _parent = _this.closest('table');\n        if (_parent.find('tr.infraTrMarcada').length > 0) {\n            $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe').removeClass('botaoSEI_hide');\n            removeDuplicateValue('#hdnRecebidosItensSelecionados');\n            removeDuplicateValue('#hdnGeradosItensSelecionados');\n        } else {\n            $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe').addClass('botaoSEI_hide');\n        }\n    });\n    setTimeout(function(){ \n        $('#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado').find('tbody tr').each(function(){\n            observerTableControle.observe(this, {\n                    attributes: true\n            });\n        });\n        ",
+          "// A visibilidade das acoes em lote segue as caixas marcadas de todas as tabelas,\n // e nao a classe visual da linha sob o mouse.\nvar observerBotoesMarcadosPro = null;\nvar timerBotoesMarcadosPro = null;\nvar tabelasBotoesMarcadosPro = '#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado';\nfunction atualizarBotoesMarcadosPro() {\n    var marcados = $(tabelasBotoesMarcadosPro).find('tbody '+getElemCheckboxPro()+':checked').length > 0;\n    var botoes = $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe');\n    botoes.toggleClass('botaoSEI_hide', !marcados);\n    if (marcados) {\n        removeDuplicateValue('#hdnRecebidosItensSelecionados');\n        removeDuplicateValue('#hdnGeradosItensSelecionados');\n    }\n}\nfunction agendarBotoesMarcadosPro() {\n    if (timerBotoesMarcadosPro !== null) return;\n    timerBotoesMarcadosPro = setTimeout(function(){\n        timerBotoesMarcadosPro = null;\n        atualizarBotoesMarcadosPro();\n    }, 0);\n}\nfunction ligarBotoesMarcadosPro() {\n    $(document).off('.sproBotoesMarcados').on('click.sproBotoesMarcados change.sproBotoesMarcados', tabelasBotoesMarcadosPro, agendarBotoesMarcadosPro);\n    if (observerBotoesMarcadosPro) observerBotoesMarcadosPro.disconnect();\n    observerBotoesMarcadosPro = new MutationObserver(agendarBotoesMarcadosPro);\n    $(tabelasBotoesMarcadosPro).each(function(){\n        observerBotoesMarcadosPro.observe(this, {\n            childList: true, subtree: true, attributes: true, attributeFilter: ['class','checked']\n        });\n    });\n    atualizarBotoesMarcadosPro();\n}\nfunction getNewTabProcesso() {\n    if (verifyConfigValue('reaberturaprogramada')) initNewBtnHome();\n\n    var iconLabel = localStorage.getItem('iconLabel');\n    var iconBoxSlim = localStorage.getItem('seiSlim');\n    setTimeout(function(){\n        ")
+    patch(out, 'js/sei-pro.js',
+          "htmlPro(_this, htmlBtn, 'append');\n        });\n    }, 500);\n}\n",
+          "htmlPro(_this, htmlBtn, 'append');\n        });\n        ligarBotoesMarcadosPro();\n    }, 500);\n}\n")
+    patch(out, 'js/sei-pro.js',
+          "var uploadProcessCargaSeq = 0;\n\nfunction initUploadFilesInProcess() {",
+          "var uploadProcessCargaSeq = 0;\nvar uploadProcessArvoreTimer = null;\n\nfunction limparEsperaUploadArvorePro() {\n    if (uploadProcessArvoreTimer !== null) clearTimeout(uploadProcessArvoreTimer);\n    uploadProcessArvoreTimer = null;\n}\nfunction initUploadFilesInProcess() {")
+    patch(out, 'js/sei-pro.js',
+          "    uploadProcessTentativasArvore = 0;\n    var seqCarga = ++uploadProcessCargaSeq;\n    $('#frmCheckerProcessoPro').attr('src', url).unbind().on('load', function(){\n        iniciarUploadArvoreProcessoPro(load_upload, seqCarga);\n    });",
+          "    limparEsperaUploadArvorePro();\n    uploadProcessTentativasArvore = 0;\n    var seqCarga = ++uploadProcessCargaSeq;\n    $('#frmCheckerProcessoPro').off('load.sproUpload').on('load.sproUpload', function(){\n        iniciarUploadArvoreProcessoPro(load_upload, seqCarga);\n    }).attr('src', url);")
+    patch(out, 'js/sei-pro.js',
+          "    if (seqCarga !== uploadProcessCargaSeq || uploadProcessCargaIniciada === seqCarga) return;\n\n    var ifrArvore = $('#frmCheckerProcessoPro').contents().find('#ifrArvore');\n    var janelaArvore = (ifrArvore.length && ifrArvore[0].contentWindow) ? ifrArvore[0].contentWindow : false;\n\n    if (!janelaArvore || typeof janelaArvore.sendUploadArvore !== 'function') {",
+          "    if (seqCarga !== uploadProcessCargaSeq || uploadProcessCargaIniciada === seqCarga || uploadProcessArvoreTimer !== null) return;\n\n    var ifrArvore = $('#frmCheckerProcessoPro').contents().find('#ifrArvore');\n    var janelaArvore = (ifrArvore.length && ifrArvore[0].contentWindow) ? ifrArvore[0].contentWindow : false;\n    // A funcao pode existir antes da lista de acoes da arvore ficar disponivel.\n    var linksLidos = janelaArvore && Array.isArray(janelaArvore.arrayLinksArvore) && janelaArvore.arrayLinksArvore.length > 0;\n\n    if (!janelaArvore || typeof janelaArvore.sendUploadArvore !== 'function' || !linksLidos) {")
+    patch(out, 'js/sei-pro.js',
+          "        if (uploadProcessTentativasArvore > 40) {\n            $(divComandos+' .iconUpload_new').removeClass('iconLoading');",
+          "        if (uploadProcessTentativasArvore > 40) {\n            uploadProcessCargaIniciada = seqCarga;\n            $(divComandos+' .iconUpload_new').removeClass('iconLoading');")
+    patch(out, 'js/sei-pro.js',
+          "        setTimeout(function(){ iniciarUploadArvoreProcessoPro(load_upload, seqCarga) }, 500);",
+          "        uploadProcessArvoreTimer = setTimeout(function(){\n            uploadProcessArvoreTimer = null;\n            iniciarUploadArvoreProcessoPro(load_upload, seqCarga);\n        }, 500);")
+    patch(out, 'js/sei-pro.js',
+          "function removeUploadFilesInProcess() {\n    uploadProcessArquivos = [];",
+          "function removeUploadFilesInProcess() {\n    // Invalida tambem uma carga pendente; nao inicia a ferramenta depois de cancelar.\n    ++uploadProcessCargaSeq;\n    limparEsperaUploadArvorePro();\n    $('#frmCheckerProcessoPro').off('load.sproUpload');\n    uploadProcessArquivos = [];")
+    patch(out, 'js/sei-pro.js',
+          "                valor = (k=='txtNumero') ? parent.encodeURI_toHex(params.paramsForm[k].normalize('NFC')) : valor;                ",
+          "                // Ambos os campos chegam escapados de submitUploadArvore; nao escapar duas vezes.\n                valor = (k=='txtNumero' || k=='txtNomeArvore') ? parent.encodeURI_toHex(params.paramsForm[k].normalize('NFC')) : valor;")
     patch(
         out, 'background.js',
         'iconUrl: browser.runtime.getURL("icons/menu/botpro_icon.svg"),',
@@ -397,8 +425,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m, pdf_dist)
-        m['version'] = '3.9.5.7'
-        m['version_name'] = '1.4.5 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.8'
+        m['version_name'] = '1.4.6 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -422,7 +450,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.5 ').replace('essencial-1.4\n', 'essencial-1.4.5\n')
+            source_note = source_note.replace('1.4 ', '1.4.6 ').replace('essencial-1.4\n', 'essencial-1.4.6\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')

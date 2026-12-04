@@ -1,10 +1,12 @@
-# SEI.RIO Essencial 1.4.5
+# SEI.RIO Essencial 1.4.6
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
 ## O que mudou
 
-- Candidata 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica e a homologação institucional ainda precisam ser registradas.
+- Candidata 1.4.6: correções seletivas de visibilidade da barra de ações em lote, espera pela árvore do processo e codificação do Nome na Árvore, sem copiar o arquivo legado inteiro. Inclui o lote de impressão/menu 1.4.5; integração condicionada à aprovação do lote anterior e de todos os testes desta candidata.
+
+- Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica e a homologação institucional ainda precisam ser registradas.
 
 - A Grade, as janelas de blocos, prazos, ordem dos painéis e o balão de projetos acompanham a aparência escolhida. Os avisos do painel de Projetos e os textos secundários foram ajustados para leitura sobre fundos personalizados.
 - No Controle de Processos, uma linha marcada conserva a mesma cor de realce mesmo quando o SEI pinta também suas células. Campos de busca, o seletor de unidade, o editor e o foco do teclado têm contornos visíveis. O selo de urgência pode passar para a linha seguinte em uma coluna estreita.
@@ -13,10 +15,10 @@ Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui 
 
 ## Instalar no Chrome
 
-1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_5.zip** em uma pasta permanente.
+1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_6.zip** em uma pasta permanente.
 2. Em `chrome://extensions/`, desative as cópias anteriores do SEI Pro ou do Essencial e ative o modo do desenvolvedor.
 3. Use **Carregar sem compactação** e selecione a pasta do `manifest.json`. Abra uma nova aba do SEI.Rio.
-4. Para retornar à versão anterior, desative a 1.4.5 e reative a extensão que já estava instalada.
+4. Para retornar à versão anterior, desative a 1.4.6 e reative a extensão que já estava instalada.
 
 A instalação em outro caminho pode gerar um ID diferente no Chrome. As preferências locais da instalação anterior podem exigir nova configuração.
 
@@ -55,7 +57,7 @@ done
 python essencial/rebuild.py
 python essencial/assemble.py --atualizado dist \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_5.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_6.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 python essencial/test_essencial.py instalar --atualizado
