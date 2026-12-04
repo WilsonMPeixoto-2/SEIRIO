@@ -100,7 +100,7 @@ class InstalledExtension(unittest.TestCase):
               <label for="txtUsuario">Usuário</label><input id="txtUsuario" name="txtUsuario">
               <div id="divSenha"><span class="input-group">
                 <input type="password" style="display:none" name="pwdSenha" value="SenhaFicticia">
-                <input id="pwdSenha" type="text" value="••••••••">
+                <input id="pwdSenha" type="text" class="form-control masked" value="••••••••">
               </span></div>
               <button type="submit">Acessar</button>
             </form>
