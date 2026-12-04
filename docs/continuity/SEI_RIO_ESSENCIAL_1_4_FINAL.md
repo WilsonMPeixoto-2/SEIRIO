@@ -40,3 +40,12 @@ A revisão do PR identificou dependências TypeScript entre o Assistente e outro
 A execução em Chromium usa anexos e dados de exemplo. A homologação no perfil institucional, em sessão autenticada, e chamadas a provedores de IA com credencial e cota reais são verificações distintas.
 
 [Histórico das candidatas](./SEI_RIO_ESSENCIAL_RC2_VALIDACAO_INDEPENDENTE_2026-12-01.md)
+
+## Evidência da integração
+
+- Pull request [#1](https://github.com/WilsonMPeixoto-2/sei-pro/pull/1) integrado às 22h03 de 03/12/2026, em Brasília. Commit de integração `26aac9eb0c2592d61f0b5e07ceb7f7db7dd46442`. A árvore corresponde exatamente à ponta revisada `14d45f526195a315e0ea8374920ec38ec59c15b7`.
+- Recompilação independente a partir do pacote técnico extraído gerou o mesmo instalador, com SHA-256 `6b51e7e2283d3508df1c28b2600b6e067aec95bf5e24208c588ac178905231b2`. Conferidos 196 arquivos JavaScript, 264 referências do manifesto e as permissões, os hosts e a política de segurança de conteúdo em relação à RC3.
+- As 26 suítes dos módulos foram exercitadas em cópia local. As 24 suítes que passaram na primeira rodada útil continuaram com a mesma implementação, salvo os componentes recompilados. A suíte do Assistente passou com 1.858 verificações após ajustar os dados simulados ao Node 26. A suíte de Demandas passou com 1.046 verificações após corrigir o texto do campo vazio. As 12 suítes de Ferramentas de PDF passaram com as dependências atualizadas.
+- A [primeira execução de instalação MV3](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47239777934) aprovou as 12 regressões, o carregamento do service worker, a abertura do anexo no quadro de visualização e as verificações de recursos. A primeira página simulada de login omitia a classe `masked` exigida pelo controle nativo, corrigida na revisão integrada. A exportação revelou o erro de índice da interface Organizar PDF.
+- Após a correção em Organizar PDF, Chromium abriu a prévia e exportou o anexo de exemplo. Outro ensaio exportou duas páginas em ordem invertida. A leitura independente do PDF produzido confirmou o texto de cada página e a rotação de 90° apenas na página escolhida.
+- A publicação estável segue condicionada à validação do commit integrado e à conferência dos artefatos no GitHub Releases.
