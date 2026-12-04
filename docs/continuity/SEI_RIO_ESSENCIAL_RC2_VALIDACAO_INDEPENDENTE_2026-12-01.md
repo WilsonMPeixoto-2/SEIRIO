@@ -50,3 +50,9 @@ A candidata RC3 parte da extensão municipal completa. A comparação usa os arq
 - A execução local usa páginas simuladas. A tentativa com o Chrome completo foi impedida por uma restrição do ambiente. A instalação da candidata e a homologação em sessão real do SEI.Rio permanecem pendentes.
 
 [Versões do jQuery](https://blog.jquery.com/2026/11/17/jquery-4-1-0-and-3-8-0-released-passing-the-torch/) · [Versões do DOMPurify](https://github.com/cure53/DOMPurify/releases) · [Histórico do JSZip](https://stuk.github.io/jszip/CHANGES.html) · [Versões do Node.js](https://nodejs.org/en/download/)
+
+### Verificação no GitHub e prioridade para a próxima rodada
+
+- A [execução 47236327338](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47236327338) aprovou as etapas de preparação, empacotamento, sintaxe e regressão da revisão `05c62e44811fe5e79977e98604cc7e7c00ed64cf`. O log confirma 12 testes e o mesmo SHA-256 do ZIP local. O [artefato 15787514182](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47236327338/artifacts/15787514182) contém o ZIP, o checksum e o log de testes.
+- Além do PDF.js 6.3.289 usado pelas ferramentas novas, o manifesto ainda carrega `js/lib/pdfjs.js` 3.11.174 e seu worker em páginas do SEI. A busca estática no instalável não identificou chamadas diretas a esse par fora da declaração no manifesto. A versão aparece no intervalo afetado pelo [aviso da Mozilla](https://github.com/mozilla/pdf.js/security/advisories/GHSA-wgrm-67xf-hhpq). A situação de uso no SEI.Rio permanece por confirmar. Antes de retirar o par legado, testar visualização, leitura e exportação de documentos e conferir os pontos de entrada dos módulos atuais de PDF e Assistente.
+- O próximo ciclo técnico deve conferir a retirada desse PDF.js legado e o carregamento real da extensão. A migração do jQuery 4 com os widgets associados e a recompilação dos módulos TypeScript podem seguir em alterações separadas, com testes que cubram cada integração.
