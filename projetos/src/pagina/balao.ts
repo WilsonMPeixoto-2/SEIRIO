@@ -25,7 +25,7 @@ const ESTILO_BALAO = `:host{all:initial}
 .pb-etapa{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}
 .pb-etapa .pb-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb-data{margin-left:auto;color:var(--spro-suave);font-size:12px;font-weight:400;white-space:nowrap}
-.pb-atrasada .pb-data{color:var(--spro-perigo)}
+.pb-atrasada .pb-data{color:var(--spro-modal-perigo-texto,var(--spro-perigo))}
 .pb-mais,.pb-vazio{color:var(--spro-suave);font-size:12px}
 .pb-botoes{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
 .pb-rod{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:4px}
@@ -38,8 +38,8 @@ const ESTILO_BALAO = `:host{all:initial}
 .pb-linha2>*{flex:1;min-width:0}
 .pb-campo .spro-campo{box-sizing:border-box;width:100%}
 .pb-dica{margin:0;color:var(--spro-suave);font-size:12px}
-.pb-ok{margin:0;color:var(--spro-ok);font-size:12px}
-.pb-erro{margin:0;color:var(--spro-perigo);font-size:12px}
+.pb-ok{margin:0;color:var(--spro-modal-ok-texto,var(--spro-ok));font-size:12px}
+.pb-erro{margin:0;color:var(--spro-modal-perigo-texto,var(--spro-perigo));font-size:12px}
 .pb-nota{margin:0;color:var(--spro-suave);font-size:12px}
 .pb-erro:empty,.pb-nota:empty,.pb-slot:empty{display:none}
 .pb-pergunta{display:grid;gap:8px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--spro-aviso) 35%,transparent);border-radius:8px;background:color-mix(in srgb,var(--spro-aviso) 8%,var(--spro-fundo))}

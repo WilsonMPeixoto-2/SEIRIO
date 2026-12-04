@@ -65,7 +65,7 @@ jobs:
             module="${definition%%/*}"
             npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
           done
-          for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina; do
+          for module in estilo-avancado ferramentas-pdf agente-ia grade-controle aviso-atribuicao base-conhecimento opcoes-pagina blocos-assinatura prazos ordem-paineis projetos; do
             node "$module/build.mjs"
           done
       - name: Verificar tipos e executar as suítes dos 28 módulos

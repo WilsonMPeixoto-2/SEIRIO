@@ -46,3 +46,17 @@ Base desta etapa: `cc6ee6f9917841950acafe47dd6e648976573bf0`, PR #4 ainda aberta
 - **Validador numérico:** as sete substituições anteriores permitiam coerção indevida de objetos/arrays e não reproduziam exatamente `$.isNumeric`. A regra usa a semântica efetiva do Migrate, limitada a números e strings, sem chamada removida. O teste extrai os sete validadores empacotados, compara com o Migrate em valores representativos e exercita edição de célula válida/inválida.
 - **Plugins legados:** teste offline adicional de Chosen, Masked Input, Tags Input e SimpleTableCellEditor, com seleção, máscara, adição/remoção de etiquetas e edição de célula. Não representa execução integral de blocos de assinatura, prazos, projetos e pesquisa do SEI. Nenhuma requisição institucional ou gravação real.
 - **Validação:** a conferir no novo commit (CI integral). Sem merge, release, ou aceite institucional. A infraestrutura local não resolve github.com; os resultados de CI são essenciais. A base municipal continua fixada por hash.
+
+
+## Resultado da etapa anterior e continuação — quatro hospedeiros Shadow DOM
+
+### Etapa concluída (6ffe516)
+- CI [47290211933](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47290211933) aprovado, logs do job 144896526385 conferidos. Matriz de 650 combinações da Grade: mínimo 4,65:1. Testes de regressão 17/17 e MV3 7/7. Plugins legados e validadores de atividades aprovados no teste nominal; suites dos 28 módulos e checksums aprovados.
+- ZIP instalável 17.525.569 bytes, SHA-256 `545ed018fe49393b2adeb6c8c5b244113edd086c4c96ece76c1421d426d3bf90`. [Artefato 15818409651](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47290211933/artifacts/15818409651). Publicação ignorada.
+
+### Nova etapa
+- A regra de sincronização limitada ao fundo não padrão também afetava blocos de assinatura, prazos, ordem dos painéis e balão de projetos. Agora os quatro recebem tokens ativos mesmo com o fundo padrão e após mudança do esquema com o host já aberto. Três pontos de abertura respeitam explicitamente o Estilo Avançado antes do legado. Grade validada preservada; tooltip e app de Projetos em iframe/painel lateral fora desta revisão visual.
+- Contraste do texto fraco padrão calculado em 3,11:1 no claro e 4,11:1 no escuro, e texto branco sobre perigo sólido no escuro 2,49:1. Adicionado CSS compartilhado **apenas** nos quatro hosts com cores locais acessíveis e rótulo contrastante de botão destrutivo. Na regra ativa, derivação de tokens baseada na matriz já aprovada da Grade; preservadas cores de fundo de alerta e comportamento funcional. Prazos e balão de projetos usam tokens próprios de texto semântico. 
+- Build: inclusão dos quatro módulos e todas as sete saídas do módulo Projetos no fluxo de montagem (não basta modificar fontes se a base binária continua sendo distribuída). Não alteradas permissões nem manifesto. Protegida a divisão de código do balão sob demanda.
+- Novos testes: matriz de 650 combinações para tokens compartilhados dos quatro diálogos; fixture Chromium de 32 cenários host/tema/paleta, com CSS real e detecção de token no bundle empacotado, inclusive host com data-tema anterior. São provas de cor e integração do tema, não homologação de operações reais. 
+- Status: implementação proposta nesta branch; CI a confirmar. As PRs #3 e #4 continuam abertas, Codex ainda sem cota. Sem merge, release ou acesso ao SEI real. A prioridade seguinte é confirmar CI, depois concluir o inventário de superfícies restantes e homologação de campo autorizada, sem expandir funções.

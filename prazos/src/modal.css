@@ -43,12 +43,12 @@
 .spro-prz-erro {
   margin: 0;
   font-size: 12.5px;
-  color: var(--spro-perigo, #c0392b);
+  color: var(--spro-modal-perigo-texto, var(--spro-perigo, #c0392b));
 }
 .spro-prz-progresso { margin: 0; font-size: 12.5px; color: var(--spro-suave); }
 .spro-prz-falhas {
   margin: 0;
   padding-left: 18px;
   font-size: 12.5px;
-  color: var(--spro-perigo, #c0392b);
+  color: var(--spro-modal-perigo-texto, var(--spro-perigo, #c0392b));
 }

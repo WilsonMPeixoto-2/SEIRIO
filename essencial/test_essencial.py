@@ -413,6 +413,108 @@ class TestBrowser(unittest.TestCase):
                     ratios = self.page.evaluate(measure)
                     self.assertEqual({k: round(v, 3) for k, v in ratios.items() if v < 4.5}, {})
 
+    @unittest.skipUnless(ATUALIZADO, 'Contraste dos quatro diálogos Shadow DOM')
+    def test_shadow_dialogs_theme_contrast(self):
+        source = pathlib.Path(__file__).resolve().parents[1]
+        common = (source / 'sei-comum/src/ui/base.css').read_text(encoding='utf-8')
+        shared = (source / 'sei-comum/src/ui/contraste-hospedeiro.css').read_text(encoding='utf-8')
+        balloon_code = (source / 'projetos/src/pagina/balao.ts').read_text(encoding='utf-8')
+        balloon_css = balloon_code.split('const ESTILO_BALAO = ', 1)[1].split('\x60', 2)[1]
+        specs = [
+            ('spro-blk-host', 'blocos-assinatura/src/modal.css', 'js/init_blocos_assinatura.js',
+             '<fieldset class="spro-blk-lista"><legend class="probe">Blocos</legend><label><input type="radio" checked><span class="probe">Bloco de teste</span></label></fieldset><p class="probe spro-blk-status">Carregando blocos</p>'),
+            ('spro-prz-host', 'prazos/src/modal.css', 'js/init_prazos.js',
+             '<p class="probe spro-prz-destino">Destino do prazo</p><p class="probe spro-prz-erro">Não foi possível salvar</p><ul class="spro-prz-falhas"><li class="probe">Prazo inválido</li></ul>'),
+            ('spro-pnl-host', 'ordem-paineis/src/modal.css', 'js/init_ordem_paineis.js',
+             '<p class="probe spro-pnl-dica">Ordem dos painéis</p><div class="spro-pnl-item"><span class="probe spro-pnl-fixo">Sempre visível</span><span class="probe spro-pnl-alca">↕</span></div>'),
+            ('spro-prj-balao', None, 'js/projetos/balao.js',
+             '<div class="pb-atrasada"><span class="probe pb-data">Vencido</span></div><p class="probe pb-ok">Salvo</p><p class="probe pb-erro">Erro ao salvar</p><div class="pb-pergunta"><span class="probe pb-dica">Confirmar alteração?</span></div>'),
+        ]
+        # Prove the shared correction is shipped in all four freshly built artifacts.
+        hosts = []
+        for name, css_path, bundle_path, markup in specs:
+            bundle = (ROOT / bundle_path).read_text(encoding='utf-8')
+            self.assertIn('--spro-modal-perigo-rotulo', bundle, bundle_path)
+            own = (source / css_path).read_text(encoding='utf-8') if css_path else balloon_css
+            hosts.append({'name': name, 'css': common + '\n' + own + '\n' + shared,
+                          'markup': markup})
+        setup = '''({modo, active, hosts}) => {
+            document.body.style.background = modo === 'escuro' ? '#141619' : '#f3f4f7';
+            for (const spec of hosts) {
+                const host = document.createElement('div');
+                host.className = spec.name;
+                // Simulate a dialog opened before a theme change, with the opposite legacy scheme.
+                host.dataset.tema = active ? (modo === 'escuro' ? 'claro' : 'escuro') : modo;
+                document.body.append(host);
+                const shadow = host.attachShadow({mode:'open'});
+                const style = document.createElement('style');
+                style.textContent = spec.css + '\\n*,*::before,*::after{animation:none!important;transition:none!important}';
+                const box = document.createElement('div');
+                box.className = spec.name === 'spro-prj-balao' ? 'pb' : 'spro-dialogo-corpo';
+                box.style.background = 'var(--spro-fundo)';
+                box.style.color = 'var(--spro-texto)';
+                box.innerHTML = spec.markup + '<p class="probe" style="color:var(--spro-fraco)">Informação secundária</p><input class="probe spro-campo" data-placeholder placeholder="Pesquisar"><div class="spro-dialogo-rodape"><button class="probe spro-botao primario">Salvar</button><button class="probe spro-botao perigo">Remover</button><button class="probe spro-botao primario perigo">Confirmar exclusão</button></div>';
+                shadow.append(style, box);
+            }
+        }'''
+        measure = '''() => {
+            const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+            ctx.canvas.width = ctx.canvas.height = 1;
+            const rgb = color => {
+                ctx.clearRect(0,0,1,1); ctx.fillStyle = '#000'; ctx.fillStyle = color;
+                ctx.fillRect(0,0,1,1); return [...ctx.getImageData(0,0,1,1).data];
+            };
+            const over = (fg,bg) => fg.slice(0,3).map((v,i) => v*fg[3]/255 + bg[i]*(1-fg[3]/255)).concat(255);
+            const lum = v => v.slice(0,3).map(x => x/255)
+                .map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4)
+                .reduce((s,x,i) => s + x*[.2126,.7152,.0722][i],0);
+            return [...document.querySelectorAll('.spro-blk-host,.spro-prz-host,.spro-pnl-host,.spro-prj-balao')].map(host => ({
+                name: host.className,
+                accent: getComputedStyle(host).getPropertyValue('--spro-destaque').trim(),
+                scheme: getComputedStyle(host).colorScheme,
+                rootAccent: getComputedStyle(document.documentElement).getPropertyValue('--spro-destaque').trim(),
+                ratios: [...host.shadowRoot.querySelectorAll('.probe')].map(el => {
+                    const chain = [];
+                    for (let cur = el; cur; cur = cur.parentElement || cur.getRootNode().host)
+                        chain.push(rgb(getComputedStyle(cur).backgroundColor));
+                    const bg = chain.reverse().reduce((acc,fg) => over(fg,acc),[255,255,255,255]);
+                    const computed = getComputedStyle(el,el.hasAttribute('data-placeholder') ? '::placeholder' : null);
+                    const fg = over(rgb(computed.color), bg);
+                    const a = lum(fg), b = lum(bg);
+                    return [el.textContent || el.placeholder, (Math.max(a,b)+.05)/(Math.min(a,b)+.05)];
+                }),
+            }));
+        }'''
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        self.context.route(url, lambda route: route.fulfill(
+            content_type='text/html; charset=utf-8', body='<!doctype html><html><body></body></html>'))
+        for modo in ('claro', 'escuro'):
+            for preset in (None, {'paleta':'vinho'}, {'paleta':'livre', 'corBarra':'#ffff00', 'tomClaro':'sepia', 'tomEscuro':'sepia'},
+                           {'paleta':'livre', 'corBarra':'#0000ff', 'tomClaro':'livre', 'fundoClaro':'#000000',
+                            'tomEscuro':'livre', 'fundoEscuro':'#ffffff'}):
+                with self.subTest(modo=modo, preset=preset):
+                    self.page.goto(url)
+                    self.page.evaluate(setup, {'modo':modo, 'active':preset is not None, 'hosts':hosts})
+                    if preset is not None:
+                        cfg = {'versao':1, 'ativo':True, 'modo':modo, **preset}
+                        self.page.evaluate('''(cfg) => {
+                            document.body.style.removeProperty('background');
+                            localStorage.setItem('spro_tema_cache',JSON.stringify(cfg));
+                            window.chrome = {storage: {
+                                sync: {get:async()=>({spro_tema:cfg}),set:async()=>{}},
+                                onChanged: {addListener:()=>{},removeListener:()=>{}}
+                            }};
+                        }''', cfg)
+                        self.page.add_script_tag(path=ROOT / 'js' / 'init_estilo.js')
+                        self.page.wait_for_selector('html[data-spro-tema-ativo]')
+                    results = self.page.evaluate(measure)
+                    self.assertEqual(len(results),4)
+                    for result in results:
+                        self.assertEqual(result['scheme'],'dark' if modo == 'escuro' else 'light',result['name'])
+                        if preset is not None:
+                            self.assertEqual(result['accent'],result['rootAccent'],result['name'])
+                        self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
+
     @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'

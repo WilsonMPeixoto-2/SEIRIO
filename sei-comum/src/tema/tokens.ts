@@ -143,7 +143,7 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
 export function gerarFolha(cfg: ConfigTema, esquema: Esquema, baseCss = ""): string {
   const tokens = gerarTokens(cfg, esquema);
   const linhas = Object.entries(tokens).map(([k, v]) => `  ${k}: ${v};`);
-  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${cssDaGrade(tokens)}${baseCss}`;
+  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${cssDaGrade(tokens)}${cssDosDialogos(tokens, esquema)}${baseCss}`;
 }
 
 /**
@@ -209,4 +209,29 @@ export function gerarTokensGrade(tokens: Record<string, string>): Record<string,
 function cssDaGrade(tokens: Record<string, string>): string {
   const linhas = Object.entries(gerarTokensGrade(tokens)).map(([nome, valor]) => `  ${nome}: ${valor};`);
   return `:root[data-spro-tema-ativo] #spro-grade {\n${linhas.join("\n")}\n}\n`;
+}
+
+/** Os quatro hospedeiros usam a mesma derivação de texto da Grade, mas mantêm as cores semânticas sólidas. */
+export const HOSPEDEIROS_DIALOGOS = ".spro-blk-host, .spro-prz-host, .spro-pnl-host, .spro-prj-balao";
+export function gerarTokensDialogos(tokens: Record<string, string>): Record<string, string> {
+  const grade = gerarTokensGrade(tokens);
+  const nomes = [...DO_TOM, "--spro-destaque-texto", "--spro-destaque-suave", "--spro-destaque-medio"];
+  return {
+    ...Object.fromEntries(nomes.map((nome) => [nome, grade[nome]!])),
+    "--spro-perigo": tokens["--spro-perigo"]!,
+    "--spro-aviso": tokens["--spro-aviso"]!,
+    "--spro-ok": tokens["--spro-ok"]!,
+    "--spro-sombra-1": tokens["--spro-sombra-1"]!,
+    "--spro-sombra-2": tokens["--spro-sombra-2"]!,
+    "--spro-sombra-3": tokens["--spro-sombra-3"]!,
+    "--spro-veu": tokens["--spro-veu"]!,
+    "--spro-modal-perigo-texto": grade["--spro-grade-perigo-texto"]!,
+    "--spro-modal-ok-texto": grade["--spro-grade-ok-texto"]!,
+    "--spro-modal-perigo-rotulo": tokens["--spro-destaque-texto"]!,
+  };
+}
+
+function cssDosDialogos(tokens: Record<string, string>, esquema: Esquema): string {
+  const linhas = Object.entries(gerarTokensDialogos(tokens)).map(([nome, valor]) => `  ${nome}: ${valor};`);
+  return `:root[data-spro-tema-ativo] :is(${HOSPEDEIROS_DIALOGOS}) {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n`;
 }

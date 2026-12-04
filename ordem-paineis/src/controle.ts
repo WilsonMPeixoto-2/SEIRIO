@@ -7,6 +7,7 @@
 import { CLASSE_BOTAO, garantirBotao, removerBotao } from './botao';
 import { abrirModal, CLASSE_HOST, type OpcoesModal } from './modal';
 import { type Config, configVazia } from './modelo';
+import { esquemaDoEstilo2 } from '../../sei-comum/src/pagina/tema';
 import { aplicar, listarPaineis } from './paineis';
 
 const ATRASO = 60;
@@ -29,7 +30,8 @@ export function iniciar(doc: Document, gravar: (cfg: Config) => void, css = '') 
   let observador: MutationObserver | undefined;
 
   const abrir = () => {
-    const opcoes: OpcoesModal = { css, escuro: !!doc.body?.classList.contains('dark-mode') };
+    const esquema = esquemaDoEstilo2(doc);
+    const opcoes: OpcoesModal = { css, escuro: esquema ? esquema === 'escuro' : !!doc.body?.classList.contains('dark-mode') };
     abrirModal(doc, listarPaineis(doc), cfg, nova => {
       cfg = nova;
       gravar(nova);

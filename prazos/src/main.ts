@@ -10,8 +10,9 @@
 import { hojeISO } from '../../sei-comum/src/datas/dias';
 import { conjuntoDeFeriados } from '../../sei-comum/src/datas/feriados';
 import { opcaoLegadaLigada } from '../../sei-comum/src/opcoes/legadas';
-import { temaEscuroLegado } from '../../sei-comum/src/pagina/tema';
+import { esquemaDoEstilo2, temaEscuroLegado } from '../../sei-comum/src/pagina/tema';
 import cssBase from '../../sei-comum/src/ui/base.css';
+import cssContraste from '../../sei-comum/src/ui/contraste-hospedeiro.css';
 import { definirMarcador } from '../../sei-nucleo/src/dominio/acoesProcesso';
 import { Sei } from '../../sei-nucleo/src/sei';
 import { paginaDe } from '../../sei-nucleo/src/sessao/pagina';
@@ -46,9 +47,10 @@ function montar() {
     const ids = alvos.length ? alvos : idsSelecionados(document);
     const um = ids.length === 1 ? ids[0]! : null;
     const tr = um ? document.querySelector(`tr#P${um}`) : null;
+    const esquema = esquemaDoEstilo2(document);
     abrirModal(document, ids, servico, () => hojeISO(), {
-      css: `${cssBase}\n${cssModal}`,
-      escuro: !!document.body?.classList.contains('dark-mode') || temaEscuroLegado(localStorage),
+      css: `${cssBase}\n${cssModal}\n${cssContraste}`,
+      escuro: esquema ? esquema === 'escuro' : !!document.body?.classList.contains('dark-mode') || temaEscuroLegado(localStorage),
       titulo: um ? `Prazo do processo ${tr ? protocoloDaLinha(tr) : um}` : ids.length ? `Prazo em ${ids.length} processos` : 'Prazo em processos',
       marcadores: ids.length ? () => carregarMarcadores(sei.http, document, location.href, ids[0]!) : undefined,
       inicial: um ? { prazo: servico.ler(um), marcador: servico.marcadorDoPrazo(um) } : undefined,

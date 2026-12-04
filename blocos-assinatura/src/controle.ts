@@ -1,6 +1,7 @@
 import { listarBlocosParaInclusao, retornarBlocoParaInclusao } from '../../sei-nucleo/src/dominio/blocos';
 import type { Sei } from '../../sei-nucleo/src/sei';
 import { criarModal, type Modal } from './modal';
+import { esquemaDoEstilo2 } from '../../sei-comum/src/pagina/tema';
 
 export interface Dependencias {
   doc: Document;
@@ -60,7 +61,8 @@ export function iniciar({ doc, url, sei, topo = doc, css = '' }: Dependencias) {
   async function abrir(botao: HTMLElement) {
     if (!ligada || encerrada || modal || escrevendo) return;
     origem = botao;
-    const atual = criarModal(topo, { css, escuro: !!topo.body?.classList.contains('dark-mode') });
+    const esquema = esquemaDoEstilo2(topo);
+    const atual = criarModal(topo, { css, escuro: esquema ? esquema === 'escuro' : !!topo.body?.classList.contains('dark-mode') });
     const { dialogo, titulo, explicacao, status, lista, confirmar, fecharX } = atual;
     modal = atual;
     const sair = () => { if (!escrevendo) fecharDialogo(); };

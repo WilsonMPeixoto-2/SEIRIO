@@ -50,6 +50,9 @@ ATUALIZACAO_BUILD_PATHS = (
     'js/init_estilo.js', 'js/estilo-avancado/opcoes.js',
     'js/init_grade_controle.js', 'js/init_aviso_atribuicao.js', 'js/aviso-atribuicao-bg.js',
     'js/init_base_conhecimento.js', 'js/base-conhecimento/pagina.js', 'html/options.js',
+    'js/init_blocos_assinatura.js', 'js/init_prazos.js', 'js/init_ordem_paineis.js',
+    'js/init_projetos.js', 'js/projetos/pagina.js', 'js/projetos/pagina-comum.js',
+    'js/projetos/balao.js', 'js/projetos/app.js', 'html/projetos.html', 'css/projetos.css',
 )
 JQUERY_ANTIGO = 'js/lib/jquery-3.4.1.min.js'
 JQUERY_NOVO = 'js/lib/jquery-4.1.0.min.js'

@@ -1,6 +1,6 @@
 import { CONFIG_PADRAO, esquemaResolvido, normalizarConfig } from "../src/tema/config";
 import { contraste, FUNDOS, misturarSrgb, PALETAS } from "../src/tema/paleta";
-import { camadasDoTom, fundosDaGrade, gerarFolha, gerarTokens, gerarTokensGrade } from "../src/tema/tokens";
+import { camadasDoTom, fundosDaGrade, gerarFolha, gerarTokens, gerarTokensGrade, gerarTokensDialogos, HOSPEDEIROS_DIALOGOS } from "../src/tema/tokens";
 import { checar, secao } from "./util";
 
 export function verificarTema(): void {
@@ -90,6 +90,8 @@ export function verificarTema(): void {
   let casosGrade = 0;
   const falhasGrade: string[] = [];
   let menorGrade = Infinity;
+  let menorDialogos = Infinity;
+  const falhasDialogos: string[] = [];
   for (const esq of ["claro", "escuro"] as const) {
     const fundos = [...FUNDOS[esq], ...extremos.map((cor) => ({ id: "livre", cor }))];
     const paletas = [...PALETAS, ...extremos.map((cor) => ({ id: "livre", cor }))];
@@ -118,6 +120,17 @@ export function verificarTema(): void {
           falhasGrade.push(`botao ${esq}/${fundo.cor}/${paleta.cor}`);
         }
         if (grade["--spro-destaque"] !== tokens["--spro-destaque"]) falhasGrade.push("paleta divergente");
+        const dialogo = gerarTokensDialogos(tokens);
+        const fundosDialogo = [...superficies, ...camadasDoTom(tokens).map(f => misturarSrgb(tokens["--spro-aviso"]!, f, 0.08))];
+        for (const nome of ["--spro-suave", "--spro-fraco", "--spro-modal-perigo-texto", "--spro-modal-ok-texto"]) {
+          const pior = Math.min(...fundosDialogo.map(f => contraste(dialogo[nome]!, f)));
+          menorDialogos = Math.min(menorDialogos, pior);
+          if (pior < 4.5) falhasDialogos.push(`${esq}/${fundo.cor}/${paleta.cor}/${nome}: ${pior.toFixed(3)}`);
+        }
+        const solido = contraste(dialogo["--spro-perigo"]!, dialogo["--spro-modal-perigo-rotulo"]!);
+        menorDialogos = Math.min(menorDialogos, solido);
+        if (solido < 4.5) falhasDialogos.push(`rotulo perigo ${esq}: ${solido.toFixed(3)}`);
+        if (dialogo["--spro-destaque"] !== tokens["--spro-destaque"]) falhasDialogos.push("paleta divergente nos dialogos");
       }
     }
     const cfg = normalizarConfig({ ...CONFIG_PADRAO, ativo: true, modo: esq, paleta: "vinho" });
@@ -125,8 +138,11 @@ export function verificarTema(): void {
     const css = gerarFolha(cfg, esq);
     const regraGrade = css.match(/:root\[data-spro-tema-ativo\] #spro-grade \{[^}]+\}/)?.[0] ?? "";
     checar(`${esq}: Grade recebe destaque com fundo padrao`, regraGrade.includes(`--spro-destaque: ${tokens["--spro-destaque"]};`));
+    const regraDialogos = css.split(`:root[data-spro-tema-ativo] :is(${HOSPEDEIROS_DIALOGOS}) {`)[1]?.split("}")[0] ?? "";
+    checar(`${esq}: quatro dialogos recebem paleta mesmo com fundo padrao`, regraDialogos.includes(`--spro-destaque: ${tokens["--spro-destaque"]};`));
   }
   checar(`Grade: ${casosGrade} combinacoes, textos e semantica >= 4,5:1 (minimo ${menorGrade.toFixed(2)})`, falhasGrade.length === 0, falhasGrade.slice(0, 20));
+  checar(`Dialogos: ${casosGrade} combinacoes >= 4,5:1 (minimo ${menorDialogos.toFixed(2)})`, falhasDialogos.length === 0, falhasDialogos.slice(0, 20));
 }
 
 export async function verificarTemaNosPaineis(): Promise<void> {
