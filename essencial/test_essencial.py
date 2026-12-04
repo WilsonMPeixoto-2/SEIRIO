@@ -227,7 +227,7 @@ class TestBrowser(unittest.TestCase):
     @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
-        html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head><body>
+        html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>
           <nav id="navInfraBarraNavegacao">
             <div id="divInfraBarraSistemaPadrao" class="infraCorBarraSistema">
               <div id="divInfraBarraSistemaPadraoE"><span>SEI.Rio</span></div>
