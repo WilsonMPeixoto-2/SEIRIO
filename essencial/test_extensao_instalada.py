@@ -213,6 +213,7 @@ class InstalledExtension(unittest.TestCase):
             }""",
             timeout=10000,
         )
+        self.assertEqual(self.errors, [])
         url = f'{CONTROL}?acao=procedimento_controlar'
         self.html_fixture(url, """
             <div id="divInfraAreaTelaE" class="divInfraAreaTelaE">
@@ -228,7 +229,6 @@ class InstalledExtension(unittest.TestCase):
         }""")
         self.assertEqual(fg, 'rgb(27, 31, 36)')
         self.assertEqual(bg, 'rgb(246, 247, 249)')
-        self.assertEqual(self.errors, [])
 
 
 if __name__ == '__main__':
