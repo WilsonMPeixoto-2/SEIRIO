@@ -53,6 +53,12 @@ jobs:
         env:
           SEI_PRO_DIST: ${{ runner.temp }}/pdf-dist
         run: |
+          python - <<'PY'
+          from pathlib import Path
+          from essencial.assemble import BASE_SHA, extract_checked
+
+          extract_checked("sei-pro-rio-5.0.5.zip", Path("dist"), BASE_SHA)
+          PY
           for module in sei-comum ferramentas-pdf agente-ia; do
             npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
             npm run verificar --prefix "$module"
