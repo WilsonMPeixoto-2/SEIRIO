@@ -48,4 +48,18 @@ A execução em Chromium usa anexos e dados de exemplo. A homologação no perfi
 - As 26 suítes dos módulos foram exercitadas em cópia local. As 24 suítes que passaram na primeira rodada útil continuaram com a mesma implementação, salvo os componentes recompilados. A suíte do Assistente passou com 1.858 verificações após ajustar os dados simulados ao Node 26. A suíte de Demandas passou com 1.046 verificações após corrigir o texto do campo vazio. As 12 suítes de Ferramentas de PDF passaram com as dependências atualizadas.
 - A [primeira execução de instalação MV3](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47239777934) aprovou as 12 regressões, o carregamento do service worker, a abertura do anexo no quadro de visualização e as verificações de recursos. A primeira página simulada de login omitia a classe `masked` exigida pelo controle nativo, corrigida na revisão integrada. A exportação revelou o erro de índice da interface Organizar PDF.
 - Após a correção em Organizar PDF, Chromium abriu a prévia e exportou o anexo de exemplo. Outro ensaio exportou duas páginas em ordem invertida. A leitura independente do PDF produzido confirmou o texto de cada página e a rotação de 90° apenas na página escolhida.
-- A publicação estável segue condicionada à validação do commit integrado e à conferência dos artefatos no GitHub Releases.
+
+## Publicação da versão oficial
+
+A [versão estável SEI.RIO Essencial 1.4](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4) foi publicada em **03/12/2026 às 22h33min37s**, horário de Brasília. O GitHub a confirma como a versão estável mais recente. A tag `v3.9.5-rio.essencial-1.4` aponta para o commit `6a4c345d268a8b31ccac4c738353374d5a21b0af`.
+
+- A [execução oficial 47242952360](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47242952360) concluiu com sucesso as etapas de validação e publicação. O GitHub reconstruiu o instalador a partir do pacote técnico extraído, verificou a sintaxe dos scripts e aprovou as suítes do núcleo compartilhado, das Ferramentas de PDF e do Assistente.
+- O [registro de testes do pacote](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4/TESTES_FINAIS.log) apresenta **12 de 12 regressões** e **5 de 5 testes com a extensão Manifest V3 instalada no Chromium**. Foram aprovados o carregamento do Assistente, a injeção no login municipal, a abertura do anexo PDF pela árvore no quadro de visualização do processo, a renderização e a exportação de uma página e a exclusão do PDF.js legado.
+- O fluxo de publicação baixou os cinco arquivos da versão em rascunho, comparou os bytes com o artefato que passou nos testes e só então promoveu a release. Depois da promoção, os registros públicos do GitHub confirmaram a tag, o tamanho de 17.468.284 bytes e o SHA-256 do instalador. O mesmo hash foi obtido na recompilação independente.
+
+| Arquivo | SHA-256 |
+| --- | --- |
+| [Instalador final](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4/SEI_RIO_ESSENCIAL_1_4_FINAL.zip) | `6b51e7e2283d3508df1c28b2600b6e067aec95bf5e24208c588ac178905231b2` |
+| [Fontes e testes](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4/SEI_RIO_ESSENCIAL_1_4_FONTE_TESTES.zip) | `e0aaa1058d02da01511fcc33f178937167a7cfc39ec51fb1920e712f1311a446` |
+
+Os anexos e os processos dos testes eram simulados. A homologação em sessão institucional autenticada e a validação com credenciais reais de provedores de IA seguem como verificações de campo.
