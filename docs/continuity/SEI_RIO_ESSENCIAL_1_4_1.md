@@ -18,11 +18,11 @@ Em 04/12/2026, Wilson solicitou as atualizações identificadas após a publica�
 - A extensão usa jQuery 4.1.0 no seu contexto. O fluxo municipal conserva o jQuery nativo do SEI e os seus controles. As funções antigas identificadas no código próprio foram substituídas. O jQuery Migrate 4.0.2 atende chamadas de componentes legados. O TableSorter foi atualizado para 2.32.0.
 - Os 28 módulos usam TypeScript 7.0.2 e versões fixadas do ambiente de compilação. A configuração de tipos foi ajustada para as mudanças do compilador.
 - As opções de notificação, pastas e proteção de sessão partem desativadas. O aviso solicita as permissões opcionais de notificação e detecção de ociosidade ao ser ativado. As pastas são da unidade, conforme o funcionamento do recurso original.
-- O pacote mantém o motor PDF.js e o processamento local. A abertura de anexos na árvore usa o quadro nativo do SEI. O envio de PDF dentro da ferramenta verifica as abas do SEI e trata o filtro de tipos mais usados.
+- O pacote mantém o motor PDF.js e o processamento local. A abertura de anexos na árvore usa o quadro nativo do SEI. O envio de PDF dentro da ferramenta verifica as abas do SEI e trata o filtro de tipos mais usados. O envio conserva o destino escolhido durante o diálogo de tipo e, se o processo de destino mudar, interrompe a operação antes que o arquivo vá para outro processo.
 
 ## Validação
 
-- O TypeScript 7.0.2 aprovou a verificação de tipos dos 28 módulos em Node.js 26.14.0. As 28 suítes dos módulos passaram na árvore de fontes preparada com a base municipal. A prova da ponte de PDF fez o envio simulado ao processo mais recente entre duas abas de processo e uma de listagem.
+- O TypeScript 7.0.2 aprovou a verificação de tipos dos 28 módulos em Node.js 26.14.0. As 28 suítes dos módulos passaram na árvore de fontes preparada com a base municipal. A prova da ponte de PDF fez o envio simulado ao processo mais recente entre duas abas de processo e uma de listagem. A rodada com destino fixado confirmou 63 verificações da ponte e 127 de envio, inclusive a interrupção da operação quando o destino muda durante a escolha do tipo.
 - O ensaio local do pacote no Chromium passou 13 de 13 testes, incluindo o ícone de olho aberto e riscado, uso com Tab, Espaço e Enter, campo nativo, submissão e inicialização de calendário, ordenação e widgets no jQuery 4.
-- A montagem local conferiu 269 referências do manifesto e o SHA-256 `15da7dff7df56999deaf07146a1e3f4a0e52d1835699cc44f328c98e29fb4efe` do instalador. A validação com a extensão instalada e a publicação usam o pipeline do GitHub.
+- A montagem local conferiu 269 referências do manifesto e o SHA-256 `639b4a2d3f08282ab0e136660c40b6d2327fe3413b123e9fb0c25ac8937c2ed7` do instalador. A validação com a extensão instalada e a publicação usam o pipeline do GitHub.
 - A sessão institucional autenticada continua como verificação de campo. A consulta ao formulário público foi somente de leitura, sem submissão.

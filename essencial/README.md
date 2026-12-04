@@ -4,7 +4,7 @@ Versão estável do projeto SEI.RIO Essencial, baseada no SEI Pro Lab para uso c
 
 ## O que mudou na 1.4.1
 
-- **Anexos em PDF.** A árvore abre o anexo no visualizador do SEI. O comando **Enviar ao processo** usa a aba de processo do SEI com interação mais recente e reconhece **Externo** quando a tela está filtrada em **Mais usados**. PDF.js 6.5.438 e pdf-lib 2.11.1 processam os arquivos localmente.
+- **Anexos em PDF.** A árvore abre o anexo no visualizador do SEI. **Enviar ao processo** seleciona a aba de processo usada mais recentemente e reconhece **Externo** no filtro **Mais usados**. Se o processo mudar durante o envio, a extensão interrompe a operação. PDF.js 6.5.438 e pdf-lib 2.11.1 processam os arquivos localmente.
 - **Login municipal.** O olho aberto oferece **Mostrar senha**. O olho riscado oferece **Ocultar senha**. O próprio campo de senha continua disponível para o preenchimento do navegador.
 - **Grade do Controle.** A versão inclui o CSV completo com 21 colunas e as melhorias do Quadro do SEI Pro.
 - **Recursos opcionais.** Em **Configurações**, é possível ativar os avisos de atribuição, a Base de Conhecimento em pastas e a proteção contra abas de sessões anteriores. O aviso solicita as permissões de notificação e de detecção de ociosidade.

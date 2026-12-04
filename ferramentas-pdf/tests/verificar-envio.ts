@@ -814,10 +814,11 @@ function pedido(extra: Record<string, unknown> = {}) {
 
   /** Ponte falsa: recusa sem tipo, aceita com tipo. Registra os pedidos. */
   function ponteFalsa() {
-    const pedidos: { nome: string; tipoDocumentoId?: string }[] = [];
+    const pedidos: import("@/plataforma/ponteSei").SaidaParaSei[] = [];
     const p = {
-      enviarAoProcesso: async (s: { nome: string; tipoDocumentoId?: string }) => {
-        pedidos.push({ nome: s.nome, tipoDocumentoId: s.tipoDocumentoId });
+      contexto: async () => ({ idProcedimento: "123", host: "prefeitura.sei.rio" }),
+      enviarAoProcesso: async (s: import("@/plataforma/ponteSei").SaidaParaSei) => {
+        pedidos.push(s);
         if (!s.tipoDocumentoId) throw new ErroPonte("SEI_TIPO_INDEFINIDO", "x", TIPOS);
         return { id: "999" };
       },
@@ -845,6 +846,10 @@ function pedido(extra: Record<string, unknown> = {}) {
       "e o reenvio leva o tipo escolhido",
       r.id === "999" && f.pedidos.length === 2 && f.pedidos[1].tipoDocumentoId === "63",
       JSON.stringify(f.pedidos),
+    );
+    checar(
+      "o reenvio mantém o processo escolhido antes do diálogo",
+      f.pedidos.every((pedido) => pedido.destino?.idProcedimento === "123" && pedido.destino.host === "prefeitura.sei.rio"),
     );
 
     // A proxima pergunta ja vem com a escolha anterior marcada.
@@ -880,6 +885,7 @@ function pedido(extra: Record<string, unknown> = {}) {
       await enviarAoProcesso(saida, undefined, {
         ponte: () =>
           ({
+            contexto: async () => null,
             enviarAoProcesso: async () => {
               throw new ErroPonte("SEI_SESSAO_EXPIRADA");
             },
@@ -903,6 +909,7 @@ function pedido(extra: Record<string, unknown> = {}) {
       await enviarAoProcesso(saida, undefined, {
         ponte: () =>
           ({
+            contexto: async () => null,
             enviarAoProcesso: async () => {
               throw new ErroPonte("SEI_TIPO_INDEFINIDO", "x", TIPOS);
             },

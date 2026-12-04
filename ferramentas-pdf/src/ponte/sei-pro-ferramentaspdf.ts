@@ -170,7 +170,7 @@ async function executar(
     }
 
     case "enviarAoProcesso": {
-      const dados = carga as { nome: string; base64: string; tipoDocumentoId?: string };
+      const dados = carga as DadosEnvio;
       return enviarAoProcesso(dados, aoProgredir);
     }
 
@@ -533,13 +533,23 @@ async function lerComProgresso(
  * para que a sequência inteira possa ser exercitada sem SEI. Aqui fica só o que
  * é genuinamente do navegador: a rede, o charset e as funções do SEI Pro.
  */
+interface DadosEnvio {
+  nome: string;
+  base64: string;
+  tipoDocumentoId?: string;
+  destino: { idProcedimento: string; host: string };
+}
+
 async function enviarAoProcesso(
-  dados: { nome: string; base64: string; tipoDocumentoId?: string },
+  dados: DadosEnvio,
   aoProgredir: (feito: number, total: number) => void,
 ): Promise<{ id: string }> {
   const processo = processoAberto();
   if (!processo) throw new ErroSei("SEI_SEM_PROCESSO");
   const { idProcedimento } = processo;
+  if (dados.destino?.idProcedimento !== idProcedimento || dados.destino.host !== window.location.host) {
+    throw new ErroSei("SEI_PROCESSO_ALTERADO");
+  }
 
   const bytes = deBase64(dados.base64);
   // `bytes.buffer` é tipado como ArrayBufferLike, que admite SharedArrayBuffer;

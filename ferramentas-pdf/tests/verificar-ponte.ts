@@ -400,6 +400,12 @@ await ponte().enviarAoProcesso({ nome: "anexo.pdf", bytes: new Uint8Array([37, 8
 checar("somente o destino escolhido recebe o PDF", recente.enviados[0]?.op === "enviarAoProcesso" && primeiro.enviados.length === 0 && controle.enviados.length === 0);
 primeiro.anunciar(4);
 checar("um foco posterior troca o processo de destino", (await ponte().contexto())?.idProcedimento === "123");
+const recusa = await ponte().enviarAoProcesso({
+  nome: "anexo.pdf", bytes: new Uint8Array([37, 80, 68, 70]),
+  destino: { idProcedimento: "456", host: "https://prefeitura.sei.rio" },
+}).then(() => undefined, (erro: unknown) => (erro as { codigo: string }).codigo);
+checar("o reenvio com mudança de destino é interrompido antes de enviar",
+  recusa === "SEI_PROCESSO_ALTERADO" && primeiro.enviados.length === 0 && recente.enviados.length === 1);
 primeiro.fechar();
 checar("ao fechar a aba ativa, usa outro processo aberto", (await ponte().contexto())?.idProcedimento === "456");
 

@@ -16,6 +16,8 @@ export function mensagemDaPonte(e: unknown): string {
       return "A aba do SEI não está mais respondendo. Abra as Ferramentas de PDF a partir do SEI para usar esta opção.";
     case "SEI_SEM_PROCESSO":
       return "Abra um processo no SEI antes de usar esta opção.";
+    case "SEI_PROCESSO_ALTERADO":
+      return "O processo de destino mudou. Volte ao processo correto no SEI e inicie o envio novamente.";
     case "SEI_SEM_PERMISSAO":
       return "Não foi possível incluir documento neste processo. O processo está aberto na sua unidade?";
     case "SEI_SESSAO_EXPIRADA":
