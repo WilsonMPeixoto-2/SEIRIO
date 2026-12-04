@@ -1,9 +1,9 @@
 /* Dentro do Shadow DOM: o base.css do sei-comum (tokens) vem antes deste arquivo. */
-:host { display: block; all: initial; font-family: var(--spro-fonte); --spro-suave: #4a535e; --spro-fraco: #5f6873; --spro-grade-rotulo-solido: #ffffff; }
+:host { display: block; all: initial; font-family: var(--spro-fonte); --spro-suave: #4a535e; --spro-fraco: #5f6873; --spro-grade-rotulo-solido: #ffffff; --spro-grade-perigo-texto: color-mix(in srgb, var(--spro-perigo) 52%, var(--spro-texto)); --spro-grade-aviso-texto: color-mix(in srgb, var(--spro-aviso) 52%, var(--spro-texto)); --spro-grade-ok-texto: color-mix(in srgb, var(--spro-ok) 52%, var(--spro-texto)); }
 :host([data-tema="escuro"]) { --spro-suave: #adb4bc; --spro-fraco: #919aa4; --spro-grade-rotulo-solido: #0a1526; }
 :host([hidden]) { display: none; }
 /* Tons semânticos de texto sobre as superfícies e linhas sobrepostas, sem mudar o significado da cor. */
-.spro-app { --spro-grade-perigo-texto: color-mix(in srgb, var(--spro-perigo) 52%, var(--spro-texto)); --spro-grade-aviso-texto: color-mix(in srgb, var(--spro-aviso) 52%, var(--spro-texto)); --fundo: var(--spro-fundo); display: block; box-sizing: border-box; margin: 4px 0 12px; color: var(--spro-texto); font: 13px/1.4 var(--spro-fonte); }
+.spro-app { --fundo: var(--spro-fundo); display: block; box-sizing: border-box; margin: 4px 0 12px; color: var(--spro-texto); font: 13px/1.4 var(--spro-fonte); }
 .spro-app *, .spro-app *::before, .spro-app *::after { box-sizing: border-box; }
 .spro-escuro { color-scheme: dark; }
 button, input, select { font: inherit; color: inherit; }
@@ -195,7 +195,7 @@ kbd { padding: 0 5px; font: 12px var(--spro-mono); background: var(--spro-fundo-
 .spro-lapis { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; cursor: pointer; color: var(--spro-suave); background: none; border: 0; border-radius: 6px; opacity: 0; transition: opacity var(--spro-dur); }
 .spro-linha:hover .spro-lapis, .spro-lapis:focus-visible, .spro-edicao .spro-lapis { opacity: 1; }
 .spro-lapis:hover { color: var(--spro-destaque); background: var(--spro-fundo-3); }
-.spro-lapis-ok { color: var(--spro-ok); }
+.spro-lapis-ok { color: var(--spro-grade-ok-texto); }
 .spro-lapis-fixo { cursor: default; pointer-events: none; }
 .spro-edicao { display: flex; flex: 1; gap: 2px; align-items: center; min-width: 0; }
 .spro-espec-input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; background: var(--spro-fundo); border: 1px solid var(--spro-destaque); border-radius: var(--spro-raio-p); }
@@ -220,7 +220,7 @@ kbd { padding: 0 5px; font: 12px var(--spro-mono); background: var(--spro-fundo-
 /* ---- Origem do processo e abrir em nova guia ---- */
 .spro-origem { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 24px; margin-right: 4px; color: var(--spro-suave); }
 .spro-origem-recebidos { color: var(--spro-destaque); }
-.spro-origem-gerados { color: var(--spro-ok); }
+.spro-origem-gerados { color: var(--spro-grade-ok-texto); }
 
 /* ---- Anotacao em post-it com lista de tarefas ---- */
 .spro-dialogo-largo { width: min(640px, 94vw); }

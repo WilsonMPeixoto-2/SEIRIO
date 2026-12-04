@@ -1,5 +1,5 @@
 """Offline regression tests. No SEI requests, credentials or API calls."""
-import json, os, pathlib, sys, tempfile, unittest
+import json, os, pathlib, re, sys, tempfile, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(sys.argv.pop(1)).resolve()
@@ -152,6 +152,65 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(self.page.locator('#data').input_value(), '03/12/2026')
         self.assertEqual(self.page.locator('#processos tbody tr').all_text_contents(), ['050', '100'])
 
+    @unittest.skipUnless(ATUALIZADO, 'Plugins legados no jQuery 4')
+    def test_jquery_legacy_form_widgets_and_activity_validation(self):
+        self.page.set_content('''<style>#fora{margin:20px}#assunto{width:220px}</style>
+            <button id="fora">Confirmar</button>
+            <select id="assunto"><option value="1">Administração</option><option value="2">Educação</option></select>
+            <input id="codigo" type="text"><input id="etiquetas" type="text">
+            <table id="config"><tbody><tr><td class="editCellNum">10</td></tr></tbody></table>''')
+        self.add_jquery()
+        for library in ('jquery-ui.min.js', 'chosen.jquery.min.js', 'jquery.maskedinput.min.js',
+                        'jquery.tagsinput-revisited.js', 'jquery-table-edit.min.js'):
+            self.add_library(library)
+        # Testa os validadores do código realmente empacotado, não uma cópia da regra no teste.
+        code = (ROOT / 'js' / 'sei-pro-atividades.js').read_text(encoding='utf-8')
+        validators = re.findall(r'SetEditableClass\("[^"]+",\s*\{\s*validation:\s*(function \(v\) \{ return [^{}]+; \}),', code)
+        self.assertEqual(len(validators), 7)
+        self.assertEqual(len(set(validators)), 1)
+        self.page.add_script_tag(content='window.validarAtividade = ' + validators[0] + ';')
+        mismatch = self.page.evaluate('''() => {
+            const values = [0, 10, -1, 1.5, NaN, Infinity, -Infinity, '', ' ', '42', '-4.5',
+                '1e3', '0x10', '0b10', '12abc', 'Infinity', '1,5', null, undefined, true, false,
+                [], [42], ['42'], {}, new Number(42), 42n, Symbol('x')];
+            return values.map((v, i) => [i, validarAtividade(v), jQuery.isNumeric(v)])
+                .filter(([, a, b]) => a !== b);
+        }''')
+        self.assertEqual(mismatch, [])
+        self.page.evaluate('''() => {
+            jQuery('#assunto').chosen({width:'220px'});
+            jQuery('#codigo').mask('999-999');
+            jQuery('#etiquetas').tagsInput({interactive:true});
+            jQuery('#etiquetas').addTag('  Urgente  ');
+            jQuery('#etiquetas').addTag('Revisão');
+            jQuery('#etiquetas').addTag('Urgente');
+            const editor = new SimpleTableCellEditor('config');
+            editor.SetEditableClass('editCellNum', {validation: window.validarAtividade});
+            window.edicoes = [];
+            jQuery('#config').on('cell:edited', event => window.edicoes.push(event.newValue));
+        }''')
+        self.page.locator('#assunto_chosen .chosen-single').click()
+        self.page.locator('#assunto_chosen li.active-result').filter(has_text='Educação').click()
+        self.assertEqual(self.page.locator('#assunto').input_value(), '2')
+        code_input = self.page.locator('#codigo')
+        code_input.click()
+        code_input.press_sequentially('123456')
+        self.page.locator('#fora').click()
+        self.assertEqual(code_input.input_value(), '123-456')
+        self.assertEqual(self.page.locator('#etiquetas').input_value(), 'Urgente,Revisão')
+        self.page.locator('#etiquetas_tagsinput .tag').filter(has_text='Urgente').locator('button').click()
+        self.assertEqual(self.page.locator('#etiquetas').input_value(), 'Revisão')
+        cell = self.page.locator('#config td')
+        for value, expected in [('25.5', '25.5'), ('inválido', '25.5')]:
+            self.page.wait_for_function('isAssigned === true')
+            cell.click()
+            field = cell.locator('input')
+            field.fill(value)
+            self.page.wait_for_function('isAssigned === true')
+            self.page.locator('#fora').click()
+            self.assertEqual(cell.inner_text(), expected)
+        self.assertEqual(self.page.evaluate('window.edicoes'), ['25.5'])
+
     def test_zip_export_and_import(self):
         self.add_library('jszip.min.js')
         self.assertEqual(self.page.evaluate('JSZip.version'), '3.10.2' if MODERNIZED else '3.10.0')
@@ -254,6 +313,9 @@ class TestBrowser(unittest.TestCase):
           <div id="status" class="spro-status spro-status-alerta">Carga incompleta</div>
           <div class="spro-tabela">
             <div class="spro-linha spro-sel">
+              <a id="linkGrade" href="#exemplo">Processo</a>
+              <span id="fracoGrade" style="color:var(--spro-fraco)">Informação secundária</span>
+              <span id="okGrade" class="spro-origem-gerados">Gerado</span>
               <a id="novo" class="spro-novo" href="#exemplo">Processo novo</a>
               <span id="sigilo" class="spro-sigilo">Sigiloso</span>
               <span id="prio" class="spro-prio">Prioridade</span>
@@ -296,7 +358,7 @@ class TestBrowser(unittest.TestCase):
           const lum = values => values.slice(0, 3).map(v => v / 255)
             .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
             .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-          const ids = ['busca','status','novo','sigilo','prio','atrasado','hoje','urgente',
+          const ids = ['busca','status','linkGrade','fracoGrade','okGrade','novo','sigilo','prio','atrasado','hoje','urgente',
                        'prioHover','novoHover','vazio','excedeu','aviso'];
           return Object.fromEntries(ids.map(id => {
             const el = shadow.getElementById(id);
@@ -310,15 +372,46 @@ class TestBrowser(unittest.TestCase):
             return [id, (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)];
           }));
         }'''
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        self.context.route(url, lambda route: route.fulfill(
+            content_type='text/html; charset=utf-8', body='<!doctype html><html><body><div id="spro-grade"></div></body></html>'))
         for modo in ('claro', 'escuro'):
-            with self.subTest(modo=modo):
-                self.page.set_content('<!doctype html><div id="spro-grade"></div>')
-                self.page.evaluate(setup, {'modo': modo, 'css': css, 'markup': markup})
-                self.page.mouse.move(950, 700)
-                self.page.locator('#linhaHover').hover()
-                self.assertTrue(self.page.locator('#linhaHover').evaluate("el => el.matches(':hover')"))
-                ratios = self.page.evaluate(measure)
-                self.assertEqual({k: round(v, 3) for k, v in ratios.items() if v < 4.5}, {})
+            presets = [
+                None, # Estilo Avançado desligado
+                {'paleta': 'vinho', 'corBarra': '#8a2a43'}, # fundo padrão, paleta não padrão
+                {'paleta': 'livre', 'corBarra': '#ffff00', 'tomClaro': 'sepia', 'tomEscuro': 'sepia'},
+                {'paleta': 'livre', 'corBarra': '#0000ff', 'tomClaro': 'livre', 'fundoClaro': '#000000',
+                 'tomEscuro': 'livre', 'fundoEscuro': '#ffffff'},
+            ]
+            for preset in presets:
+                with self.subTest(modo=modo, preset=preset):
+                    self.page.goto(url)
+                    self.page.evaluate(setup, {'modo': modo, 'css': css, 'markup': markup})
+                    if preset is not None:
+                        cfg = {'versao': 1, 'ativo': True, 'modo': modo, **preset}
+                        self.page.evaluate('''(cfg) => {
+                            document.body.style.removeProperty('background');
+                            localStorage.setItem('spro_tema_cache', JSON.stringify(cfg));
+                            window.chrome = {storage: {
+                                sync: {get: async () => ({spro_tema: cfg}), set: async () => {}},
+                                onChanged: {addListener: () => {}, removeListener: () => {}},
+                            }};
+                        }''', cfg)
+                        self.page.add_script_tag(path=ROOT / 'js' / 'init_estilo.js')
+                        self.page.wait_for_selector('html[data-spro-tema-ativo]')
+                        colors = self.page.evaluate('''() => {
+                            const root = getComputedStyle(document.documentElement);
+                            const host = getComputedStyle(document.getElementById('spro-grade'));
+                            const prop = '--spro-destaque';
+                            return [root.getPropertyValue(prop).trim(), host.getPropertyValue(prop).trim()];
+                        }''')
+                        self.assertTrue(colors[0])
+                        self.assertEqual(colors[0], colors[1], 'Paleta escolhida não chegou à Grade')
+                    self.page.mouse.move(950, 700)
+                    self.page.locator('#linhaHover').hover()
+                    self.assertTrue(self.page.locator('#linhaHover').evaluate("el => el.matches(':hover')"))
+                    ratios = self.page.evaluate(measure)
+                    self.assertEqual({k: round(v, 3) for k, v in ratios.items() if v < 4.5}, {})
 
     @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.2')
     def test_estilo_avancado_contrast_across_palettes(self):

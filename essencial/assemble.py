@@ -228,7 +228,7 @@ def install_updates(out, manifest, dist):
         raise ValueError(f"Contagem inesperada de $.isNumeric em sei-pro-atividades.js: {ativ_txt.count('validation: $.isNumeric,')}")
     write(atividades, ativ_txt.replace(
         'validation: $.isNumeric,',
-        'validation: function (v) { return !isNaN(parseFloat(v)) && isFinite(v); },',
+        'validation: function (v) { return (typeof v === "number" || typeof v === "string") && !isNaN(v - parseFloat(v)); },',
     ))
     patch(
         out, 'js/sei-pro-all.js',

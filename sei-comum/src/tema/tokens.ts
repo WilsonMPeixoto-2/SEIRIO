@@ -1,5 +1,5 @@
 import type { ConfigTema } from "./config";
-import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, paraOklch } from "./paleta";
+import { contraste, deOklch, derivarBarra, type Esquema, FUNDOS, misturarSrgb, paraOklch } from "./paleta";
 
 /** Superfícies em camadas (pagina < fundo < fundo-2 < fundo-3); as do escuro são as de ui/base.css. */
 const SUPERFICIES: Record<Esquema, Record<string, string>> = {
@@ -143,7 +143,7 @@ export function gerarTokens(cfg: ConfigTema, esquema: Esquema): Record<string, s
 export function gerarFolha(cfg: ConfigTema, esquema: Esquema, baseCss = ""): string {
   const tokens = gerarTokens(cfg, esquema);
   const linhas = Object.entries(tokens).map(([k, v]) => `  ${k}: ${v};`);
-  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${baseCss}`;
+  return `:root[data-spro-tema-ativo] {\n${linhas.join("\n")}\n  color-scheme: ${esquema === "escuro" ? "dark" : "light"};\n}\n${cssDosHospedeiros(cfg, esquema, tokens)}${cssDaGrade(tokens)}${baseCss}`;
 }
 
 /**
@@ -170,4 +170,43 @@ function cssDosHospedeiros(cfg: ConfigTema, esquema: Esquema, tokens: Record<str
   if (!fundo || fundo.toLowerCase() === FUNDOS[esquema][0]!.cor) return "";
   const linhas = DO_TOM.filter((k) => tokens[k]).map((k) => `  ${k}: ${tokens[k]};`);
   return `:root[data-spro-tema-ativo] :is(${HOSPEDEIROS}) {\n${linhas.join("\n")}\n}\n`;
+}
+
+/** A Grade usa também os fundos sobrepostos de linhas e filtros, além das quatro superfícies do tema. */
+export function fundosDaGrade(tokens: Record<string, string>): string[] {
+  const camadas = camadasDoTom(tokens);
+  return camadas.flatMap((fundo) => [
+    fundo,
+    ...[0.10, 0.12, 0.14, 0.18].map((p) => misturarSrgb(tokens["--spro-destaque"]!, fundo, p)),
+    misturarSrgb(tokens["--spro-perigo"]!, fundo, 0.16),
+    misturarSrgb(tokens["--spro-ok"]!, fundo, 0.18),
+  ]);
+}
+
+/** Ajusta o primeiro plano, sem modificar as cores sólidas de perigo/aviso nem os outros hospedeiros. */
+export function gerarTokensGrade(tokens: Record<string, string>): Record<string, string> {
+  const fundos = fundosDaGrade(tokens);
+  const texto = tokens["--spro-texto"]!;
+  const legivel = (cor: string, minimo: number): string => {
+    for (let i = 0; i <= 20; i++) {
+      const candidata = misturarSrgb(texto, cor, i / 20);
+      if (fundos.every((fundo) => contraste(candidata, fundo) >= minimo)) return candidata;
+    }
+    return texto;
+  };
+  const nomes = [...DO_TOM, "--spro-destaque-texto", "--spro-destaque-suave", "--spro-destaque-medio"];
+  const grade = Object.fromEntries(nomes.map((nome) => [nome, tokens[nome]!]));
+  grade["--spro-suave"] = legivel(tokens["--spro-suave"]!, 5.5);
+  grade["--spro-fraco"] = legivel(tokens["--spro-fraco"]!, 4.65);
+  for (const semantico of ["perigo", "aviso", "ok"]) {
+    const cor = misturarSrgb(tokens[`--spro-${semantico}`]!, texto, 0.52);
+    grade[`--spro-grade-${semantico}-texto`] = legivel(cor, 4.65);
+  }
+  return grade;
+}
+
+/** Sempre sincroniza a Grade com o Estilo Avançado ativo, inclusive com o fundo padrão. */
+function cssDaGrade(tokens: Record<string, string>): string {
+  const linhas = Object.entries(gerarTokensGrade(tokens)).map(([nome, valor]) => `  ${nome}: ${valor};`);
+  return `:root[data-spro-tema-ativo] #spro-grade {\n${linhas.join("\n")}\n}\n`;
 }
