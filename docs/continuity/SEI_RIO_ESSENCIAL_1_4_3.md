@@ -19,3 +19,17 @@ No ensaio local do ZIP, os 18 testes de regressão passaram no Chromium 159. Na 
 ## Conferência institucional
 
 Os testes usam páginas e anexos fictícios. A homologação autenticada na Prefeitura continua pendente. Na estação de trabalho, o roteiro é usar a cor e o fundo habituais, conferir busca, seleção de unidade, linha marcada e avisos em Projetos e abrir um anexo PDF na árvore de um processo autorizado.
+
+## Integração, reprodutibilidade e evidências
+
+A [PR #5](https://github.com/WilsonMPeixoto-2/sei-pro/pull/5) integrou as duas revisões anteriores na branch de distribuição em `28af183`. As execuções de [push](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47324281944) e da [PR](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47324304030) validaram os 28 módulos, os 18 testes de regressão e os oito testes com a extensão instalada. Estes incluem o painel Projetos em modos claro e escuro, o login e a leitura e exportação de PDF.
+
+O instalador de 17.531.561 bytes contém 436 arquivos e tem SHA-256 `2b009310f4797af307563fede2e35a65279cb374376e7f630168ec66ebf0e3f0`. Os dois instaladores da CI e a reconstrução independente a partir do ZIP técnico, com Node 26.14.0 e Python 3.14.10, coincidiram byte a byte. Os 18 testes locais também passaram sobre o instalador extraído diretamente do GitHub.
+
+As imagens mostram a Grade no Chromium com dados fictícios e o tema escuro. [Antes da correção](evidencias-1-4-3/grade-antes-escuro.png) · [Depois da correção](evidencias-1-4-3/grade-final-escuro.png)
+
+Na consulta de 4/12/2026 a release mais recente publicada no projeto de origem era a [SEI Pro 3.9.5](https://github.com/SEI-Pro/sei-pro/releases/tag/v3.9.5). As versões estáveis consultadas no registro npm correspondiam às utilizadas para PDF.js (6.5.438), @cantoo/pdf-lib (2.11.1), Tesseract.js (7.0.0), fflate (0.8.3), jQuery (4.1.0), jQuery Migrate (4.0.2), DOMPurify (3.5.1), TypeScript (7.0.2) e esbuild (0.28.2).
+
+## Publicação oficial
+
+A [release estável 1.4.3](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.3) foi publicada em 4 de dezembro de 2026 às 08h31 (Brasília). A tag aponta para `28af183523f85d5f003d14624f618e6d93bdb22c`. A [CI da branch estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47325264285) repetiu os testes e promoveu a release. Após a publicação, a consulta ao GitHub confirmou a marcação como última versão estável. O instalador e o pacote técnico foram baixados pelos links públicos e seus SHA-256 foram verificados. O instalador público coincide byte a byte com o aprovado na PR #5. O pacote técnico publicado tem SHA-256 `b2406801092042c26244744952a4f898e8eebf59a6bb8c1e17df4498d7a09785`.
