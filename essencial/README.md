@@ -43,3 +43,11 @@ O montador verifica ambos os hashes, CRC, entradas inseguras no ZIP, âncoras ex
 4. Abra novamente o SEI.Rio e verifique login, documentos e editor. Confira a presença do botão Ordenar documentos e do Assistente de IA. Não grave alteração processual apenas para testar.
 5. Para IA, configure a chave no painel original somente quando autorizado. A API é independente da assinatura Google AI Pro. A gratuidade depende da modalidade e cota do projeto. Não habilite faturamento automaticamente; não envie conteúdo institucional sem autorização aplicável.
 6. Se necessário, desative RC2 e reative as extensões anteriores. A identidade Chrome pode mudar conforme pasta/instalação; dados locais das versões antigas não são migrados automaticamente. Não exclua a pasta anterior.
+
+## Candidata 1.4 RC3
+
+A RC3 atualiza DOMPurify para 3.5.1, jQuery para 3.8.0 e JSZip para 3.10.2. Os arquivos distribuídos pelo npm ficam em `vendor/`, com as respectivas licenças. O nome do arquivo servido para jQuery preserva as referências da extensão e o conteúdo passa a ser 3.8.0. A migração para jQuery 4 exige adaptar funções usadas em citações, projetos e atividades, além de verificar os plugins da interface.
+
+Para gerar a RC3, acrescente `--modernizar` à montagem e aos testes da seção anterior. Use uma pasta de saída vazia e um nome de ZIP distinto. O modo padrão continua reproduzindo a RC2. `file-integrity.json` registra a RC2. Para a RC3, a execução **Validar SEI.RIO Essencial** usa Python 3.14.10, Node.js 26.14.0 e Playwright 1.65.3 e gera o ZIP e seu checksum como artefato de teste.
+
+Fontes das bibliotecas [DOMPurify 3.5.1](https://github.com/cure53/DOMPurify/releases/tag/3.5.1) · [jQuery 3.8.0](https://blog.jquery.com/2026/11/17/jquery-4-1-0-and-3-8-0-released-passing-the-torch/) · [JSZip 3.10.2](https://stuk.github.io/jszip/CHANGES.html)

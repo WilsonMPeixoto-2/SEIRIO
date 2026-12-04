@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SEI.RIO Essencial 1.4 RC2. Reproducible overlay on the verified municipal fork.
+"""Montagem reproduzível do SEI.RIO Essencial sobre a base municipal verificada.
 No network, no credentials, no compilation or execution of downloaded JS.
 """
 from pathlib import Path
@@ -11,6 +11,23 @@ LEGACY_SHA='402072928b11c6840815286aecec5bf40c0f3eb790ec24ba6aa227870fd12e25'
 HOST='https://prefeitura.sei.rio'
 STAR='M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z'
 SVG=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#64748b"><path d="{STAR}"/></svg>\n'
+
+
+VENDOR_DIR = Path(__file__).resolve().parent / 'vendor'
+UPDATED_LIBRARIES = {
+    'purify.min.js': (
+        'js/lib/purify.min.js',
+        'a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64',
+    ),
+    'jquery.min.js': (
+        'js/lib/jquery-3.4.1.min.js',
+        '42c9beb67d11f78edb63796d0d9bfb074d0fc1a20b47ad72fcb7fb0f3dc6a6fe',
+    ),
+    'jszip.min.js': (
+        'js/lib/jszip.min.js',
+        '7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1',
+    ),
+}
 
 
 def extract_checked(archive, destination, expected):
@@ -61,7 +78,21 @@ def validate(root, manifest):
     return len(refs)
 
 
-def assemble(base,legacy,out,archive,license_path=None):
+def update_libraries(out):
+    for filename, (destination, expected_sha) in UPDATED_LIBRARIES.items():
+        content = (VENDOR_DIR / filename).read_bytes()
+        if hashlib.sha256(content).hexdigest() != expected_sha:
+            raise ValueError(f'Hash divergente na biblioteca {filename}')
+        (out / destination).write_bytes(content)
+
+    licenses = out / 'licenses' / 'essencial'
+    licenses.mkdir(parents=True, exist_ok=True)
+    for project in ('dompurify', 'jquery', 'jszip'):
+        filename = f'{project}-LICENSE.txt'
+        shutil.copyfile(VENDOR_DIR / filename, licenses / filename)
+
+
+def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False):
     out=Path(out).resolve()
     if out.exists() and any(out.iterdir()): raise ValueError('Diretório de saída não vazio; escolha um novo diretório')
     out.mkdir(parents=True,exist_ok=True)
@@ -108,6 +139,10 @@ def assemble(base,legacy,out,archive,license_path=None):
     # Merely propose model on selecting Gemini, no automatic provider activation, billing, or fallback.
     patch(out,'js/agente/painel.js','modeloPadrao:"gemini-2.5-flash"','modeloPadrao:"gemini-4-hydrogen"')
     m=json.loads((out/'manifest.json').read_text());m['name']='SEI.RIO Essencial (SEI Pro Lab)';m['short_name']='SEI Pro Lab';m['version_name']='1.4 RC2 (núcleo 3.9.5)'
+    if modernizar:
+        update_libraries(out)
+        m['version'] = '3.9.5.1'
+        m['version_name'] = '1.4 RC3 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -119,7 +154,12 @@ def assemble(base,legacy,out,archive,license_path=None):
         {'matches':[HOST+'/sei/*controlador.php*'],'js':['essencial/tree.js'],'css':['essencial/tree.css'],'run_at':'document_idle','all_frames':True}
     ]
     write(out/'manifest.json',json.dumps(m,ensure_ascii=False,indent=2)+'\n')
-    write(out/'FONTE-E-LICENCA.txt','''SEI.RIO Essencial 1.4 RC2 — candidata à homologação institucional\nBase: SEI Pro Lab, autoria e avisos originais preservados.\nFork municipal cd9d0d31d85b1a3d651ac33405fe560074a221dd, v3.9.5-rio.1.\nCódigo-fonte correspondente, personalizações, montagem e licença AGPL-3.0:\nhttps://github.com/WilsonMPeixoto-2/sei-pro/tree/sei-rio-essencial-1-4\nCódigo original: https://github.com/SEI-Pro/sei-pro\nNão é release oficial do desenvolvedor original nem o ZIP 1.4 do checkpoint anterior.\nDesative (não remova) todas as versões SEI Pro / Essencial antigas antes de carregar esta extensão.\nNenhuma chave de IA incluída. Não habilite cobrança para testar o Gemini; confirme a política institucional antes de enviar documentos a provedor externo.\n''')
+    source_note = '''SEI.RIO Essencial 1.4 RC2 — candidata à homologação institucional\nBase: SEI Pro Lab, autoria e avisos originais preservados.\nFork municipal cd9d0d31d85b1a3d651ac33405fe560074a221dd, v3.9.5-rio.1.\nCódigo-fonte correspondente, personalizações, montagem e licença AGPL-3.0:\nhttps://github.com/WilsonMPeixoto-2/sei-pro/tree/sei-rio-essencial-1-4\nCódigo original: https://github.com/SEI-Pro/sei-pro\nNão é release oficial do desenvolvedor original nem o ZIP 1.4 do checkpoint anterior.\nDesative (não remova) todas as versões SEI Pro / Essencial antigas antes de carregar esta extensão.\nNenhuma chave de IA incluída. Não habilite cobrança para testar o Gemini; confirme a política institucional antes de enviar documentos a provedor externo.\n'''
+    if modernizar:
+        source_note = source_note.replace('1.4 RC2', '1.4 RC3')
+        source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
+        source_note += 'Bibliotecas atualizadas: DOMPurify 3.5.1, jQuery 3.8.0 e JSZip 3.10.2. Licenças em licenses/essencial.\n'
+    write(out/'FONTE-E-LICENCA.txt', source_note)
     if license_path: shutil.copyfile(license_path,out/'LICENSE.txt')
     print(f'Referências de recursos verificadas: {validate(out,m)}; grupos: {len(m["content_scripts"])}')
     # Stable order, timestamps and permissions. Exclude nothing from verified base.
@@ -134,5 +174,13 @@ def assemble(base,legacy,out,archive,license_path=None):
     print(f'{archive.name}: {archive.stat().st_size} bytes | sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}')
 
 
-if __name__=='__main__':
-    a=argparse.ArgumentParser();a.add_argument('--base',required=True);a.add_argument('--legacy',required=True);a.add_argument('--out',required=True);a.add_argument('--zip',required=True);a.add_argument('--license');args=a.parse_args();assemble(args.base,args.legacy,args.out,args.zip,args.license)
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--base', required=True)
+    parser.add_argument('--legacy', required=True)
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--zip', required=True)
+    parser.add_argument('--license')
+    parser.add_argument('--modernizar', action='store_true', help='Gera a RC3 com bibliotecas atualizadas.')
+    args = parser.parse_args()
+    assemble(args.base, args.legacy, args.out, args.zip, args.license, modernizar=args.modernizar)
