@@ -18,6 +18,10 @@ Versão estável do projeto SEI.RIO Essencial, baseada no SEI Pro Lab para uso c
 
 A instalação em outro caminho pode gerar um ID diferente no Chrome. As preferências locais da instalação anterior podem exigir nova configuração.
 
+## Visualizar e organizar PDFs
+
+Na árvore do processo, clique no nome do anexo para abrir o PDF no quadro de visualização. Para consultar miniaturas, mudar a ordem ou girar páginas de uma cópia, abra **Ferramentas de PDF** e escolha **Organizar PDF**. Use **Aplicar alterações** e **Baixar** para gerar o novo arquivo.
+
 ## Fonte e validação
 
 O instalador deriva da base municipal `v3.9.5-rio.1` (`cd9d0d3`) e das personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções necessárias para reproduzir a montagem dos módulos alterados. O restante do código correspondente está na tag desta versão. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade da 1.4](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_1_4_FINAL.md)
