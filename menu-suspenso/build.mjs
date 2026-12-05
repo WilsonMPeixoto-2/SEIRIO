@@ -1,7 +1,10 @@
-import { build } from 'esbuild';
+import { resolve } from 'node:path';
+import { receitaDoModulo } from '../essencial/receita-build.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-const outfile = fileURLToPath(new URL('../dist/js/init_menu_suspenso.js', import.meta.url));
+
+const { build, dist } = receitaDoModulo(import.meta.url);
+const outfile = resolve(dist, 'js/init_menu_suspenso.js');
 await build({
   entryPoints: [fileURLToPath(new URL('src/main.ts', import.meta.url))],
   outfile,

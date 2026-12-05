@@ -132,6 +132,29 @@ Priorizar DOCX local e fiel (tabelas/mesclagem, listas/numeração, estilos, ima
 4. **P0 antes de distribuição ampla — perfil de publicação e privacidade:** EXT-06/07/08; manter compatibilidade, comprovar permissões e preparar páginas. Atualizar site para a versão já publicada e verificada escolhida como referência de teste, sem anunciar homologação que não ocorreu. Verificar HTTP, ZIP e hash, navegação/responsividade, documentação e rollback; não confundir deploy READY com teste de download. Separar versão disponível de recomendação institucional.
 5. **P2 — melhorias seletivas:** EXT-09 em lotes independentes e com critérios acima. Testar no navegador institucional autorizado a versão escolhida para homologação; leitura/navegação e visualização não devem gravar dados. Operações de escrita somente em processos de teste explicitamente autorizados; não usar produção para ensaios destrutivos. Não exigir conclusão de homologação para investigar e desenvolver em branches candidatas; exigir aceite apropriado antes da divulgação ampla.
 
+### Item 2 — manutenção estrutural (EXT-01 a EXT-03)
+
+A [publicação e a integridade da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026) encerraram o item 1. A manutenção parte da tag `v3.9.5-rio.essencial-1.4.6` (`e8c7730ced203817341d986ae3213e69fc9968da`) e do registro `107ef36dbee148394785721242fb951acd4a628f` na branch estável. A candidata usa a versão 1.4.7, manifesto 3.9.5.9.
+
+**EXT-01.** A comparação entre as saídas recompiladas e os ZIPs da base e da 1.4.6 confirmou 23 arquivos nos seis módulos prioritários. Antes das correções de tema, 17 diferiam do pacote publicado e seis já coincidiam.
+
+| Módulo | Saídas recompiladas | Divergências iniciais na 1.4.6 |
+|---|---|---:|
+| Processo | `js/init_processo_arvore.js`, `js/init_processo_capa.js` | 2 |
+| Ações em Lote | `js/init_acoes_lote.js`, `js/acoes-lote/app.js`, `html/acoes-lote.html`, `css/acoes-lote.css` | 3 |
+| Documentos em Lote | `js/init_documentos_lote.js`, `js/documentos-lote/app.js`, `html/documentos-lote.html`, `css/documentos-lote.css` | 3 |
+| Processos em Lote | `js/init_processos_lote.js`, `js/processos-lote/app.js`, `html/processos-lote.html`, `css/processos-lote.css` | 3 |
+| Link Permanente | `js/init_link_permanente.js`, `js/link-permanente/app.js`, `html/link-permanente.html`, `css/link-permanente.css` | 3 |
+| Comparador | `js/init_comparador.js`, `js/comparador/app.js`, `js/comparador/worker.js`, `html/comparador-documentos.html`, `css/comparador-documentos.css` | 3 |
+
+O inventário gerado em `build/municipal/inventario-build.json` liga cada módulo às entradas transitivas registradas pelo esbuild, às saídas efetivas e aos respectivos SHA-256. HTML, CSS copiado e arquivos de workers e bibliotecas também entram na conferência pelo conteúdo. A montagem e a CI conferem 175 saídas, incluindo arquivos antes agrupados por diretório, e rejeitam uma saída ausente ou com bytes antigos. A base conserva três divergências pré-existentes do editor, Modelo Limpo e IIFE do núcleo, com justificativa e hash recompilado em `essencial/build-exclusions.json`. Se o hash mudar, a esteira exige revisão da exclusão. O inventário confirmou as dependências de `area.ts` nas duas entradas do Processo e de `painel.ts` nos cinco apps prioritários.
+
+**EXT-02.** O adaptador de armazenamento, os painéis e a aparência reaproveitam a mesma gestão de listeners. A limpeza restaura atributos e tokens, cancela o retorno assíncrono de um tema anterior e expõe falhas inesperadas. As regressões cobrem inscrição e leitura invalidadas, remoção repetida, restauração mesmo quando a retirada do listener falha e respostas que chegam depois de nova escolha de tema.
+
+**EXT-03.** O patch municipal lê `runtime.lastError` na desconexão da porta `agente-vivo`, seguindo a alteração pontual do [upstream](https://github.com/SEI-Pro/sei-pro/commit/584095bb40f48ea017ebd801653f7370c27d1c95). O painel encerra o canal ao sair da página, reabre no retorno do BFCache ou ao ganhar foco depois de perder a conexão e ignora mensagens de portas antigas. A suíte usa duas portas reais da extensão instalada e eventos de navegação controlados. A [documentação do Chrome](https://developer.chrome.com/blog/bfcache-extension-messaging-changes) descreve o fechamento do canal no BFCache.
+
+O próximo marco da candidata é a aprovação do conjunto de testes no GitHub Actions. A validação da instalação em sessão institucional é uma etapa de campo.
+
 ### Matriz de homologação de campo (registro por cenário)
 
 Identificar versão/manifesto/hash, Chrome e política do perfil, tipo de sessão, SEI 5.0.5 ou versão efetivamente observada, tema/paleta e estado inicial. Usar perfil de teste sempre que possível. Para cada cenário: esperado, observado, evidência sanitizada, sucesso/falha/impedido e próximo passo. Cobertura mínima: login/gerenciador (sem revelar credenciais), menu e pesquisa, Grade e Projetos, seleção/ações em lote sem envio real, Favoritos/Histórico/Demandas, capa/árvore, PDF, editor em documento de teste, impressão nos dois temas, persistência de configurações e atualização/retorno. Tratar aceite humano de aparência e acessibilidade separadamente dos testes automáticos. Não registrar URLs assinadas de sessão, identificadores de processos, dados pessoais, documentos ou segredos.

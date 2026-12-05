@@ -17,10 +17,9 @@ Use this runbook whenever working on `WilsonMPeixoto-2/sei-pro`.
    - Stable distribution branch: `sei-rio-essencial-1-4` (never push untested changes straight to it; work on a feature branch such as `contraste-essencial-1-4-2` and validate via PR/CI first).
    - Target institutional host: `https://prefeitura.sei.rio`. Never transmit institutional data, real credentials, or live SEI requests during automated tests (all automated tests must abort network requests).
 2. **Build drift prevention (`assemble.py` & `validate-essencial.yml`):**
-   - `essencial/assemble.py` layers rebuilt outputs from `dist/` and vendored libraries over the verified municipal base ZIP (`sei-pro-rio-5.0.5.zip`, SHA-checked).
-   - Whenever modifying any TypeScript module (such as `sei-comum`, `estilo-avancado`, `ferramentas-pdf`, `agente-ia`, `grade-controle`, `aviso-atribuicao`, `base-conhecimento`, `opcoes-pagina`), verify **both**:
-     1. That the module is compiled in `.github/workflows/validate-essencial.yml` (after `sei-comum` dependencies are installed), AND
-     2. That every generated output artifact is listed in `essencial/assemble.py` so the final ZIP ships the rebuilt code rather than a stale copy from `sei-pro-rio-5.0.5.zip`.
+   - `essencial/rebuild.py` builds each module in an isolated output directory and records its actual files, hashes, and esbuild inputs in `inventario-build.json`. The CI and local reproduction use the same command in `essencial/README.md`.
+   - `essencial/assemble.py` layers the inventoried outputs and vendored libraries over the verified municipal base ZIP (`sei-pro-rio-5.0.5.zip`). When changing a shared module, check its consumers in the inventory and confirm their bytes in the extracted ZIP.
+   - For a file kept from the municipal base, record the reason and the current rebuilt hash in `essencial/build-exclusions.json`. Review any change to that output before updating the exclusion.
    - Keep `essencial/overlay/` byte-identical (LF endings) to the generated `essencial/` folder inside the assembled ZIP (`diff -r essencial/overlay "$RUNNER_TEMP/instalar/essencial"` runs in CI).
 3. **Color, Theme & WCAG 2.1 AA Contrast Gate:**
    - All theme CSS under `estilo-avancado/estatico/` must use `var(--spro-*)` tokens (no literal colors; respect `estilo-avancado/tests/verificar-base-css.ts` rules on `!important`).

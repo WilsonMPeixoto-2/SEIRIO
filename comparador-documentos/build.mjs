@@ -9,14 +9,14 @@
  *   dist/css/comparador-documentos.css   sei-comum base + lista + alturaRedimensionavel + estatico/comparador-documentos.css
  * JS todo ASCII (portao de bytes abaixo).
  */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(AQUI, "..", "dist");
+const { build, dist: DIST } = receitaDoModulo(import.meta.url);
 
 const comum = {
   bundle: true,

@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /** Build da pagina de opcoes: src/main.ts -> dist/html/options.js (IIFE, so ASCII). */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const saida = fileURLToPath(new URL("../dist/html/options.js", import.meta.url));
+const { build, dist } = receitaDoModulo(import.meta.url);
+
+const saida = resolve(dist, "html/options.js");
 await build({
   entryPoints: [fileURLToPath(new URL("src/main.ts", import.meta.url))],
   outfile: saida,

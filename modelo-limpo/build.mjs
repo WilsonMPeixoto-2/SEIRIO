@@ -1,13 +1,16 @@
-import { build } from 'esbuild';
+import { resolve } from 'node:path';
+import { receitaDoModulo } from '../essencial/receita-build.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+const { build, dist } = receitaDoModulo(import.meta.url);
+
 const saidas = [
-  ['src/main.ts', '../dist/js/init_modelo_limpo.js'],
-  ['src/pagina.ts', '../dist/js/modelo-limpo-pagina.js'],
+  ['src/main.ts', 'js/init_modelo_limpo.js'],
+  ['src/pagina.ts', 'js/modelo-limpo-pagina.js'],
 ];
 for (const [entrada, saida] of saidas) {
-  const outfile = fileURLToPath(new URL(saida, import.meta.url));
+  const outfile = resolve(dist, saida);
   await build({
     entryPoints: [fileURLToPath(new URL(entrada, import.meta.url))],
     outfile,

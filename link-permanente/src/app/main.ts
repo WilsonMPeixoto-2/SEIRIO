@@ -79,7 +79,10 @@ async function iniciarModal(): Promise<void> {
     aplicarTemaDoContexto(html, ctx);
     const rpcAba = rpc;
     acompanharTemaDoPainel(document, {
-      aoDesligar: async () => aplicarTemaDoContexto(html, await rpcAba.chamar<ContextoApp>("contexto")),
+      aoDesligar: async (sinal) => {
+        const contexto = await rpcAba.chamar<ContextoApp>("contexto");
+        if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+      },
     });
     // Criada aqui, dentro do try e depois da conexão, e não no topo do módulo: sem `chrome.storage` (contexto
     // invalidado, permissão) o erro cai no catch, que abre o diálogo com a mensagem e o pedido de fechar à aba.

@@ -13,7 +13,7 @@
  * `vendor/ferramentas-pdf/pdfjs/`, copiado pelo build de lá.
  */
 
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { copyFile, mkdir, rm, readdir, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { blindarPastas } from "../ferramentas-pdf/sem-codigo-remoto.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(process.env.SEI_PRO_DIST ?? join(AQUI, "..", "dist"));
+const { build, dist: DIST } = receitaDoModulo(import.meta.url);
 const SAIDA_PAINEL = join(DIST, "js", "agente");
 const SAIDA_ESTUDIO = join(DIST, "js", "estudio");
 

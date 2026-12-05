@@ -34,6 +34,28 @@ function traduzirMudancas(m: Record<string, chrome.storage.StorageChange>): Muda
   return saida;
 }
 
+export function contextoDaExtensaoInvalidado(erro: unknown): boolean {
+  return erro instanceof Error && /^Extension context invalidated\.?$/i.test(erro.message);
+}
+
+/** A remoção é idempotente, inclusive se a extensão foi atualizada com a aba aberta. */
+export function ouvirMudancasDoChrome(ouvinte: (mudancas: Record<string, chrome.storage.StorageChange>, area: string) => void): () => void {
+  const storage = globalThis.chrome?.storage;
+  if (!storage) throw new Error("Extension context invalidated.");
+  const evento = storage.onChanged;
+  evento.addListener(ouvinte);
+  let inscrito = true;
+  return () => {
+    if (!inscrito) return;
+    inscrito = false;
+    try {
+      evento.removeListener(ouvinte);
+    } catch (erro) {
+      if (!contextoDaExtensaoInvalidado(erro)) throw erro;
+    }
+  };
+}
+
 export function areaChrome(area: chrome.storage.StorageArea, nome: "local" | "sync" | "session"): Area {
   return {
     obter: async (chaves = null) => (await area.get(chaves)) as Record<string, unknown>,
@@ -50,21 +72,14 @@ export function areaChrome(area: chrome.storage.StorageArea, nome: "local" | "sy
         ? async () => await (area as unknown as { getKeys(): Promise<string[]> }).getKeys()
         : undefined,
     aoMudar(cb) {
-      const ouvinte = (m: Record<string, chrome.storage.StorageChange>, n: string) => {
-        if (n === nome) cb(traduzirMudancas(m));
-      };
       try {
-        chrome.storage.onChanged.addListener(ouvinte);
-      } catch {
-        /* contexto da extensao invalidado */
+        return ouvirMudancasDoChrome((m, n) => {
+          if (n === nome) cb(traduzirMudancas(m));
+        });
+      } catch (erro) {
+        if (!contextoDaExtensaoInvalidado(erro)) throw erro;
+        return () => {};
       }
-      return () => {
-        try {
-          chrome.storage.onChanged.removeListener(ouvinte);
-        } catch {
-          /* contexto da extensao invalidado */
-        }
-      };
     },
   };
 }

@@ -89,7 +89,10 @@ async function iniciarModal(): Promise<void> {
     aplicarTemaDoContexto(html, ctx);
     const rpcAba = rpc;
     acompanharTemaDoPainel(document, {
-      aoDesligar: async () => aplicarTemaDoContexto(html, await rpcAba.chamar<ContextoApp>("contexto")),
+      aoDesligar: async (sinal) => {
+        const contexto = await rpcAba.chamar<ContextoApp>("contexto");
+        if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+      },
     });
     const area = areaChrome(chrome.storage.local, "local");
     const escopo = `${ctx.host}|${ctx.login}`;

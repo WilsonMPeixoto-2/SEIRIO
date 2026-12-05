@@ -84,10 +84,10 @@ async function iniciarEmbutido(conectar: Promise<Rpc>): Promise<void> {
   // Painel abaixo da lista: segue o SEI (modo noturno do SEI Pro e a cor da barra do sistema).
   aplicarTemaProjetos(ctx);
   acompanharTemaDoPainel(document, {
-    aoDesligar: async () => {
+    aoDesligar: async (sinal) => {
       const contexto = await rpc.chamar<ContextoProjetos>("contexto");
       // O pedido ao SEI pode terminar depois que o usuario religou o Estilo Avancado.
-      if (!html.style.getPropertyValue("--spro-destaque")) aplicarTemaProjetos(contexto);
+      if (!sinal.aborted) aplicarTemaProjetos(contexto);
     },
   });
   const altura = observarAltura(rpc);

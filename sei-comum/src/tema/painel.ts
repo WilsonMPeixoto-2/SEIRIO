@@ -1,3 +1,4 @@
+import { contextoDaExtensaoInvalidado, ouvirMudancasDoChrome } from "../armazenamento/area";
 import { CHAVE_TEMA, type ConfigTema, esquemaResolvido, normalizarConfig } from "./config";
 import { derivarBarra, FUNDOS } from "./paleta";
 import { camadasDoTom, superficiesDoFundo } from "./tokens";
@@ -41,7 +42,7 @@ export interface OpcoesTemaPainel {
    * confiável (o contexto era o do estilo), então o painel pede o contexto atual à página.
    * Sem isto, o painel volta ao que tinha ao ligar o acompanhamento.
    */
-  aoDesligar?: () => void | Promise<void>;
+  aoDesligar?: (sinal: AbortSignal) => void | Promise<void>;
 }
 
 /** O tema que o contexto da aba descreve: claro/escuro do SEI e a cor da barra. */
@@ -58,21 +59,61 @@ export function aplicarTemaDoContexto(raiz: HTMLElement, ctx: { temaEscuro: bool
 
 export function acompanharTemaEstilo2(doc: Document, deps: DepsTemaPainel, opcoes: OpcoesTemaPainel = {}): () => void {
   const raiz = doc.documentElement;
+  const estilo = raiz.style;
+  const prioridade = (p: string) => typeof estilo.getPropertyPriority === "function" ? estilo.getPropertyPriority(p) : "";
   const original = {
     tema: raiz.dataset.tema,
-    props: PROPRIEDADES.map((p) => raiz.style.getPropertyValue(p)),
+    props: PROPRIEDADES.map((p) => [estilo.getPropertyValue(p), prioridade(p)] as const),
   };
   let cfg: ConfigTema | null = null;
   let parado = false;
   let aplicadoAntes = false;
+  let mudou = false;
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  let retorno: AbortController | undefined;
+  const sair: (() => void)[] = [];
 
   const restaurar = () => {
     if (original.tema === undefined) delete raiz.dataset.tema;
     else raiz.dataset.tema = original.tema;
     PROPRIEDADES.forEach((p, i) => {
-      if (original.props[i]) raiz.style.setProperty(p, original.props[i] as string);
+      const [valor, prioridade] = original.props[i]!;
+      if (valor) raiz.style.setProperty(p, valor, prioridade);
       else raiz.style.removeProperty(p);
     });
+  };
+
+  const cancelarRetorno = () => {
+    clearTimeout(espera);
+    retorno?.abort();
+  };
+
+  const parar = () => {
+    if (parado) return;
+    parado = true;
+    cancelarRetorno();
+    const erros: unknown[] = [];
+    for (const desligar of sair) {
+      try {
+        desligar();
+      } catch (erro) {
+        if (!contextoDaExtensaoInvalidado(erro)) erros.push(erro);
+      }
+    }
+    restaurar();
+    if (erros.length) throw new AggregateError(erros, "Falha ao desinscrever o tema do painel");
+  };
+
+  const tratarFalha = (erro: unknown) => {
+    if (contextoDaExtensaoInvalidado(erro)) {
+      try {
+        parar();
+      } catch (falhaAoParar) {
+        console.error("[SEI Pro] tema do painel:", falhaAoParar);
+      }
+    } else {
+      console.error("[SEI Pro] tema do painel:", erro);
+    }
   };
 
   const aplicar = () => {
@@ -82,13 +123,21 @@ export function acompanharTemaEstilo2(doc: Document, deps: DepsTemaPainel, opcoe
         // Tira o que este módulo pôs e deixa a página dizer o que vale agora (ela atualiza o contexto na hora).
         for (const p of PROPRIEDADES) raiz.style.removeProperty(p);
         const refazer = opcoes.aoDesligar;
-        setTimeout(() => {
-          if (!parado) void Promise.resolve(refazer()).catch(() => {});
+        cancelarRetorno();
+        const controle = new AbortController();
+        retorno = controle;
+        espera = setTimeout(() => {
+          void Promise.resolve().then(() => {
+            if (!controle.signal.aborted) return refazer(controle.signal);
+          }).catch((erro) => {
+            if (!controle.signal.aborted) tratarFalha(erro);
+          });
         }, 300);
-      } else restaurar();
+      } else if (!retorno || retorno.signal.aborted) restaurar();
       aplicadoAntes = false;
       return;
     }
+    cancelarRetorno();
     aplicadoAntes = true;
     const esquema = esquemaResolvido(cfg, deps.sistemaEscuro());
     raiz.dataset.tema = esquema;
@@ -103,26 +152,27 @@ export function acompanharTemaEstilo2(doc: Document, deps: DepsTemaPainel, opcoe
     raiz.style.setProperty("--spro-destaque-texto", TEXTO_DO_DESTAQUE[esquema]);
   };
 
-  const sair = [
-    deps.aoMudar((v) => {
+  try {
+    sair.push(deps.aoMudar((v) => {
+      mudou = true;
       cfg = normalizarConfig(v);
       aplicar();
-    }),
-    deps.aoMudarSistema(aplicar),
-  ];
-  void deps
-    .ler()
+    }));
+    sair.push(deps.aoMudarSistema(aplicar));
+  } catch (erro) {
+    parar();
+    if (!contextoDaExtensaoInvalidado(erro)) throw erro;
+    return parar;
+  }
+
+  void Promise.resolve().then(deps.ler)
     .then((v) => {
+      if (mudou || parado) return;
       cfg = normalizarConfig(v);
       aplicar();
     })
-    .catch(() => {});
-
-  return () => {
-    parado = true;
-    for (const f of sair) f();
-    restaurar();
-  };
+    .catch(tratarFalha);
+  return parar;
 }
 
 /** As dependências reais (chrome.storage.sync e matchMedia) para as páginas da extensão. */
@@ -134,8 +184,7 @@ export function depsDoNavegador(chave: string): DepsTemaPainel {
       const f = (m: Record<string, chrome.storage.StorageChange>, area: string) => {
         if (area === "sync" && m[chave]) cb(m[chave].newValue);
       };
-      chrome.storage.onChanged.addListener(f);
-      return () => chrome.storage.onChanged.removeListener(f);
+      return ouvirMudancasDoChrome(f);
     },
     sistemaEscuro: () => consulta?.matches ?? false,
     aoMudarSistema: (cb) => {

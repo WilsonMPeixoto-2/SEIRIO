@@ -218,7 +218,10 @@ async function iniciarModal(): Promise<void> {
     }
     const rpcAba = rpc;
     acompanharTemaDoPainel(document, {
-      aoDesligar: async () => aplicarTemaDoContexto(html, await rpcAba.chamar<ContextoHistorico>("contexto")),
+      aoDesligar: async (sinal) => {
+        const contexto = await rpcAba.chamar<ContextoHistorico>("contexto");
+        if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+      },
     });
     const area = areaChrome(chrome.storage.local, "local");
     app = new AppHistorico(raiz, {

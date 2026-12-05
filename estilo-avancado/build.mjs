@@ -7,14 +7,14 @@
  *
  * CSS importado no codigo entra como texto (loader "text").
  */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(AQUI, "..", "dist");
+const { build, dist: DIST } = receitaDoModulo(import.meta.url);
 
 const comum = {
   bundle: true,

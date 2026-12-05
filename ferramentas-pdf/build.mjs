@@ -20,7 +20,7 @@
  * 7,8 MB e o `ocrDisponivel()` ja recusa navegador sem SIMD com mensagem.
  */
 
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { blindarPastas } from "./sem-codigo-remoto.mjs";
 import { cp, mkdir, rm, stat, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -28,7 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const RAIZ_EXT = resolve(process.env.SEI_PRO_DIST ?? join(AQUI, "..", "dist"));
+const { build, dist: RAIZ_EXT } = receitaDoModulo(import.meta.url);
 const VENDOR = join(RAIZ_EXT, "vendor", "ferramentas-pdf");
 const SAIDA_JS = join(RAIZ_EXT, "js", "ferramentas-pdf");
 

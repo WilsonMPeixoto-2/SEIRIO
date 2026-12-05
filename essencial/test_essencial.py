@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.8', '1.4.6 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.9', '1.4.7 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -67,9 +67,6 @@ class TestAssembly(unittest.TestCase):
 
     @unittest.skipUnless(ATUALIZADO, 'Bundles recompilados no modo atualizado')
     def test_storage_modules_are_rebuilt_and_shipped(self):
-        from assemble import ATUALIZACAO_BUILD_PATHS
-        from rebuild import MODULES
-        self.assertTrue({'favoritos', 'historico', 'demandas'}.issubset(MODULES))
         expected = (
             'js/init_favoritos.js',
             'js/favoritos/app.js',
@@ -92,13 +89,46 @@ class TestAssembly(unittest.TestCase):
             'css/demandas.css',
         )
         for rel in expected:
-            self.assertIn(rel, ATUALIZACAO_BUILD_PATHS)
             self.assertTrue((ROOT / rel).is_file(), rel)
         # A proteção está no código compilado, não apenas no adaptador fonte.
         for rel in ('js/init_favoritos.js', 'js/init_historico.js', 'js/demandas/pagina.js', 'js/demandas/app.js'):
             code = (ROOT / rel).read_text(encoding='utf-8')
-            for method in ('addListener', 'removeListener'):
-                self.assertRegex(code, rf'try\{{[^{{}}]*chrome\.storage\.onChanged\.{method}\([^{{}}]*\)\}}catch', rel)
+            self.assertIn('Extension context invalidated', code, rel)
+            self.assertRegex(code, r'try\{[^{}]*\.removeListener\([^{}]*\)\}catch', rel)
+
+    @unittest.skipUnless(ATUALIZADO and os.environ.get('SEI_ESSENCIAL_BUILD'), 'Requer o inventário recompilado')
+    def test_inventory_detects_missing_or_stale_shared_bundle(self):
+        import zipfile
+        from assemble import read_build_inventory, verify_build
+
+        inventory = read_build_inventory(os.environ['SEI_ESSENCIAL_BUILD'])
+        verify_build(ROOT, inventory)
+        area = 'sei-comum/src/armazenamento/area.ts'
+        tema = 'sei-comum/src/tema/painel.ts'
+        for path, dependency in {
+            'js/init_processo_arvore.js': area,
+            'js/init_processo_capa.js': area,
+            'js/acoes-lote/app.js': tema,
+            'js/documentos-lote/app.js': tema,
+            'js/processos-lote/app.js': tema,
+            'js/link-permanente/app.js': tema,
+            'js/comparador/app.js': tema,
+        }.items():
+            self.assertIn(dependency, inventory[path]['inputs'], path)
+
+        path = 'js/acoes-lote/app.js'
+        base = pathlib.Path(__file__).resolve().parents[1] / 'sei-pro-rio-5.0.5.zip'
+        with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(base) as archive:
+            target = pathlib.Path(temp) / path
+            target.parent.mkdir(parents=True)
+            expected = {path: inventory[path]}
+            with self.assertRaisesRegex(ValueError, re.escape(path)):
+                verify_build(temp, expected)
+            target.write_bytes(archive.read(path))
+            with self.assertRaisesRegex(ValueError, re.escape(path)):
+                verify_build(temp, expected)
+            target.write_bytes((ROOT / path).read_bytes())
+            verify_build(temp, expected)
 
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
@@ -741,7 +771,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.6')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.7')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>

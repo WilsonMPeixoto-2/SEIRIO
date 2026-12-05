@@ -11,10 +11,57 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ouvirAlarmesDasRotinas } from "../src/painel/conexao-rotinas";
 import { checar, secao } from "./util";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FONTE = readFileSync(join(AQUI, "..", "..", "dist", "background.js"), "utf8");
+
+function verificarConexaoDoPainel(): void {
+  secao("painel: restaura a porta de alarmes após navegação");
+  const descricao = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  const pagina = new EventTarget();
+  const portas: Array<{ receber: (m: unknown) => void; perder: () => void; fechada: boolean }> = [];
+  let executadas = 0;
+  let leiturasDeErro = 0;
+  const transicao = (tipo: string) => Object.assign(new Event(tipo), { persisted: true });
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: {
+    runtime: {
+      get lastError() { leiturasDeErro++; return { message: "Porta encerrada" }; },
+      connect: () => {
+        const porta = { receber: (_: unknown) => {}, perder: () => {}, fechada: false };
+        portas.push(porta);
+        return {
+          onMessage: { addListener: (f: typeof porta.receber) => { porta.receber = f; } },
+          onDisconnect: { addListener: (f: typeof porta.perder) => { porta.perder = f; } },
+          disconnect: () => { porta.fechada = true; },
+        };
+      },
+    },
+  } });
+  try {
+    const parar = ouvirAlarmesDasRotinas(() => { executadas++; }, pagina as unknown as Window);
+    const alarme = { tipo: "rodarRotinas" };
+    portas[0]!.receber(alarme);
+    pagina.dispatchEvent(transicao("pagehide"));
+    pagina.dispatchEvent(transicao("pageshow"));
+    pagina.dispatchEvent(transicao("pageshow"));
+    portas[0]!.receber(alarme);
+    portas[0]!.perder();
+    portas[1]!.receber(alarme);
+    checar("página restaurada conecta uma vez e ignora a porta anterior", portas.length === 2 && portas[0]!.fechada && executadas === 2);
+    portas[1]!.perder();
+    pagina.dispatchEvent(new Event("focus"));
+    portas[2]!.receber(alarme);
+    checar("consome lastError e reconecta após perder o worker", leiturasDeErro === 2 && executadas === 3);
+    parar();
+    pagina.dispatchEvent(new Event("focus"));
+    checar("parar fecha a porta atual e retira os ouvintes", portas[2]!.fechada && portas.length === 3);
+  } finally {
+    if (descricao) Object.defineProperty(globalThis, "chrome", descricao);
+    else Reflect.deleteProperty(globalThis, "chrome");
+  }
+}
 
 interface Ouvintes {
   instalado: Array<(d: unknown) => void>;
@@ -82,6 +129,7 @@ function carregar(rotinas: unknown[], opcoes: Opcoes = {}) {
 }
 
 export async function verificarBackground(): Promise<void> {
+  verificarConexaoDoPainel();
   secao("background: carrega e registra os ouvintes");
   const base = carregar([]);
   checar("o arquivo roda sem lancar", base.tipo === "object");

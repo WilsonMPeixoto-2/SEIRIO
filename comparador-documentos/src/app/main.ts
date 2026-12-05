@@ -63,7 +63,12 @@ async function iniciarModal(): Promise<void> {
     // Segue o SEI (modo noturno do SEI Pro e cor da barra).
     const html = document.documentElement;
     aplicarTemaDoContexto(html, await tema());
-    acompanharTemaDoPainel(document, { aoDesligar: async () => aplicarTemaDoContexto(html, await tema()) });
+    acompanharTemaDoPainel(document, {
+      aoDesligar: async (sinal) => {
+        const contexto = await tema();
+        if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+      },
+    });
     app = new AppComparador(raiz, {
       rpc,
       comparador: criarComparador(chrome.runtime.getURL("js/comparador/worker.js")),

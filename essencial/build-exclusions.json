@@ -1,0 +1,14 @@
+{
+  "js/editor/pagina.js": {
+    "sha256": "7c6bbce1d9285004fa8e2dd271dfeec73ee21597cdd55707b19778ca9b1ae068",
+    "reason": "Mundo da página do editor. A saída difere da 1.4.6 e requer avaliação própria de compatibilidade com o editor municipal."
+  },
+  "js/init_modelo_limpo.js": {
+    "sha256": "45ffc1eaaf78e5f7905274f4890c049160ea8c96b7e9e80930383c5bea2ab7f1",
+    "reason": "Entrada do Modelo Limpo com divergência anterior ao lote. Substituição depende de regressão própria no fluxo de modelos de documento."
+  },
+  "js/sei-nucleo.js": {
+    "sha256": "246263423290962b5a73ebdfbc860dd56fd6e00837aaa75805f6dc1f09012041",
+    "reason": "IIFE legado sem referência identificada no instalador 1.4.6. Os consumidores atuais empacotam os imports do fonte nos próprios módulos."
+  }
+}
