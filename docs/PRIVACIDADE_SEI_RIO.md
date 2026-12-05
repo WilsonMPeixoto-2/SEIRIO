@@ -1,0 +1,70 @@
+# Privacidade e permissões do SEIRIO
+
+**Última atualização:** 05/12/2026 (Brasília)  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.4.9** (`3.9.5.11`) e **SEIRIO Login (Acesso Legível) 1.3.1**  
+**Página pública da política (URL para a Chrome Web Store):** https://sei-rio-extensoes.vercel.app/privacidade.html
+
+O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
+
+---
+
+## 1. SEIRIO Login (Acesso Legível 1.3.1)
+
+- **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
+- **Permissões declaradas:** **nenhuma** (`permissions: []`, sem `host_permissions`, sem `storage`, sem `background`).
+- **O que faz:** converte o campo mascarado de senha do SIP em `<input type="password">` nativo, adiciona o botão de mostrar/ocultar senha, aviso de Caps Lock e botão opcional de ampliação visual do CAPTCHA.
+- **Dados:** não lê, não armazena e não transmite credenciais, cookies ou dados pessoais para lugar algum. O gerenciador de senhas do Chrome continua responsável por salvar/preencher credenciais, e o envio ocorre exclusivamente pelo formulário nativo do SEI.Rio.
+
+---
+
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.4.9)
+
+- **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
+- **Permissões obrigatórias do manifesto:**
+
+| Permissão | Finalidade técnica exata |
+| --- | --- |
+| `storage` | Salvar preferências de aparência, módulos ativos, favoritos, histórico, projetos, demandas, rascunhos locais e (se configurado) a chave de IA exclusivamente no armazenamento local do navegador (`chrome.storage.local` / `sync` / `session`). |
+| `sidePanel` | Exibir o painel lateral integrado da extensão (Favoritos, Histórico, Projetos, Demandas e Assistente de IA). |
+| `alarms` | Agendar verificações locais periódicas e rotinas configuradas pelo usuário no painel lateral. |
+
+- **Permissões opcionais (solicitadas apenas sob clique explícito do usuário):**
+
+| Permissão opcional | Finalidade técnica exata |
+| --- | --- |
+| `notifications` | Exibir notificações locais do navegador para o **Aviso de Atribuição** (quando um processo é atribuído ao usuário) ou término/pendência de rotinas do Assistente de IA. |
+| `idle` | Usada exclusivamente pelo **Aviso de Atribuição** (`aviso-atribuicao`) para detectar se o usuário está ativo antes de recarregar automaticamente a tela de Controle de Processos (evita recarregar enquanto o computador está ocioso). |
+| `downloads` | Permitir salvar arquivos processados localmente (como PDFs organizados/exportados ou anexos solicitados ao Assistente) diretamente na pasta de Downloads. |
+| `optional_host_permissions` (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) | Autorizar pontualmente, sob clique do usuário, a comunicação direta do navegador com provedores de IA externos ou conectores locais (MCP/Ollama) escolhidos explicitamente pelo servidor público. |
+
+### Armazenamento e segurança de credenciais
+
+- **Chaves de API de IA:** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem, nunca gravadas no `localStorage` da página do SEI e nunca impressas no console).
+- **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.
+- **Processamento de PDF e OCR:** executado **100% localmente** no navegador via PDF.js, pdf-lib e Tesseract.js (WASM empacotado, sem envio de PDFs a servidores externos).
+
+### Recursos opcionais com comunicação externa
+
+Os recursos abaixo ficam **desligados ou inativos** até ação explícita do usuário:
+
+1. **Assistente de IA (opcional):** envia apenas o conteúdo selecionado ou solicitado pelo usuário diretamente ao provedor configurado (OpenRouter, Gemini, OpenAI ou servidor compatível/local). **Atenção institucional:** antes de enviar textos de processos a serviços externos de IA, verifique as normas de sigilo e LGPD da Prefeitura do Rio de Janeiro.
+2. **Legística / Link Legis (opcional, herdado do SEI Pro):** quando acionado, consulta `legis.seipro.app` apenas com tipo/número/ano ou termos de norma pública. Nunca envia o texto integral do processo.
+3. **Integrações opcionais de planilhas/skills (opcional):** somente quando configuradas pelo usuário (ex.: pasta pública no GitHub para skills da equipe).
+
+---
+
+## 3. Compromissos (LGPD e Chrome Web Store)
+
+- Não vendemos, não alugamos e não transferimos dados de usuários a terceiros.
+- Não utilizamos dados do SEI para publicidade, perfilamento, análise comportamental ou determinação de crédito.
+- O código-fonte integral, reproduzível e auditável de todas as versões é público sob **GNU AGPL-3.0**.
+
+## 4. Contato e suporte
+
+Para dúvidas sobre privacidade, relatos de falhas ou solicitações de revisão técnica:
+- **Repositório e issues:** https://github.com/WilsonMPeixoto-2/SEIRIO/issues
+- **Pull requests e documentação:** https://github.com/WilsonMPeixoto-2/SEIRIO
+- **Central pública:** https://sei-rio-extensoes.vercel.app/
+- **Política de referência do projeto original (SEI Pro):** https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/PRIVACY_POLICY.md
+
+Ao relatar falhas, utilize sempre exemplos fictícios ou capturas com dados institucionais e pessoais ocultados.
