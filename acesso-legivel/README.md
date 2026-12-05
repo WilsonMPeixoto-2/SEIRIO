@@ -17,9 +17,11 @@ A extensão atua na página `https://prefeitura.sei.rio/sip/login.php`, inclusiv
 
 ## Código e montagem
 
-O módulo de login é compartilhado com o [SEI.RIO Essencial](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/sei-rio-essencial-1-4/essencial/overlay). Os termos da AGPL-3.0 e o aviso ISC dos ícones Lucide acompanham o instalador. [Código-fonte do Acesso Legível](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-1-3/acesso-legivel)
+O SEIRIO Login 1.3.0 distribui separadamente o módulo de acesso municipal, compartilhado com o SEIRIO Plus. A versão modificada foi publicada em 04/12/2026 (Brasília) sob a **GNU AGPL-3.0**, com o aviso ISC dos ícones Lucide. A adaptação integra o SEIRIO, derivado do SEI Pro Lab de Pedro Soares e colaboradores. Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
 
-Na raiz do repositório, use Python 3.14.10.
+[Baixar fonte completa da 1.3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.0.zip) · [Montador e manifesto na tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/acesso-legivel) · [Módulo de login na mesma tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/essencial/overlay) · [Créditos](../CREDITOS.md) · [Licença](../LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/LICENCA-E-FONTES.md)
+
+Na raiz da tag `acesso-legivel-v1.3.0` (`4047e48480301cfacd067ccaefdf410fda17fe45`), use Python 3.14.10.
 
 ```sh
 python acesso-legivel/assemble.py --zip SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip
