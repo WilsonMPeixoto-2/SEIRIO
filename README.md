@@ -1,3 +1,5 @@
+> Este README preserva a documentação do **SEI Pro** de Pedro Soares e colaboradores, projeto de origem do SEIRIO. Para a adaptação municipal, consulte o [guia da central do SEIRIO](./site/README.md). [Créditos](./CREDITOS.md) · [Licença](./LICENSE.txt) · [Fontes por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/LICENCA-E-FONTES.md)
+
 # Bem vindo ao SEI Pro ![SEI Pro](/img/icon-32.png)
 
 **SEI Pro!** adiciona ao [Sistema Eletrônico de Informações (SEI)](https://softwarepublico.gov.br/social/sei) diversas funções avançadas na página inicial e no editor de textos:
