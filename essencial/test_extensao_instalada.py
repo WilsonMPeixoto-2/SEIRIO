@@ -411,6 +411,12 @@ class InstalledExtension(unittest.TestCase):
                     pairs = self.page.evaluate(measure)
                     self.assertEqual(len(pairs),11)
                     self.assertEqual([(key,round(r,3)) for key,r in pairs if r < 4.5], [])
+            # Mesmo com os dois temas aprovados, interpolar o texto e o fundo
+            # pode tornar a ação ilegível por alguns quadros durante a troca.
+            transitions = self.page.locator('#prova-remover').evaluate(
+                "el => getComputedStyle(el).transitionProperty.split(', ')"
+            )
+            self.assertTrue({'all', 'background', 'background-color', 'color'}.isdisjoint(transitions), transitions)
             self.assertEqual(self.errors, [])
         finally:
             self.page.evaluate('''async previous => {
