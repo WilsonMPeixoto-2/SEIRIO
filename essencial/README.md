@@ -39,7 +39,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no quadro de vi
 
 O modo `--atualizado` copia os sete arquivos municipais diretamente de `essencial/overlay/`, sem reler o ZIP 1.3. O arquivo legado permanece disponível para reproduzir as edições históricas.
 
-O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md)
+O SEIRIO Plus 1.4.8 é uma versão modificada do SEI Pro Lab para o SEI.Rio, publicada em 04/12/2026 (Brasília) sob a **GNU AGPL-3.0**. O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), melhorias selecionadas da 3.9.6 e as personalizações do SEIRIO. Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
+
+[Baixar fonte e montagem da 1.4.8](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4.8) · [Créditos](../CREDITOS.md) · [Licença](../LICENSE.txt) · [Origem e avisos por versão](../docs/LICENCA-E-FONTES.md)
 
 O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A CI da 1.4.8 aprovou 25 regressões, 10 testes com a extensão instalada, 351 combinações de contraste e 28 suítes. A validação em sessão institucional permanece como próxima etapa. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47468957028)
 

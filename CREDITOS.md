@@ -1,17 +1,24 @@
-# [![Home](./img/home.png)](./) |  SEI Pro ![Icone](./img/icon-32.png)
+# Créditos do SEIRIO
 
-## Créditos
+## Projeto original
 
-### Projeto original
+O **SEI Pro** é criado e mantido por **Pedro Soares** e colaboradores. O SEIRIO é uma adaptação independente para o SEI.Rio a partir do **SEI Pro Lab**. A autoria original e os avisos aplicáveis permanecem vinculados ao código herdado.
 
-O **SEI Pro** é criado e mantido por **Pedro Soares** e colaboradores, em
-[github.com/SEI-Pro/sei-pro](https://github.com/SEI-Pro/sei-pro), sob a licença
-[AGPL-3.0](./LICENSE.txt). Todo o resto da extensão, as funções, a documentação e a identidade visual, é
-desse projeto.
+Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
+
+[Projeto original](https://github.com/SEI-Pro/sei-pro) · [Histórico de contribuições](https://github.com/SEI-Pro/sei-pro/graphs/contributors) · [GNU AGPL-3.0](./LICENSE.txt)
+
+## Adaptação municipal
+
+O SEIRIO Plus reúne o código herdado, a base municipal e as personalizações do projeto SEIRIO. Entre as mudanças locais estão ajustes de contraste e legibilidade, a adaptação da tela de acesso e a configuração do catálogo de IA. O SEIRIO Login distribui separadamente o módulo de acesso municipal compartilhado com o Plus.
+
+As versões modificadas **Plus 1.4.8** e **Login 1.3.0** foram publicadas em **04/12/2026** (Brasília), sob a **GNU Affero General Public License, versão 3 (AGPL-3.0)**. Os ícones Lucide têm aviso ISC próprio. [Origem, avisos e fontes por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/LICENCA-E-FONTES.md)
+
+O Plus também incorpora a correção da quebra de rótulos do menu, de **adrianocortezz**, e a correção da aparência da impressão, de **Pedro Soares**, aproveitadas do SEI Pro 3.9.6 na edição municipal 1.4.5. [Menu lateral](https://github.com/SEI-Pro/sei-pro/commit/df30125dc) · [Impressão](https://github.com/SEI-Pro/sei-pro/commit/bf75f425c)
 
 ### Contribuição do IPPLAM (Maringá/PR)
 
-As funções abaixo foram desenvolvidas por **Bruno Albuquerque**, do **IPPLAM, Instituto de Pesquisa e
+As contribuições abaixo foram desenvolvidas por **Bruno Albuquerque**, do **IPPLAM, Instituto de Pesquisa e
 Planejamento Urbano de Maringá**, autarquia municipal vinculada ao Poder Executivo do **Município de
 Maringá (PMM, Prefeitura do Município de Maringá)**. Elas foram feitas para o uso diário do SEI 5.0.5 do
 município e são oferecidas ao projeto original, para serem incorporadas às versões oficiais se o

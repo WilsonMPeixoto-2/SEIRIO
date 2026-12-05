@@ -6,8 +6,8 @@ Projeto independente de código aberto com duas extensões para usar o SEI.Rio d
 
 | Edição | Para quem | Versão disponível |
 | --- | --- | --- |
-| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8) |
-| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.0) |
+| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8_FONTE_TESTES.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8) |
+| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.0) |
 
 Escolha uma das edições. O Plus já inclui os recursos de login. No Chrome, os pacotes publicados aparecem como **SEI.RIO Essencial** e **SEI.RIO — Acesso Legível**. [Central pública de downloads](https://sei-rio-extensoes.vercel.app/)
 
@@ -45,4 +45,8 @@ Ao registrar uma falha na homologação, inclua a versão da extensão, o Chrome
 
 ## Autoria e licença
 
-O SEIRIO deriva do **SEI Pro Lab**, criado por Pedro Soares e colaboradores. Os créditos do projeto original e a licença AGPL-3.0 acompanham a distribuição. [Projeto original](https://github.com/SEI-Pro/sei-pro) · [Créditos](./CREDITOS.md) · [Licença](./LICENSE.txt)
+O SEIRIO é uma adaptação independente do **SEI Pro Lab**, criado por **Pedro Soares** e colaboradores. As edições municipais contribuíram com ajustes de acessibilidade e de compatibilidade com o SEI.Rio. As versões modificadas **Plus 1.4.8** e **Login 1.3.0** foram publicadas em **04/12/2026** (Brasília), sob a **GNU AGPL-3.0**.
+
+Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
+
+[Projeto original](https://github.com/SEI-Pro/sei-pro) · [Créditos e contribuições](./CREDITOS.md) · [Licença integral](./LICENSE.txt) · [Origem, avisos e fontes por versão](./docs/LICENCA-E-FONTES.md)
