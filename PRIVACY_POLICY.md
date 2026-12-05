@@ -1,5 +1,7 @@
 # Política de Privacidade — SEI Pro ![SEI Pro](/img/icon-32.png)
 
+> Esta é a política de referência do SEI Pro original. Para os pacotes Essencial e Login deste repositório, consulte [Privacidade e permissões das extensões SEI.RIO](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md).
+
 **Versão:** 3.7  
 **Data de Vigência:** 18 de novembro de 2026  
 **Última Atualização:** 18 de novembro de 2026
