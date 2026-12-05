@@ -54,3 +54,9 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 ## Publicação e verificação
 
 A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. Faça a atualização dos links de download junto com a versão, o estágio de validação e as referências de testes. [Código da central](https://github.com/WilsonMPeixoto-2/sei-pro/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
+
+### Verificação em 05/12/2026
+
+- O README municipal foi renderizado na página inicial do GitHub após o [commit `cbf5d59`](https://github.com/WilsonMPeixoto-2/sei-pro/commit/cbf5d59950d4c804d009ebe4290e80ba99f21535) na branch `master`. O link da central municipal está no README. A seção **Sobre** do repositório exibe a descrição e o site do projeto de origem. A edição desses campos depende de acesso administrativo ao GitHub.
+- A central foi publicada em produção com o HTML do [commit `a3cb884`](https://github.com/WilsonMPeixoto-2/sei-pro/commit/a3cb884233bf74d15c3064bf9035afb5b46c2827), deploy Vercel `dpl_GJuz5o7zTcuHwmniLttmAv55PmEw`. O endereço público respondeu HTTP 200 e entregou HTML idêntico ao código versionado, SHA-256 `614313001fbb237dc41eca7a14df8c0a4817f9341eeff1197452d3d3e8038dde`. Os downloads e atalhos foram conferidos em Chromium nas larguras de 320, 390 e 1440 pixels.
+- Os ZIPs Plus 1.4.8 e Login 1.3.0 foram baixados pelos endereços apresentados na central e passaram na verificação SHA-256 e de integridade. A evidência de homologação em campo segue pendente para as duas edições. [Central conferida](https://sei-rio-extensoes.vercel.app/)
