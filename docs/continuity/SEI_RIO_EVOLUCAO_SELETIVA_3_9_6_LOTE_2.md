@@ -23,4 +23,4 @@ A [PR #8](https://github.com/WilsonMPeixoto-2/sei-pro/pull/8) foi integrada à b
 - Os dois ZIPs publicados foram baixados e conferidos com `SHA256SUMS.txt`. O ZIP instalável passou na verificação de integridade e tem SHA-256 `66f03e129e66d5a30e12a54195715aa34f78309ec80550998f37aa7de0e731fb`.
 - A publicação repetiu com sucesso 24 regressões, 8 testes da extensão instalada, 351 combinações de contraste, paridade de 37 saídas e verificação de 28 suítes de módulos. A homologação em sessão institucional segue pendente.
 
-O item 1 da [ordem executiva](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#c-ordem-executiva-e-dependências) está concluído no GitHub. O item 2 trata EXT-01, EXT-02 e EXT-03 em uma candidata de manutenção própria. Os demais achados seguem a sequência do roteiro.
+O item 1 da [ordem executiva](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#c-ordem-executiva-e-dependências) está concluído no GitHub. A manutenção do item 2 foi publicada na 1.4.7. Consulte o [fechamento da 1.4.7](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#publicação-estável-da-147) para retomar o projeto a partir de EXT-04.

@@ -1,5 +1,9 @@
 # SEI.RIO Plus — evolução seletiva do SEI Pro 3.9.6
 
+## Estado vigente
+
+A 1.4.7 é a versão estável no GitHub. O roteiro retoma no EXT-04, revisão da disponibilidade e da seleção de modelos do Assistente de IA. [Release 1.4.7](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.7) · [Verificação da publicação](#publicação-estável-da-147)
+
 ## Decisão registrada em 04/12/2026
 
 O usuário orientou preservar o trabalho e as customizações municipais e incorporar apenas melhorias úteis do SEI Pro 3.9.6. A base é o commit municipal integrado `af5b8a4b4ee59c4f073bfc0119560479ca7356b9` (manutenção 1.4.4); o upstream é fonte de melhorias, não de substituição integral do núcleo. Não importar o módulo servidor, o modo IA do servidor nem habilitar Google Docs sem avaliação institucional. Preservar a extensão Login independente e os sete overlays byte a byte; não ampliar permissões. Manter tags/artefatos anteriores e release estável intactos enquanto uma candidata não passar a CI.
@@ -32,9 +36,9 @@ Alterações de código preparadas via revisão dos arquivos versionados; CI da 
 
 ## A. Estado atualizado e prevenção de retrabalho
 
-A fotografia histórica da auditoria (1.4.4 estável, PR #7 em rascunho) não é o estado vigente. Na consulta remota desta revisão:
+A tabela registra o estado encontrado durante a revisão externa de 04/12/2026. Consulte o [estado vigente](#estado-vigente) para retomar o projeto.
 
-| Elemento | Evidência atual |
+| Elemento | Evidência da revisão |
 |---|---|
 | Plus 1.4.4 | Publicação anterior validada; manter como retorno histórico. |
 | Plus 1.4.5 | [Release estável](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.5), commit `e2d9a2b25e255169adc104d46ff9bd43bbcd9ee5`, PR #7 integrada. Publicação em 04/12/2026 13h19 BRT. SHA-256 divulgado do instalador: `e31b29cb94de0331822bbd6d6a9e494f97e04082b800d88a0e6aceb8700eea1c`. |
@@ -126,15 +130,15 @@ Priorizar DOCX local e fiel (tabelas/mesclagem, listas/numeração, estilos, ima
 
 ## C. Ordem executiva e dependências
 
-1. **P0/P1 — estabilizar base e verificar estado:** reler PR #8, preservar commits de terceiros, retarget/reconciliar com a branch estável atual e conferir diff real; não integrar automaticamente a branch antiga. Executar CI completa do commit/merge candidato efetivo. Registrar resultados, hash do artefato e aceite; sem repetir testes já válidos do mesmo SHA sem motivo. A homologação institucional é transversal e condição de distribuição ampla, não impedimento para engenharia isolada.
-2. **P1 — manutenção residual:** EXT-01/02/03 em lote isolado, com inventário automatizado de dependências, sem misturar incorporação de muitas features. Corrigir EXT-04 reaproveitando catálogo atual, preferencialmente em PR própria.
+1. **Base 1.4.6 publicada e verificada.** O fechamento da PR #8 e os hashes estão no [registro da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026).
+2. **Manutenção estrutural 1.4.7 publicada e verificada.** EXT-01, EXT-02 e EXT-03 estão no [registro da manutenção](#publicação-estável-da-147). A próxima frente é EXT-04, em PR própria, reaproveitando o catálogo de modelos existente.
 3. **P1 — trilha Login paralela:** obter código local sanitizado e realizar EXT-05; produzir candidato que preserve login nativo e minimize acesso. Comparar também com o módulo incluído no Plus, sem mudar simultaneamente os dois instaladores sem testes.
 4. **P0 antes de distribuição ampla — perfil de publicação e privacidade:** EXT-06/07/08; manter compatibilidade, comprovar permissões e preparar páginas. Atualizar site para a versão já publicada e verificada escolhida como referência de teste, sem anunciar homologação que não ocorreu. Verificar HTTP, ZIP e hash, navegação/responsividade, documentação e rollback; não confundir deploy READY com teste de download. Separar versão disponível de recomendação institucional.
 5. **P2 — melhorias seletivas:** EXT-09 em lotes independentes e com critérios acima. Testar no navegador institucional autorizado a versão escolhida para homologação; leitura/navegação e visualização não devem gravar dados. Operações de escrita somente em processos de teste explicitamente autorizados; não usar produção para ensaios destrutivos. Não exigir conclusão de homologação para investigar e desenvolver em branches candidatas; exigir aceite apropriado antes da divulgação ampla.
 
 ### Item 2 — manutenção estrutural (EXT-01 a EXT-03)
 
-A [publicação e a integridade da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026) encerraram o item 1. A manutenção parte da tag `v3.9.5-rio.essencial-1.4.6` (`e8c7730ced203817341d986ae3213e69fc9968da`) e do registro `107ef36dbee148394785721242fb951acd4a628f` na branch estável. A candidata usa a versão 1.4.7, manifesto 3.9.5.9.
+A [publicação e a integridade da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026) encerraram o item 1. A manutenção parte da tag `v3.9.5-rio.essencial-1.4.6` (`e8c7730ced203817341d986ae3213e69fc9968da`) e do registro `107ef36dbee148394785721242fb951acd4a628f` na branch estável. A manutenção usa a versão 1.4.7, manifesto 3.9.5.9.
 
 **EXT-01.** A comparação entre as saídas recompiladas e os ZIPs da base e da 1.4.6 confirmou 23 arquivos nos seis módulos prioritários. Antes das correções de tema, 17 diferiam do pacote publicado e seis já coincidiam.
 
@@ -153,7 +157,25 @@ O inventário gerado em `build/municipal/inventario-build.json` liga cada módul
 
 **EXT-03.** O patch municipal lê `runtime.lastError` na desconexão da porta `agente-vivo`, seguindo a alteração pontual do [upstream](https://github.com/SEI-Pro/sei-pro/commit/584095bb40f48ea017ebd801653f7370c27d1c95). O painel encerra o canal ao sair da página, reabre no retorno do BFCache ou ao ganhar foco depois de perder a conexão e ignora mensagens de portas antigas. A suíte usa duas portas reais da extensão instalada e eventos de navegação controlados. A [documentação do Chrome](https://developer.chrome.com/blog/bfcache-extension-messaging-changes) descreve o fechamento do canal no BFCache.
 
-O próximo marco da candidata é a aprovação do conjunto de testes no GitHub Actions. A validação da instalação em sessão institucional é uma etapa de campo.
+#### Publicação estável da 1.4.7
+
+O usuário autorizou a publicação no GitHub. A [PR #9](https://github.com/WilsonMPeixoto-2/sei-pro/pull/9) foi integrada à branch `sei-rio-essencial-1-4` no commit `b4ed75ada7365332e6288d9c59977a9b44d0ef5e`. A árvore do commit integrado é idêntica à do HEAD `5ca6c7607660185bbd568ab01699a0b6fc7f5f9e`, aprovado nas execuções [de push](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47459020640) e [do PR](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47459076024).
+
+A [execução da branch estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47460481313) concluiu os trabalhos de validação e publicação. A [release pública 1.4.7](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.7) foi publicada em 04/12/2026 às 22h24 (Brasília). A tag aponta para o commit integrado.
+
+| Verificação da versão estável | Resultado |
+|---|---:|
+| Testes de regressão | 25/25 |
+| Testes com a extensão instalada no Chromium | 9/9 |
+| Suítes dos módulos e verificação de tipos | 28/28 |
+| Combinações de contraste | 351/351 |
+| Saídas recompiladas com paridade no ZIP | 175/175 |
+
+Os dois ZIPs públicos passaram na conferência de SHA-256 e de integridade dos arquivos compactados. O SHA-256 do instalador é `6b6d0a6f90dcd52eb4fa9aad4382712e7090413ccc2be52adb2a5a78543f9fff`, igual ao das duas execuções da candidata. O ZIP de código-fonte e testes tem SHA-256 `12ac908551faa49565beef541271c3db379a614683a4f3a9f67e7369b6ab403b`.
+
+A reconexão foi validada com duas portas reais e eventos de retorno controlados. A confirmação em navegação real com BFCache e a homologação em sessão no SEI.Rio permanecem pendentes.
+
+**Retomada do EXT-04.** O seletor já consulta `listarModelos` e mantém a opção salva com o rótulo “(atual)” quando ela está ausente do catálogo. Conferir a escolha inicial, a indicação de indisponibilidade e a persistência da opção escolhida com os cenários previstos no roteiro. [Seletor no commit publicado](https://github.com/WilsonMPeixoto-2/sei-pro/blob/b4ed75ada7365332e6288d9c59977a9b44d0ef5e/agente-ia/src/painel/main.ts#L1224).
 
 ### Matriz de homologação de campo (registro por cenário)
 
