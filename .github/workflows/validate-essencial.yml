@@ -129,7 +129,7 @@ jobs:
   publicar:
     needs: validar-pacote
     if: >-
-      github.repository == 'WilsonMPeixoto-2/sei-pro' &&
+      github.repository_id == '1469452592' &&
       github.ref == 'refs/heads/sei-rio-essencial-1-4' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publicar))
     runs-on: ubuntu-24.04
