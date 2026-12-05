@@ -1,4 +1,4 @@
-# SEI.RIO Essencial 1.4.8
+# SEIRIO Plus — Essencial 1.4.8
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 

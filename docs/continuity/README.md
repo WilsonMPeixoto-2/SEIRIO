@@ -1,4 +1,4 @@
-# Estado atual e desenvolvimento futuro do SEI.RIO
+# Estado atual e desenvolvimento futuro do SEIRIO
 
 Atualizado em 5 de dezembro de 2026. Este índice reúne a versão que pode ser testada, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 

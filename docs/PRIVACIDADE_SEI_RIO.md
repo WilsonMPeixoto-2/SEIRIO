@@ -1,4 +1,4 @@
-# Privacidade e permissões das extensões SEI.RIO
+# Privacidade e permissões do SEIRIO
 
 Informações sobre os pacotes publicados **SEI.RIO Essencial 1.4.8** e **Acesso Legível 1.3.0**, para instalação manual no Chrome. Cada edição tem um manifesto próprio. [Manifesto do Login 1.3.0](https://github.com/WilsonMPeixoto-2/sei-pro/blob/acesso-legivel-v1.3.0/acesso-legivel/manifest.json) · [Pacote e fontes do Essencial 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8)
 
