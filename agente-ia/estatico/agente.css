@@ -22,7 +22,7 @@
   --linha-forte: #ccd2dd;
   --ink: #1a1e27;
   --ink-2: #596072;
-  --ink-3: #868ea0;
+  --ink-3: #576071;
   --ok: #1a7f46;
   --ok-bg: #e8f6ed;
   --erro: #c0392b;
@@ -58,7 +58,7 @@
     --linha-forte: #3d434d;
     --ink: #e6e9ef;
     --ink-2: #a2aab8;
-    --ink-3: #7b8493;
+    --ink-3: #9ca5b4;
     --ok: #7fd39b;
     --ok-bg: #16301f;
     --erro: #f28b82;
@@ -102,7 +102,7 @@ button {
   color: var(--ink);
   padding: 7px 13px;
   font-weight: 500;
-  transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s;
+  transition: border-color .15s, box-shadow .15s, transform .1s;
 }
 button:hover:not(:disabled) { background: var(--superficie-2); border-color: var(--ink-3); }
 button:active:not(:disabled) { transform: translateY(1px); }
@@ -168,7 +168,7 @@ input.switch::after {
   transition: transform .18s;
 }
 input.switch:checked { background: var(--acento); border-color: transparent; }
-input.switch:checked::after { transform: translateX(15px); background: #fff; }
+input.switch:checked::after { transform: translateX(15px); background: var(--acento-txt); }
 
 /* Rolagem discreta. */
 .conversa, .modal-corpo, .menu { scrollbar-width: thin; scrollbar-color: var(--linha-forte) transparent; overscroll-behavior: contain; }

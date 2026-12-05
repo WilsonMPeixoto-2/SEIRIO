@@ -81,7 +81,11 @@ function adaptarElemento(el: Element, estilosOriginais: Map<Element, string | nu
     (el as HTMLElement).style.setProperty(VAR_FUNDO, fundo);
     marcas.push("f");
   }
-  const texto = adaptarCor(corPropria(el, "texto"), "texto", fundo ?? undefined);
+  const fundoHerdado =
+    fundo ??
+    el.parentElement?.closest?.<HTMLElement>(`[${ATRIBUTO_ADAPTADO}~="f"]`)?.style?.getPropertyValue?.(VAR_FUNDO)?.trim() ??
+    undefined;
+  const texto = adaptarCor(corPropria(el, "texto"), "texto", fundoHerdado || undefined);
   if (texto) {
     guardar();
     (el as HTMLElement).style.setProperty(VAR_TEXTO, texto);

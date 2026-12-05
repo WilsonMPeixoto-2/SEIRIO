@@ -121,42 +121,91 @@
         aviso.id = ID_AVISO;
         aviso.setAttribute('role', 'alertdialog');
         aviso.setAttribute('aria-modal', 'true');
+        aviso.setAttribute('aria-labelledby', 'seiproAvisoSessaoTitulo');
         aviso.style.cssText = [
             'position:fixed', 'inset:0', 'z-index:2147483647',
             'background:rgba(20,24,28,.82)', 'display:flex',
             'align-items:center', 'justify-content:center',
-            'font-family:Arial,Helvetica,sans-serif'
+            'font-family:var(--spro-fonte,Arial,Helvetica,sans-serif)'
         ].join(';');
 
         var caixa = document.createElement('div');
         caixa.style.cssText = [
-            'background:#fff', 'color:#222', 'max-width:460px', 'width:90%',
+            'background:var(--spro-fundo,#fff)', 'color:var(--spro-texto,#1b1f24)', 'max-width:460px', 'width:90%',
+            'border:1px solid var(--spro-borda,#d8dee4)',
             'border-radius:10px', 'padding:22px 24px', 'box-shadow:0 10px 40px rgba(0,0,0,.4)',
             'font-size:14px', 'line-height:1.45'
         ].join(';');
 
         var podeFechar = !!window.opener;
-        caixa.innerHTML =
-            '<div style="font-size:16px;font-weight:bold;margin-bottom:8px">Esta aba \u00E9 de uma sess\u00E3o anterior do SEI</div>' +
-            '<div style="margin-bottom:16px">Voc\u00EA entrou no SEI de novo depois que esta aba foi aberta. ' +
-            'Os links daqui s\u00E3o da sess\u00E3o antiga, e usar esta aba faria o SEI derrubar o seu login atual ' +
-            '(<i>Hash inv\u00E1lido</i>).</div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" data-acao="abrir" style="background:#155f7a;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px">Abrir SEI atualizado</button>' +
-            (podeFechar ? '<button type="button" data-acao="fechar" style="background:#e9ecef;color:#222;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px">Fechar janela</button>' : '') +
-            '<button type="button" data-acao="ver" style="background:none;color:#555;border:0;padding:8px 4px;cursor:pointer;font-size:13px;text-decoration:underline">Ver conte\u00FAdo mesmo assim</button>' +
-            '</div>' +
-            '<div data-parte="confirmar" hidden style="margin-top:14px;padding:12px;border-radius:6px;background:#fff4e5;color:#5c3b00">' +
-            '<div style="margin-bottom:10px">S\u00F3 use esta aba para copiar algum texto que n\u00E3o foi salvo. Clicar em links, salvar ou navegar aqui pode derrubar o seu login atual.</div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" data-acao="mostrar" style="background:#8a5300;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px">Mostrar o conte\u00FAdo</button>' +
-            '<button type="button" data-acao="voltar" style="background:none;color:#5c3b00;border:0;padding:6px 4px;cursor:pointer;font-size:13px;text-decoration:underline">Voltar</button>' +
-            '</div>' +
-            '</div>' +
-            '<div style="margin-top:12px;font-size:12px;color:#777">SEI Pro: prote\u00E7\u00E3o de sess\u00E3o. Pode ser desligada nas Configura\u00E7\u00F5es.</div>';
+        var titulo = document.createElement('div');
+        titulo.id = 'seiproAvisoSessaoTitulo';
+        titulo.style.cssText = 'font-size:16px;font-weight:bold;margin-bottom:8px';
+        titulo.textContent = 'Esta aba \u00E9 de uma sess\u00E3o anterior do SEI';
+
+        var corpo = document.createElement('div');
+        corpo.style.cssText = 'margin-bottom:16px';
+        corpo.append(
+            document.createTextNode('Voc\u00EA entrou no SEI de novo depois que esta aba foi aberta. Os links daqui s\u00E3o da sess\u00E3o antiga, e usar esta aba faria o SEI derrubar o seu login atual ('),
+            Object.assign(document.createElement('i'), { textContent: 'Hash inv\u00E1lido' }),
+            document.createTextNode(').')
+        );
+
+        var acoes = document.createElement('div');
+        acoes.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+        var btnAbrir = document.createElement('button');
+        btnAbrir.type = 'button';
+        btnAbrir.setAttribute('data-acao', 'abrir');
+        btnAbrir.style.cssText = 'background:var(--spro-destaque,#155f7a);color:var(--spro-destaque-texto,#fff);border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px;font-weight:600';
+        btnAbrir.textContent = 'Abrir SEI atualizado';
+        acoes.appendChild(btnAbrir);
+
+        if (podeFechar) {
+            var btnFechar = document.createElement('button');
+            btnFechar.type = 'button';
+            btnFechar.setAttribute('data-acao', 'fechar');
+            btnFechar.style.cssText = 'background:var(--spro-fundo-3,#e9ecef);color:var(--spro-texto,#1b1f24);border:1px solid var(--spro-borda-forte,#cfd4db);border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px';
+            btnFechar.textContent = 'Fechar janela';
+            acoes.appendChild(btnFechar);
+        }
+
+        var btnVer = document.createElement('button');
+        btnVer.type = 'button';
+        btnVer.setAttribute('data-acao', 'ver');
+        btnVer.style.cssText = 'background:none;color:var(--spro-suave,#4a535e);border:0;padding:8px 4px;cursor:pointer;font-size:13px;text-decoration:underline';
+        btnVer.textContent = 'Ver conte\u00FAdo mesmo assim';
+        acoes.appendChild(btnVer);
+
+        var confirmarBox = document.createElement('div');
+        confirmarBox.setAttribute('data-parte', 'confirmar');
+        confirmarBox.hidden = true;
+        confirmarBox.style.cssText = 'margin-top:14px;padding:12px;border-radius:6px;background:#fff4e5;color:#5c3b00';
+        var avisoConf = document.createElement('div');
+        avisoConf.style.cssText = 'margin-bottom:10px';
+        avisoConf.textContent = 'S\u00F3 use esta aba para copiar algum texto que n\u00E3o foi salvo. Clicar em links, salvar ou navegar aqui pode derrubar o seu login atual.';
+        var acoesConf = document.createElement('div');
+        acoesConf.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+        var btnMostrar = document.createElement('button');
+        btnMostrar.type = 'button';
+        btnMostrar.setAttribute('data-acao', 'mostrar');
+        btnMostrar.style.cssText = 'background:#8a5300;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px;font-weight:600';
+        btnMostrar.textContent = 'Mostrar o conte\u00FAdo';
+        var btnVoltar = document.createElement('button');
+        btnVoltar.type = 'button';
+        btnVoltar.setAttribute('data-acao', 'voltar');
+        btnVoltar.style.cssText = 'background:none;color:#5c3b00;border:0;padding:6px 4px;cursor:pointer;font-size:13px;text-decoration:underline';
+        btnVoltar.textContent = 'Voltar';
+        acoesConf.append(btnMostrar, btnVoltar);
+        confirmarBox.append(avisoConf, acoesConf);
+
+        var rodape = document.createElement('div');
+        rodape.style.cssText = 'margin-top:12px;font-size:12px;color:var(--spro-suave,#525a65)';
+        rodape.textContent = 'SEIRIO Plus: prote\u00E7\u00E3o de sess\u00E3o. Pode ser desligada nas Configura\u00E7\u00F5es.';
+
+        caixa.append(titulo, corpo, acoes, confirmarBox, rodape);
 
         caixa.addEventListener('click', function (ev) {
-            var alvo = ev.target.closest('button[data-acao]');
+            var alvo = ev.target instanceof Element ? ev.target.closest('button[data-acao]') : null;
             if (!alvo) return;
             var acao = alvo.getAttribute('data-acao');
             if (acao === 'abrir') {

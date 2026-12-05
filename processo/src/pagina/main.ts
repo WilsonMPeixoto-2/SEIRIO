@@ -115,7 +115,9 @@ async function montarContexto(): Promise<ContextoProcesso | null> {
     armazenamento: localStorage,
     consultasDesativadas,
     reaberturaProgramada: opcaoLegadaMarcada(dataValues, "reaberturaprogramada"),
-    usaTrancado: chrome.runtime.getManifest().short_name === "SEI Pro Lab",
+    usaTrancado:
+      chrome.runtime.getManifest().short_name === "SEI Pro Lab" ||
+      chrome.runtime.getManifest().short_name === "SEIRIO Plus",
     recarregar: (n) => {
       const buscar = leituras[n];
       if (buscar) void loja.carregar(n, buscar);

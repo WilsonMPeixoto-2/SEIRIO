@@ -1,0 +1,8 @@
+Font Awesome Free 5.15.0 (https://fontawesome.com)
+Icons: CC BY 4.0 License (https://creativecommons.org/licenses/by/4.0/)
+Fonts: SIL OFL 1.1 License (https://scripts.sil.org/OFL)
+Code (CSS): MIT License (https://opensource.org/licenses/MIT)
+
+In SEIRIO Plus (SEI.RIO Essencial) 1.4.9+, Font Awesome Pro assets were removed
+and replaced exclusively by Font Awesome Free 5.15.0 (woff2 fonts + CSS),
+preserving compatibility with GNU AGPL-3.0 distribution.

@@ -1,3 +1,5 @@
+> **Aviso da adaptação municipal SEIRIO:** Este documento preserva integralmente a Política de Privacidade de referência do projeto original **SEI Pro**. Para a política específica e vigente das edições municipais **SEIRIO Plus (SEI.RIO Essencial 1.4.9)** e **SEIRIO Login (Acesso Legível 1.3.1)**, consulte [docs/PRIVACIDADE_SEI_RIO.md](docs/PRIVACIDADE_SEI_RIO.md) ou a página pública https://sei-rio-extensoes.vercel.app/privacidade.html.
+
 # Política de Privacidade — SEI Pro ![SEI Pro](/img/icon-32.png)
 
 **Versão:** 3.7  

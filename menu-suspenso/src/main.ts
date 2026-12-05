@@ -2,6 +2,7 @@
  * Content script isolado, no topo e nos frames: só age onde há menu lateral. A opção `menususpenso` vem do
  * mesmo `dataValues` da página de opções, desligada por padrão, e vale ao vivo sem recarregar o SEI.
  */
+import { ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { opcaoLegadaMarcada } from '../../sei-comum/src/opcoes/legadas';
 import { iniciar } from './controle';
 import css from './style.css';
@@ -15,12 +16,14 @@ function montar() {
   document.head.append(estilo);
   const controle = iniciar(document);
   let mudou = false;
-  const configuracao = (mudancas: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area !== 'sync' || !('dataValues' in mudancas)) return;
-    mudou = true;
-    controle.configurar(opcaoLegadaMarcada(mudancas.dataValues!.newValue, OPCAO));
-  };
-  chrome.storage.onChanged.addListener(configuracao);
+  let pararMudancas = () => {};
+  try {
+    pararMudancas = ouvirMudancasDoChrome((mudancas, area) => {
+      if (area !== 'sync' || !('dataValues' in mudancas)) return;
+      mudou = true;
+      controle.configurar(opcaoLegadaMarcada(mudancas.dataValues!.newValue, OPCAO));
+    });
+  } catch { /* contexto invalidado */ }
   chrome.storage.sync
     .get('dataValues')
     .then((itens) => {
@@ -31,7 +34,7 @@ function montar() {
     });
   window.addEventListener('pagehide', (evento) => {
     if (evento.persisted) return;
-    chrome.storage.onChanged.removeListener(configuracao);
+    pararMudancas();
     controle.encerrar();
     estilo.remove();
   });

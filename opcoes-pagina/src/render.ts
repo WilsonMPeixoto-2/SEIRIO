@@ -25,10 +25,10 @@ export interface Contexto {
 export function contextoDoManifesto(m: { short_name?: string; homepage_url?: string; optional_permissions?: string[] }): Contexto {
   const nome = m.short_name ?? "";
   return {
-    lab: nome === "SEI Pro Lab",
+    lab: nome === "SEI Pro Lab" || nome === "SEIRIO Plus",
     foraAntaq: nome !== "ANTAQ Pro" && nome !== "ANTT Pro",
     idle: (m.optional_permissions ?? []).includes("idle"),
-    homepage: m.homepage_url || "https://seipro.app",
+    homepage: m.homepage_url && !m.homepage_url.includes("sei-rio-extensoes.vercel.app") ? m.homepage_url : "https://seipro.app",
   };
 }
 

@@ -1,5 +1,5 @@
 import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
-import { CHAVE_TEMA, type ConfigTema } from "@comum/tema/config";
+import { CHAVE_TEMA, type ConfigTema, esquemaResolvido, normalizarConfig } from "@comum/tema/config";
 import { h } from "@comum/ui/dom";
 import { CSS_APARENCIA, montarCorpoAparencia } from "../opcoes/secao";
 
@@ -33,7 +33,7 @@ const CSS_MODAL = `
 .trilho{position:absolute;inset:0;border-radius:999px;background:var(--linha);transition:background .15s}
 .trilho::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/30%);transition:transform .15s}
 .chave input:checked+.trilho{background:var(--azul)}
-.chave input:checked+.trilho::after{transform:translateX(18px)}
+.chave input:checked+.trilho::after{transform:translateX(18px);background:var(--sobre-azul)}
 .chave input:focus-visible+.trilho{outline:2px solid var(--azul);outline-offset:2px}
 .btn{min-height:38px;padding:0 14px;border:1px solid var(--linha);border-radius:10px;background:var(--superficie);color:var(--tinta);font:600 14px system-ui,sans-serif;cursor:pointer}
 .btn:hover{border-color:var(--azul)}
@@ -87,10 +87,22 @@ export async function abrirModalAparencia(doc: Document, deps: DepsModal): Promi
     throw erro;
   });
   if (fechado) return fechar;
+  const estilo = h("style", {}, `:host{${VARIAVEIS[escuro ? "escuro" : "claro"]}}${CSS_MODAL}${CSS_APARENCIA}`);
+  const sincronizarEsquema = (valor: unknown) => {
+    const cfg = normalizarConfig(valor);
+    const ehEscuro = cfg.ativo
+      ? esquemaResolvido(cfg, deps.sistemaEscuro()) === "escuro"
+      : deps.sistemaEscuro();
+    const css = `:host{${VARIAVEIS[ehEscuro ? "escuro" : "claro"]}}${CSS_MODAL}${CSS_APARENCIA}`;
+    if (estilo.textContent !== css) estilo.textContent = css;
+  };
   try {
     // O que muda por fora (página de opções, outra aba) aparece aqui sem reabrir.
     pararMudancas = ouvirMudancasDoChrome((mudancas, area) => {
-      if (area === "sync" && mudancas[CHAVE_TEMA]) atualizar(mudancas[CHAVE_TEMA].newValue);
+      if (area === "sync" && mudancas[CHAVE_TEMA]) {
+        atualizar(mudancas[CHAVE_TEMA].newValue);
+        sincronizarEsquema(mudancas[CHAVE_TEMA].newValue);
+      }
     });
   } catch (erro) {
     fechar();
@@ -113,7 +125,7 @@ export async function abrirModalAparencia(doc: Document, deps: DepsModal): Promi
   fundo.addEventListener("mousedown", (ev) => {
     if (ev.target === fundo) fechar();
   });
-  raiz.append(h("style", {}, `:host{${VARIAVEIS[escuro ? "escuro" : "claro"]}}${CSS_MODAL}${CSS_APARENCIA}`), fundo);
+  raiz.append(estilo, fundo);
   (doc.body ?? doc.documentElement).append(host);
   caixa.querySelector<HTMLElement>(".fechar")?.focus();
   return fechar;

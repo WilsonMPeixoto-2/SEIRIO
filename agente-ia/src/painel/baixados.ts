@@ -63,7 +63,6 @@ export async function temPermissaoDeDownloads(): Promise<boolean> {
 /** Pede a permissão. Precisa de um clique recente do usuário (aprovar o plano serve). */
 export async function pedirPermissaoDeDownloads(): Promise<boolean> {
   try {
-    if (await chrome.permissions.contains({ permissions: ["downloads"] })) return true;
     return await chrome.permissions.request({ permissions: ["downloads"] });
   } catch {
     return false;

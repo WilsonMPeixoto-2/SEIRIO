@@ -1,25 +1,70 @@
 # Privacidade e permissões do SEIRIO
 
-Informações sobre os pacotes publicados **SEI.RIO Essencial 1.4.8** e **Acesso Legível 1.3.0**, para instalação manual no Chrome. Cada edição tem um manifesto próprio. [Manifesto do Login 1.3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.0/acesso-legivel/manifest.json) · [Pacote e fontes do Essencial 1.4.8](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8)
+**Última atualização:** 05/12/2026 (Brasília)  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.4.9** (`3.9.5.11`) e **SEIRIO Login (Acesso Legível) 1.3.1**  
+**Página pública da política (URL para a Chrome Web Store):** https://sei-rio-extensoes.vercel.app/privacidade.html
 
-## SEI.RIO Login
+O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
 
-O script roda na página de login HTTPS de `prefeitura.sei.rio`, inclusive quando o endereço traz parâmetros. Ele facilita o uso dos campos do formulário e permite mostrar ou ocultar a senha por iniciativa do usuário. O gerenciador do Chrome fica responsável por guardar e sugerir credenciais, quando habilitado. O envio é feito pelo próprio formulário do SEI, ao acionar **Acessar**. [Código do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/acesso-legivel)
+---
 
-## SEI.RIO Essencial
+## 1. SEIRIO Login (Acesso Legível 1.3.1)
 
-A edição completa inclui as adaptações municipais para login, editor e árvore, além de módulos herdados do SEI Pro. O manifesto distribuído declara:
+- **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
+- **Permissões declaradas:** **nenhuma** (`permissions: []`, sem `host_permissions`, sem `storage`, sem `background`).
+- **O que faz:** converte o campo mascarado de senha do SIP em `<input type="password">` nativo, adiciona o botão de mostrar/ocultar senha, aviso de Caps Lock e botão opcional de ampliação visual do CAPTCHA.
+- **Dados:** não lê, não armazena e não transmite credenciais, cookies ou dados pessoais para lugar algum. O gerenciador de senhas do Chrome continua responsável por salvar/preencher credenciais, e o envio ocorre exclusivamente pelo formulário nativo do SEI.Rio.
 
-| Acesso no manifesto | Finalidade |
+---
+
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.4.9)
+
+- **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
+- **Permissões obrigatórias do manifesto:**
+
+| Permissão | Finalidade técnica exata |
 | --- | --- |
-| `storage` | Guardar preferências e estado dos recursos da extensão no navegador. |
-| `sidePanel` | Exibir os painéis laterais da extensão. |
-| `alarms` | Programar verificações e tarefas dos recursos que usam alarmes do navegador. |
-| `notifications`, `downloads` e `idle` | Permissões opcionais usadas por notificações, downloads e proteção de sessão, respectivamente. |
-| Origens opcionais HTTPS e locais | Acessar serviços escolhidos pelo usuário nos recursos que pedem autorização de origem, como um provedor de IA compatível. |
+| `storage` | Salvar preferências de aparência, módulos ativos, favoritos, histórico, projetos, demandas, rascunhos locais e (se configurado) a chave de IA exclusivamente no armazenamento local do navegador (`chrome.storage.local` / `sync` / `session`). |
+| `sidePanel` | Exibir o painel lateral integrado da extensão (Favoritos, Histórico, Projetos, Demandas e Assistente de IA). |
+| `alarms` | Agendar verificações locais periódicas e rotinas configuradas pelo usuário no painel lateral. |
 
-Algumas preferências podem acompanhar o perfil quando a sincronização do Chrome estiver ativada. A chave do Assistente de IA fica no armazenamento local da extensão. Recursos opcionais que consultam serviços externos, como IA ou legislação, usam o serviço correspondente à ação pedida. Entradas enviadas ao provedor de IA ficam sujeitas às condições desse provedor. Use informações institucionais em serviços externos somente quando autorizado. [Política de referência do SEI Pro original](https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/PRIVACY_POLICY.md) · [Revisão de permissões prevista para a edição municipal](continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#ext-06--hosts-permissões-ia-finalidade-e-privacidade-cr-p0-antes-da-loja)
+- **Permissões opcionais (solicitadas apenas sob clique explícito do usuário):**
 
-## Downloads e relatos
+| Permissão opcional | Finalidade técnica exata |
+| --- | --- |
+| `notifications` | Exibir notificações locais do navegador para o **Aviso de Atribuição** (quando um processo é atribuído ao usuário) ou término/pendência de rotinas do Assistente de IA. |
+| `idle` | Usada exclusivamente pelo **Aviso de Atribuição** (`aviso-atribuicao`) para detectar se o usuário está ativo antes de recarregar automaticamente a tela de Controle de Processos (evita recarregar enquanto o computador está ocioso). |
+| `downloads` | Permitir salvar arquivos processados localmente (como PDFs organizados/exportados ou anexos solicitados ao Assistente) diretamente na pasta de Downloads. |
+| `optional_host_permissions` (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) | Autorizar pontualmente, sob clique do usuário, a comunicação direta do navegador com provedores de IA externos ou conectores locais (MCP/Ollama) escolhidos explicitamente pelo servidor público. |
 
-A central pública disponibiliza links para os arquivos no GitHub. O formulário de acesso é o do próprio SEI.Rio. Ao registrar uma falha, compartilhe a versão, a tela e os passos para reproduzir usando exemplos fictícios ou dados ocultados. [Central de downloads](https://sei-rio-extensoes.vercel.app/) · [Repositório municipal](https://github.com/WilsonMPeixoto-2/SEIRIO)
+### Armazenamento e segurança de credenciais
+
+- **Chaves de API de IA:** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem, nunca gravadas no `localStorage` da página do SEI e nunca impressas no console).
+- **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.
+- **Processamento de PDF e OCR:** executado **100% localmente** no navegador via PDF.js, pdf-lib e Tesseract.js (WASM empacotado, sem envio de PDFs a servidores externos).
+
+### Recursos opcionais com comunicação externa
+
+Os recursos abaixo ficam **desligados ou inativos** até ação explícita do usuário:
+
+1. **Assistente de IA (opcional):** envia apenas o conteúdo selecionado ou solicitado pelo usuário diretamente ao provedor configurado (OpenRouter, Gemini, OpenAI ou servidor compatível/local). **Atenção institucional:** antes de enviar textos de processos a serviços externos de IA, verifique as normas de sigilo e LGPD da Prefeitura do Rio de Janeiro.
+2. **Legística / Link Legis (opcional, herdado do SEI Pro):** quando acionado, consulta `legis.seipro.app` apenas com tipo/número/ano ou termos de norma pública. Nunca envia o texto integral do processo.
+3. **Integrações opcionais de planilhas/skills (opcional):** somente quando configuradas pelo usuário (ex.: pasta pública no GitHub para skills da equipe).
+
+---
+
+## 3. Compromissos (LGPD e Chrome Web Store)
+
+- Não vendemos, não alugamos e não transferimos dados de usuários a terceiros.
+- Não utilizamos dados do SEI para publicidade, perfilamento, análise comportamental ou determinação de crédito.
+- O código-fonte integral, reproduzível e auditável de todas as versões é público sob **GNU AGPL-3.0**.
+
+## 4. Contato e suporte
+
+Para dúvidas sobre privacidade, relatos de falhas ou solicitações de revisão técnica:
+- **Repositório e issues:** https://github.com/WilsonMPeixoto-2/SEIRIO/issues
+- **Pull requests e documentação:** https://github.com/WilsonMPeixoto-2/SEIRIO
+- **Central pública:** https://sei-rio-extensoes.vercel.app/
+- **Política de referência do projeto original (SEI Pro):** https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/PRIVACY_POLICY.md
+
+Ao relatar falhas, utilize sempre exemplos fictícios ou capturas com dados institucionais e pessoais ocultados.

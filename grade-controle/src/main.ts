@@ -6,7 +6,7 @@
  * esconde a tabela nativa e desenha o esqueleto. Só depois, com o DOM pronto, a grade lê a tabela e se monta.
  * Falhou ou demorou: `desativar` devolve a nativa e o legado (que se cala enquanto o atributo existe).
  */
-import { areaChrome } from '../../sei-comum/src/armazenamento/area';
+import { areaChrome, ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { hojeISO } from '../../sei-comum/src/datas/dias';
 import { opcaoLegadaLigada, opcaoLegadaMarcada } from '../../sei-comum/src/opcoes/legadas';
 import { aoMudarEsquemaSei, esquemaDoEstilo2, temaEscuroLegado } from '../../sei-comum/src/pagina/tema';
@@ -282,11 +282,13 @@ function partir() {
     configurar(opcaoLegadaLigada(dataValues, OPCAO));
   };
   let mudou = false;
-  chrome.storage.onChanged.addListener((m, area) => {
-    if (area !== 'sync' || !('dataValues' in m)) return;
-    mudou = true;
-    ler(m.dataValues!.newValue);
-  });
+  try {
+    ouvirMudancasDoChrome((m, area) => {
+      if (area !== 'sync' || !('dataValues' in m)) return;
+      mudou = true;
+      ler(m.dataValues!.newValue);
+    });
+  } catch { /* contexto invalidado */ }
   chrome.storage.sync.get('dataValues').then((i) => { if (!mudou) ler(i.dataValues); }).catch(() => { if (ligada) voltarNativa('sem preferências'); });
 }
 

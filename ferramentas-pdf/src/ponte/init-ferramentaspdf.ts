@@ -56,7 +56,7 @@ function conectar(trocar = false): void {
     // Pedido vindo da página: repassa ao mundo da página e devolve a resposta.
     p.onMessage.addListener((m: unknown) => {
       if (!ehDoCanal(m)) return;
-      window.postMessage({ __marca: MARCA_INTERNA, direcao: "pedido", dados: m }, "*");
+      window.postMessage({ __marca: MARCA_INTERNA, direcao: "pedido", dados: m }, location.origin !== "null" ? location.origin : "*");
     });
 
     apresentar();
@@ -68,7 +68,7 @@ function conectar(trocar = false): void {
 
 /** Pede ao mundo da página o contexto atual e o envia pela porta. */
 function apresentar(): void {
-  window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, "*");
+  window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, location.origin !== "null" ? location.origin : "*");
 }
 
 // Respostas e apresentações vindas do mundo da página.
@@ -112,7 +112,7 @@ try {
 try {
   void chrome.storage.local.get(CHAVE_ABERTURA).then((v) => {
     if (v && v[CHAVE_ABERTURA]) conectar();
-  });
+  }).catch(() => {});
 } catch {
   /* sem storage */
 }

@@ -10,7 +10,7 @@
  * única escrita é o Texto Padrão da árvore, pela sincronia.
  */
 
-import { type Area, areaChrome, areaMemoria } from "@comum/armazenamento/area";
+import { type Area, areaChrome, areaMemoria, ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { idDispositivo } from "@comum/armazenamento/dispositivo";
 import { travarComLocks, travarEsperando } from "@comum/sincronia/trava";
 import { linkDoMenu } from "@nucleo/links/links";
@@ -159,12 +159,14 @@ export async function ligar(tela: Tela): Promise<void> {
     ouvindoNumeracao = true;
     // Numeração: só apresentação, por navegador (chrome.storage.local). Trocar a
     // preferência remonta a tela; a árvore volta ao estado padrão.
-    chrome.storage.onChanged.addListener((m, area) => {
-      if (area !== "local" || !(CHAVE_NUMERAR in m) || !desfazer) return;
-      desfazer();
-      desfazer = null;
-      void montarTela(tela).catch(avisar);
-    });
+    try {
+      ouvirMudancasDoChrome((m, area) => {
+        if (area !== "local" || !(CHAVE_NUMERAR in m) || !desfazer) return;
+        desfazer();
+        desfazer = null;
+        void montarTela(tela).catch(avisar);
+      });
+    } catch { /* contexto invalidado */ }
   }
   await montarTela(tela).catch(avisar);
 }

@@ -8,6 +8,7 @@
  * (`js/base-conhecimento/pagina.js`, pagina/principal.ts).
  */
 
+import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { carregarBaseConhecimento, type PacotePagina } from "./pagina/carregador";
 import { lerOpcaoBase, opcaoNaMudanca } from "./pagina/opcao";
 import { quandoDomPronto } from "./pagina/tela";
@@ -23,11 +24,14 @@ if (!global.__seiProBaseConhecimento) {
     void carregarBaseConhecimento({
       url: location.href,
       opcaoLigada: () => lerOpcaoBase(chrome.storage.sync),
-      aoMudarOpcao: (cb) =>
-        chrome.storage.onChanged.addListener((m, area) => {
-          const ligada = opcaoNaMudanca(m, area);
-          if (ligada !== null) cb(ligada);
-        }),
+      aoMudarOpcao: (cb) => {
+        try {
+          ouvirMudancasDoChrome((m, area) => {
+            const ligada = opcaoNaMudanca(m, area);
+            if (ligada !== null) cb(ligada);
+          });
+        } catch { /* contexto invalidado */ }
+      },
       // O módulo importado pelo content script roda no mesmo mundo isolado (com o chrome.*); está no WAR do Lab.
       importar: (caminho) => import(chrome.runtime.getURL(caminho)) as Promise<PacotePagina>,
     }).catch((e) => console.warn("[SEI Pro] base-conhecimento:", e));

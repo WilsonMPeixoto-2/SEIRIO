@@ -11,6 +11,7 @@
  * abrem porta.
  */
 
+import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { comoErroSei, ErroSei } from "@nucleo/sessao/erros";
 import type { Pagina } from "@nucleo/sessao/http";
 import { Sei } from "@nucleo/sei";
@@ -150,9 +151,13 @@ function abrirCanal(
 
   // O painel e o Estúdio reescrevem a chave de tempos em tempos, para alcançar
   // abas que carregaram depois deles.
-  chrome.storage.onChanged.addListener((mud, area) => {
-    if (area === "local" && mud[CHAVE_ABERTURA]) atenderAviso(mud[CHAVE_ABERTURA].newValue);
-  });
+  try {
+    ouvirMudancasDoChrome((mud, area) => {
+      if (area === "local" && mud[CHAVE_ABERTURA]) atenderAviso(mud[CHAVE_ABERTURA].newValue);
+    });
+  } catch {
+    /* contexto invalidado */
+  }
   void avisoAberto().then(atenderAviso);
   setInterval(() => {
     if (porta) apresentar();
@@ -246,7 +251,7 @@ function iniciarEditor(): void {
     new Promise<unknown>((ok, erro) => {
       const id = crypto.randomUUID();
       pendentes.set(id, (r) => (r.ok ? ok(r.dados) : erro(new ErroSei("SEI_VALIDACAO", r.erro ?? "Falha no editor."))));
-      window.postMessage({ __marca: MARCA, token, id, op, args }, "*");
+      window.postMessage({ __marca: MARCA, token, id, op, args }, location.origin !== "null" ? location.origin : "*");
     });
 
   // Título do editor: "SEI/ORGAO - 0104018 - Despacho".
@@ -445,12 +450,16 @@ function vigiarFluxo(sei: Sei): void {
 
   void conferir();
   setInterval(() => void conferir(), 5000);
-  chrome.storage.onChanged.addListener((mud, area) => {
-    if (area === "local" && (mud[CHAVE_FLUXOS] || mud[CHAVE_IGNORADOS])) {
-      ultimo = "";
-      void conferir();
-    }
-  });
+  try {
+    ouvirMudancasDoChrome((mud, area) => {
+      if (area === "local" && (mud[CHAVE_FLUXOS] || mud[CHAVE_IGNORADOS])) {
+        ultimo = "";
+        void conferir();
+      }
+    });
+  } catch {
+    /* contexto invalidado */
+  }
 }
 
 iniciar();
