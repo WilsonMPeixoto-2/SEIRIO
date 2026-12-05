@@ -1,6 +1,6 @@
-# Central pública de extensões SEI.RIO
+# Central pública de extensões SEIRIO
 
-A central apresenta **SEI.RIO Plus** (Essencial) e **SEI.RIO Login** (Acesso Legível), com instalação no Chrome de computador, downloads e referências técnicas. [Abrir a central pública](https://sei-rio-extensoes.vercel.app/)
+A central apresenta **SEIRIO Plus** (Essencial) e **SEIRIO Login** (Acesso Legível), com instalação no Chrome de computador, downloads e referências técnicas. [Abrir a central pública](https://sei-rio-extensoes.vercel.app/)
 
 ## Versões apresentadas
 
