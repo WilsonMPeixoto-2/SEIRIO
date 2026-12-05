@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -86,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.8' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.9' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -94,6 +95,37 @@ class InstalledExtension(unittest.TestCase):
             with self.subTest(page=relative_path):
                 self.page.goto(self.origin + relative_path)
                 expect(self.page.locator(control).first).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')
+    def test_agent_ports_follow_navigation_lifecycle(self):
+        worker = next(worker for worker in self.context.service_workers if worker.url.endswith('/background.js'))
+
+        def assert_ports(count):
+            end = time.monotonic() + 5
+            while time.monotonic() < end:
+                actual = worker.evaluate('portasDoAgente.length')
+                if actual == count:
+                    return
+                self.page.wait_for_timeout(40)
+            self.assertEqual(actual, count)
+
+        self.page.goto(self.origin + '/html/agente.html')
+        assert_ports(1)
+        other = self.context.new_page()
+        self.addCleanup(other.close)
+        other.goto(self.origin + '/html/options.html')
+        other.evaluate('window.portaDeTeste = chrome.runtime.connect({name: "agente-vivo"}); void 0')
+        assert_ports(2)
+        self.page.evaluate('dispatchEvent(new PageTransitionEvent("pagehide", {persisted: true}))')
+        assert_ports(1)
+        self.page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
+        self.page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
+        assert_ports(2)
+        other.evaluate('window.portaDeTeste.disconnect()')
+        assert_ports(1)
+        self.page.goto(self.origin + '/html/options.html')
+        assert_ports(0)
         self.assertEqual(self.errors, [])
 
     def test_municipal_login_script_is_injected(self):
@@ -197,7 +229,7 @@ class InstalledExtension(unittest.TestCase):
         self.assertIn(b'6.5.438', (pdf_assets / 'pdf.worker.min.mjs').read_bytes())
         self.assertFalse(any((pdf_assets / 'wasm').glob('quickjs-eval.*')))
 
-    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.6')
+    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.7')
     def test_estilo_avancado_options_and_menu_contrast_in_mv3(self):
         self.page.goto(self.origin + '/html/options.html')
         aparencia = self.page.locator('#secao-aparencia')

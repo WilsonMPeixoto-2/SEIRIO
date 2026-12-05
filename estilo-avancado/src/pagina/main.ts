@@ -4,6 +4,7 @@
  * e acompanha mudanças (opções, esquema do sistema) sem recarregar a página.
  */
 
+import { contextoDaExtensaoInvalidado, ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { CHAVE_TEMA, type ConfigTema, esquemaResolvido, normalizarConfig } from "@comum/tema/config";
 import baseCss from "../../estatico/base.css";
 import cascaCss from "../../estatico/casca.css";
@@ -15,7 +16,7 @@ import { gravarCache, lerCache } from "./cache";
 import { iniciarDicas } from "./dicas";
 import { iniciarRemapeamento } from "./documentos";
 import { iniciarBotaoLargura, iniciarLarguraDoPapel } from "./largura";
-import { abrirModalAparencia } from "./modal";
+import { abrirModalAparencia, fecharModalAparencia } from "./modal";
 import { iniciarNavbarCompacta } from "./navbar";
 import { ativarNovoControleNaAba } from "./novoControle";
 import { iniciarRespiro } from "./respiro";
@@ -34,6 +35,9 @@ if (!global.__seiProEstilo2) {
   } catch {}
 
   const consulta = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  const eventos = new AbortController();
+  const { signal } = eventos;
+  let pararMudancas = () => {};
   let cfg: ConfigTema | null = null;
 
   // Telas que so mostram o corpo de um documento (leitura): so la o remapeamento de cores roda.
@@ -50,6 +54,7 @@ if (!global.__seiProEstilo2) {
 
   /** O interruptor da barra do SEI acompanha o estado (ele e criado depois, pelo legado). */
   const sincronizarInterruptor = () => {
+    if (signal.aborted) return;
     const caixa = document.getElementById("changeSlimPro") as HTMLInputElement | null;
     if (caixa && cfg) caixa.checked = cfg.ativo;
   };
@@ -123,10 +128,29 @@ if (!global.__seiProEstilo2) {
   cfg = lerCache(localStorage);
   reaplicar();
 
-  consulta?.addEventListener("change", reaplicar);
+  consulta?.addEventListener("change", reaplicar, { signal });
+
+  const tratarFalha = (erro: unknown) => {
+    if (!contextoDaExtensaoInvalidado(erro)) {
+      console.warn("[SEI Pro] estilo avancado 2:", erro);
+      return;
+    }
+    if (signal.aborted) return;
+    eventos.abort();
+    try {
+      pararMudancas();
+      fecharModalAparencia(document);
+    } finally {
+      cfg = normalizarConfig({ ...cfg, ativo: false });
+      reaplicar();
+      document.documentElement.removeAttribute("data-spro-estilo2");
+      delete global.__seiProEstilo2;
+    }
+  };
 
   let primeiraLeitura = true;
   const receber = (valor: unknown) => {
+    if (signal.aborted) return;
     const anterior = cfg;
     cfg = normalizarConfig(valor);
     gravarCache(localStorage, cfg);
@@ -136,27 +160,29 @@ if (!global.__seiProEstilo2) {
     primeiraLeitura = false;
   };
 
-  chrome.storage.sync
-    .get(CHAVE_TEMA)
-    .then((r) => receber(r[CHAVE_TEMA]))
-    .catch((e) => console.warn("[SEI Pro] estilo avancado 2:", e));
-
   const deps = {
     ler: async () => (await chrome.storage.sync.get(CHAVE_TEMA))[CHAVE_TEMA],
-    gravar: gravarTema,
+    gravar: (novo: ConfigTema) => gravarTema(novo).catch(tratarFalha),
     sistemaEscuro: () => consulta?.matches ?? false,
   };
   // Eventos do interruptor e da paleta da barra do SEI (disparados no mundo da pagina, ouvidos aqui).
   document.addEventListener("spro-estilo2-alternar", () => {
     const atual = normalizarConfig(cfg);
-    void deps.gravar({ ...atual, ativo: !atual.ativo });
-    receber({ ...atual, ativo: !atual.ativo });
-  });
-  document.addEventListener("spro-estilo2-paleta", () => void abrirModalAparencia(document, deps));
+    const novo = { ...atual, ativo: !atual.ativo };
+    void gravarTema(novo).then(() => receber(novo), tratarFalha);
+  }, { signal });
+  document.addEventListener("spro-estilo2-paleta", () => void abrirModalAparencia(document, deps).catch(tratarFalha), { signal });
   // O interruptor so existe depois que o legado monta a barra: confere quando a pagina termina de carregar.
-  window.addEventListener("load", () => setTimeout(sincronizarInterruptor, 1500));
+  window.addEventListener("load", () => setTimeout(sincronizarInterruptor, 1500), { signal, once: true });
 
-  chrome.storage.onChanged.addListener((mudancas, area) => {
-    if (area === "sync" && mudancas[CHAVE_TEMA]) receber(mudancas[CHAVE_TEMA].newValue);
-  });
+  try {
+    pararMudancas = ouvirMudancasDoChrome((mudancas, area) => {
+      if (area === "sync" && mudancas[CHAVE_TEMA]) receber(mudancas[CHAVE_TEMA].newValue);
+    });
+    void deps.ler().then((valor) => {
+      if (primeiraLeitura) receber(valor);
+    }).catch(tratarFalha);
+  } catch (erro) {
+    tratarFalha(erro);
+  }
 }

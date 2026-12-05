@@ -6,14 +6,14 @@
  *   dist/js/init_editor.js     content script isolado (IIFE): marca a cedencia e injeta o bundle
  * JS todo ASCII (portao de bytes abaixo).
  */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(AQUI, "..", "dist");
+const { build, dist: DIST } = receitaDoModulo(import.meta.url);
 
 const comum = {
   bundle: true,

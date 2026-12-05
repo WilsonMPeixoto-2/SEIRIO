@@ -1,8 +1,14 @@
+import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { CHAVE_TEMA, type ConfigTema } from "@comum/tema/config";
 import { h } from "@comum/ui/dom";
 import { CSS_APARENCIA, montarCorpoAparencia } from "../opcoes/secao";
 
 const ID_HOST = "spro-estilo2-modal";
+const fecharPorDocumento = new WeakMap<Document, () => void>();
+
+export function fecharModalAparencia(doc: Document): void {
+  fecharPorDocumento.get(doc)?.();
+}
 
 /** Variáveis que o CSS da seção espera (as da página de opções), nos dois esquemas. */
 const VARIAVEIS: Record<"claro" | "escuro", string> = {
@@ -48,19 +54,26 @@ export interface DepsModal {
  * Fica num Shadow DOM: nem o CSS do SEI nem o tema novo interferem nele. Devolve o fechador.
  */
 export async function abrirModalAparencia(doc: Document, deps: DepsModal): Promise<() => void> {
-  doc.getElementById(ID_HOST)?.remove();
+  fecharModalAparencia(doc);
   const escuro =
     doc.documentElement.getAttribute("data-spro-tema") === "escuro" ||
     (!doc.documentElement.hasAttribute("data-spro-tema") && deps.sistemaEscuro());
   const host = doc.createElement("div");
   host.id = ID_HOST;
   const raiz = host.attachShadow({ mode: "open" });
-  const { conteudo, atualizar } = await montarCorpoAparencia(deps);
 
+  let fechado = false;
+  let pararMudancas = () => {};
   const fechar = () => {
+    if (fechado) return;
+    fechado = true;
     doc.removeEventListener("keydown", aoTecla, true);
-    chrome.storage.onChanged.removeListener(aoMudar);
-    host.remove();
+    fecharPorDocumento.delete(doc);
+    try {
+      pararMudancas();
+    } finally {
+      host.remove();
+    }
   };
   const aoTecla = (ev: KeyboardEvent) => {
     if (ev.key === "Escape") {
@@ -68,11 +81,21 @@ export async function abrirModalAparencia(doc: Document, deps: DepsModal): Promi
       fechar();
     }
   };
-  // O que muda por fora (página de opções, outra aba) aparece aqui sem reabrir.
-  const aoMudar = (m: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area === "sync" && m[CHAVE_TEMA]) atualizar(m[CHAVE_TEMA].newValue);
-  };
-  chrome.storage.onChanged.addListener(aoMudar);
+  fecharPorDocumento.set(doc, fechar);
+  const { conteudo, atualizar } = await montarCorpoAparencia(deps).catch((erro) => {
+    fechar();
+    throw erro;
+  });
+  if (fechado) return fechar;
+  try {
+    // O que muda por fora (página de opções, outra aba) aparece aqui sem reabrir.
+    pararMudancas = ouvirMudancasDoChrome((mudancas, area) => {
+      if (area === "sync" && mudancas[CHAVE_TEMA]) atualizar(mudancas[CHAVE_TEMA].newValue);
+    });
+  } catch (erro) {
+    fechar();
+    throw erro;
+  }
   doc.addEventListener("keydown", aoTecla, true);
 
   const caixa = h(

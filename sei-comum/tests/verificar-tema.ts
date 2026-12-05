@@ -308,4 +308,71 @@ export async function verificarTemaNosPaineis(): Promise<void> {
   parar6();
   await tique(350);
   checar("parar antes do prazo cancela o pedido", pedidos6 === 0);
+
+  secao("tema: contexto invalidado e respostas atrasadas");
+  const invalido = () => new Error("Extension context invalidated.");
+  const d7 = instalarDom("<html data-tema='claro' style='--spro-destaque:#123456'><body></body></html>");
+  let leu = false;
+  const f7 = fake(ligado);
+  acompanharTemaEstilo2(d7, {
+    ...f7.deps,
+    aoMudar: () => { throw invalido(); },
+    ler: async () => { leu = true; return ligado; },
+  })();
+  await tique();
+  checar("inscrição invalidada conserva o tema e dispensa a leitura", !leu && d7.documentElement.dataset.tema === "claro");
+
+  let removeu = 0;
+  let retirouSistema = 0;
+  const d8 = instalarDom("<html data-tema='claro' style='--spro-destaque:#123456'><body></body></html>");
+  const f8 = fake(ligado);
+  const parar8 = acompanharTemaEstilo2(d8, {
+    ...f8.deps,
+    aoMudar: () => () => { removeu++; throw invalido(); },
+    aoMudarSistema: () => () => { retirouSistema++; },
+  });
+  await tique();
+  parar8();
+  parar8();
+  checar("limpeza invalidada retira outros ouvintes uma vez", removeu === 1 && retirouSistema === 1);
+  checar("limpeza restaura atributo e token anteriores", d8.documentElement.dataset.tema === "claro" &&
+    d8.documentElement.style.getPropertyValue("--spro-destaque") === "#123456");
+
+  const d9 = instalarDom("<html><body></body></html>");
+  const f9 = fake(ligado);
+  acompanharTemaEstilo2(d9, { ...f9.deps, ler: async () => { throw invalido(); } });
+  await tique();
+  checar("leitura invalidada desliga os ouvintes", !f9.assinado() && d9.documentElement.dataset.tema === undefined);
+
+  const d10 = instalarDom("<html><body></body></html>");
+  const f10 = fake(ligado);
+  let liberarLeitura!: (v: unknown) => void;
+  let liberarContexto!: () => void;
+  const leitura = new Promise((r) => { liberarLeitura = r; });
+  const contexto = new Promise<void>((r) => { liberarContexto = r; });
+  acompanharTemaEstilo2(d10, { ...f10.deps, ler: () => leitura }, {
+    aoDesligar: async (sinal) => {
+      await contexto;
+      if (!sinal.aborted) aplicarTemaDoContexto(d10.documentElement, { temaEscuro: false });
+    },
+  });
+  f10.mudar({ ...ligado, modo: "claro" });
+  liberarLeitura(ligado);
+  await tique();
+  checar("leitura inicial atrasada preserva a última mudança", d10.documentElement.dataset.tema === "claro");
+  f10.mudar({ ...ligado, ativo: false });
+  await tique(350);
+  f10.mudar(ligado);
+  liberarContexto();
+  await tique();
+  checar("resposta de contexto atrasada não sobrescreve o tema religado", d10.documentElement.dataset.tema === "escuro");
+
+  const f11 = fake(ligado);
+  const erroReal = new Error("Falha ao registrar o listener");
+  try {
+    acompanharTemaEstilo2(d10, { ...f11.deps, aoMudarSistema: () => { throw erroReal; } });
+    checar("falha inesperada continua visível", false);
+  } catch (erro) {
+    checar("falha inesperada continua visível e limpa a inscrição anterior", erro === erroReal && !f11.assinado());
+  }
 }

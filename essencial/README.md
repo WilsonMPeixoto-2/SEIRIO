@@ -1,10 +1,12 @@
-# SEI.RIO Essencial 1.4.6
+# SEI.RIO Essencial 1.4.7
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
 ## O que mudou
 
-- Versão 1.4.6: correções seletivas de visibilidade da barra de ações em lote, espera pela árvore do processo e codificação do Nome na Árvore, sem copiar o arquivo legado inteiro. Inclui o lote de impressão/menu 1.4.5. A publicação está condicionada à aprovação da esteira automatizada; a homologação institucional é uma etapa distinta.
+- Versão 1.4.7: os módulos de processo, operações em lote, link permanente e comparação passam a usar as saídas recompiladas. O tema dos painéis volta ao estado anterior ao encerrar o acompanhamento. O painel do agente recupera o canal de aviso de rotinas ao retornar por navegação. A [manutenção estrutural](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#item-2--manutenção-estrutural-ext-01-a-ext-03) registra os testes desta candidata.
+
+- A [versão 1.4.6 publicada](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.6) corrigiu a visibilidade da barra de ações em lote, a espera pela árvore e a codificação do Nome na Árvore. A [continuidade da 1.4.6](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md) registra a CI e os hashes verificados.
 
 - Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica da 1.4.5 foi concluída no [run 47373534264](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47373534264); a homologação institucional permanece pendente.
 
@@ -15,10 +17,10 @@ Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui 
 
 ## Instalar no Chrome
 
-1. Baixe e extraia **SEI_RIO_ESSENCIAL_1_4_6.zip** em uma pasta permanente.
+1. Baixe e extraia o ZIP instalável da versão escolhida em uma pasta permanente.
 2. Em `chrome://extensions/`, desative as cópias anteriores do SEI Pro ou do Essencial e ative o modo do desenvolvedor.
 3. Use **Carregar sem compactação** e selecione a pasta do `manifest.json`. Abra uma nova aba do SEI.Rio.
-4. Para retornar à versão anterior, desative a 1.4.6 e reative a extensão que já estava instalada.
+4. Para retornar à versão anterior, desative a versão em teste e reative a extensão que já estava instalada.
 
 A instalação em outro caminho pode gerar um ID diferente no Chrome. As preferências locais da instalação anterior podem exigir nova configuração.
 
@@ -39,29 +41,20 @@ O GitHub Actions registra a verificação do pacote, os testes de regressão e c
 Use Node.js 26.14.0 e Python 3.14.10. Execute na raiz do ZIP técnico extraído.
 
 ```sh
-python - <<'PY'
-import json
-from pathlib import Path
-from essencial.assemble import BASE_SHA, add_municipal_features, extract_checked
-
-extract_checked("sei-pro-rio-5.0.5.zip", Path("dist"), BASE_SHA)
-path = Path("dist/manifest.json")
-manifest = json.loads(path.read_text())
-add_municipal_features(manifest)
-path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
-PY
 for definition in */package.json; do
   module="${definition%%/*}"
   npm ci --prefix "$module" --ignore-scripts --no-audit --no-fund
 done
-python essencial/rebuild.py
-python essencial/assemble.py --atualizado dist \
+python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
+python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_6.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_7.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
-python essencial/test_essencial.py instalar --atualizado
+SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
 python essencial/test_extensao_instalada.py instalar --atualizado
 ```
+
+O inventário em `build/municipal/inventario-build.json` inclui as saídas, os hashes e as entradas de cada bundle. A montagem confere esse conjunto antes de copiar os arquivos e verifica novamente o conteúdo final. Use um novo diretório de saída para uma nova compilação. As exclusões com justificativa e hash ficam em `essencial/build-exclusions.json`.
 
 Para reproduzir as candidatas, use o [registro da RC2 e RC3](https://github.com/WilsonMPeixoto-2/sei-pro/blob/modernizacao-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_RC2_VALIDACAO_INDEPENDENTE_2026-12-01.md).

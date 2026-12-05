@@ -41,41 +41,12 @@ JQUERY_UI_ICONS = {
     'cc0000': '849ecb82887c11e620354e80b55fdaa32984b40f8e266061daa8ce8c0412fc42',
     'ffffff': 'd95f988ed1c82b625ba6154e0097326a22c0d3eca95c2c57266159bdfdf268c5',
 }
-PDF_BUILD_PATHS = (
-    'js/ferramentas-pdf', 'vendor/ferramentas-pdf', 'js/agente', 'js/estudio',
+PDF_BUILD_DIRS = ('js/ferramentas-pdf', 'vendor/ferramentas-pdf', 'js/agente', 'js/estudio')
+PDF_BUILD_PATHS = PDF_BUILD_DIRS + (
     'js/sei-pro-ferramentaspdf.js', 'js/init_ferramentaspdf.js', 'js/init_agente.js',
     'js/sei-pro-agente-editor.js', 'html/agente.html', 'html/fluxos.html', 'css/agente.css',
 )
-ATUALIZACAO_BUILD_PATHS = (
-    'js/init_estilo.js', 'js/estilo-avancado/opcoes.js',
-    'js/init_grade_controle.js', 'js/init_aviso_atribuicao.js', 'js/aviso-atribuicao-bg.js',
-    'js/init_base_conhecimento.js', 'js/base-conhecimento/pagina.js', 'html/options.js',
-    'js/init_blocos_assinatura.js', 'js/init_prazos.js', 'js/init_ordem_paineis.js',
-    'js/init_projetos.js', 'js/projetos/pagina.js', 'js/projetos/pagina-comum.js',
-    'js/projetos/balao.js', 'js/projetos/app.js', 'html/projetos.html', 'css/projetos.css',
-    # favoritos: todas as saídas do build, inclusive o shell e os chunks.
-    'js/init_favoritos.js',
-    'js/favoritos/app.js',
-    'js/favoritos/painel.js',
-    'js/favoritos/opcoes.js',
-    'html/favoritos.html',
-    'html/painel.html',
-    'css/favoritos.css',
-    'css/painel.css',
-    # historico: todas as saídas do build, inclusive o shell e os chunks.
-    'js/init_historico.js',
-    'js/historico/app.js',
-    'html/historico.html',
-    'css/historico.css',
-    # demandas: todas as saídas do build, inclusive o shell e os chunks.
-    'js/init_demandas.js',
-    'js/demandas/app.js',
-    'js/demandas/pagina.js',
-    'js/demandas/balao.js',
-    'js/demandas/pagina-comum.js',
-    'html/demandas.html',
-    'css/demandas.css',
-)
+BUILD_INVENTORY = 'inventario-build.json'
 JQUERY_ANTIGO = 'js/lib/jquery-3.4.1.min.js'
 JQUERY_NOVO = 'js/lib/jquery-4.1.0.min.js'
 JQUERY_MIGRATE = 'js/lib/jquery-migrate-4.0.2.min.js'
@@ -182,6 +153,42 @@ def install_pdf_build(out, source):
             shutil.copyfile(origin, destination)
 
 
+def sha256_file(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def read_build_inventory(source):
+    source = Path(source).resolve()
+    inventory = json.loads((source / BUILD_INVENTORY).read_text(encoding='utf-8'))['files']
+    paths = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
+    paths.remove(BUILD_INVENTORY)
+    if not inventory or paths != set(inventory):
+        raise ValueError(f'Saídas divergentes do inventário: {sorted(paths ^ set(inventory))}')
+    verify_build(source, inventory)
+    return inventory
+
+
+def verify_build(destination, inventory):
+    destination = Path(destination).resolve()
+    for name, details in inventory.items():
+        file = destination / name
+        if not file.is_file() or not file.resolve().is_relative_to(destination) or sha256_file(file) != details['sha256']:
+            raise ValueError(f'Saída ausente ou diferente da recompilada: {name}')
+
+
+def install_build(out, source, inventory):
+    # Substitui por inteiro as pastas que contêm chunks com nomes dependentes do conteúdo.
+    for name in PDF_BUILD_DIRS:
+        if not any(path.startswith(f'{name}/') for path in inventory):
+            raise ValueError(f'Pasta de compilação ausente: {name}')
+        shutil.rmtree(out / name)
+    for name in inventory:
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(source) / name, target)
+
+
 def remove_legacy_pdf(out, manifest):
     for group in manifest['content_scripts']:
         if 'js' in group:
@@ -213,12 +220,7 @@ def add_municipal_features(manifest):
     })
 
 
-def install_updates(out, manifest, dist):
-    dist = Path(dist)
-    for name in ATUALIZACAO_BUILD_PATHS:
-        target = out / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(dist / name, target)
+def install_updates(out, manifest):
     copy_checked_vendor(out, NOVAS_BIBLIOTECAS)
     for project in ('jquery-migrate', 'lucide', 'tablesorter'):
         filename = f'{project}-LICENSE.txt'
@@ -325,6 +327,14 @@ def install_updates(out, manifest, dist):
     )
     patch(
         out, 'background.js',
+        '  porta.onDisconnect.addListener(function () {\n'
+        '    portasDoAgente = portasDoAgente.filter(function (p) { return p !== porta; });',
+        '  porta.onDisconnect.addListener(function () {\n'
+        '    void browser.runtime.lastError;\n'
+        '    portasDoAgente = portasDoAgente.filter(function (p) { return p !== porta; });',
+    )
+    patch(
+        out, 'background.js',
         '    if (details.reason == "install") {\n'
         '      browser.tabs.create({ url: "https://seipro.app/" });\n'
         '    } else if (item.CheckTypes == undefined || item.CheckTypes.indexOf("hidemsgupdate") == -1) {\n'
@@ -354,11 +364,14 @@ def install_current_overlays(destination):
 
 def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf_dist=None, atualizado=False):
     final = pdf_dist is not None
+    inventory = read_build_inventory(pdf_dist) if atualizado else None
     out=Path(out).resolve()
     if out.exists() and any(out.iterdir()): raise ValueError('Diretório de saída não vazio; escolha um novo diretório')
     out.mkdir(parents=True,exist_ok=True)
     extract_checked(base,out,BASE_SHA)
-    if final:
+    if inventory is not None:
+        install_build(out, pdf_dist, inventory)
+    elif final:
         install_pdf_build(out, pdf_dist)
     if final and not atualizado:
         # Edições históricas usam o bundle antigo; a atual recompila a correção do fonte.
@@ -424,9 +437,9 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     if final:
         remove_legacy_pdf(out, m)
     if atualizado:
-        install_updates(out, m, pdf_dist)
-        m['version'] = '3.9.5.8'
-        m['version_name'] = '1.4.6 (núcleo 3.9.5)'
+        install_updates(out, m)
+        m['version'] = '3.9.5.9'
+        m['version_name'] = '1.4.7 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
@@ -450,13 +463,15 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.6 ').replace('essencial-1.4\n', 'essencial-1.4.6\n')
+            source_note = source_note.replace('1.4 ', '1.4.7 ').replace('essencial-1.4\n', 'essencial-1.4.7\n')
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
         source_note += 'Bibliotecas atualizadas: DOMPurify 3.5.1, jQuery 3.8.0 e JSZip 3.10.2. Licenças em licenses/essencial.\n'
     write(out/'FONTE-E-LICENCA.txt', source_note)
     if license_path: shutil.copyfile(license_path,out/'LICENSE.txt')
+    if inventory is not None:
+        verify_build(out, inventory)
     print(f'Referências de recursos verificadas: {validate(out,m)}; grupos: {len(m["content_scripts"])}')
     # Stable order, timestamps and permissions.
     archive=Path(archive).resolve();archive.parent.mkdir(parents=True,exist_ok=True)

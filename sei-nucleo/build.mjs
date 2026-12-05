@@ -8,13 +8,14 @@
  * O agente NÃO usa este arquivo: importa o código-fonte e empacota junto.
  * `--saida <arquivo>` gera em outro lugar (testes ao vivo).
  */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
+const { build, dist } = receitaDoModulo(import.meta.url);
 const i = process.argv.indexOf("--saida");
-const saida = i > 0 ? resolve(process.argv[i + 1]) : resolve(AQUI, "..", "dist", "js", "sei-nucleo.js");
+const saida = i > 0 ? resolve(process.argv[i + 1]) : resolve(dist, "js", "sei-nucleo.js");
 
 await build({
   entryPoints: [resolve(AQUI, "src/index.ts")],

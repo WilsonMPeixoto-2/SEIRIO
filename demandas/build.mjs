@@ -24,10 +24,10 @@
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const DIST = resolve(AQUI, "..", "dist");
+const { build, dist: DIST } = receitaDoModulo(import.meta.url);
 
 const comum = {
   bundle: true,

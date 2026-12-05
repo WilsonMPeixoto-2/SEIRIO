@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
  * Build do relé do Firefox: dist/js/ponte-firefox.js (background do manifest MV2 do Firefox, NAO do Chrome).
  * JS todo ASCII (regra do projeto).
  */
-import { build } from "esbuild";
+import { receitaDoModulo } from "../essencial/receita-build.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const SAIDA = join(resolve(AQUI, "..", "dist"), "js", "ponte-firefox.js");
+const { build, dist } = receitaDoModulo(import.meta.url);
+const SAIDA = join(dist, "js", "ponte-firefox.js");
 
 await build({
   entryPoints: [resolve(AQUI, "src/ponte/rele-firefox.ts")],
@@ -25,7 +26,7 @@ await build({
   banner: { js: "/* GERADO por sei-comum/build-rele.mjs. NAO EDITE ESTE ARQUIVO. Rode: npm run build-rele */" },
 });
 // Janela de nivel superior onde o seletor de arquivo funciona (issue #186): dist/js/escolher-arquivo.js.
-const SAIDA_ESCOLHA = join(resolve(AQUI, "..", "dist"), "js", "escolher-arquivo.js");
+const SAIDA_ESCOLHA = join(dist, "js", "escolher-arquivo.js");
 await build({
   entryPoints: [resolve(AQUI, "src/ponte/escolher-arquivo-janela.ts")],
   outfile: SAIDA_ESCOLHA,

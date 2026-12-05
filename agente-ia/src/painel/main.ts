@@ -30,6 +30,7 @@ import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
 import { CHAVE_CONFIG, configPadrao } from "./config";
+import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
 import { anotar, blocoDeMemoria, guardarMemoria, listarMemoria, MAX_TEXTO, type Lembranca } from "./memoria";
 import {
@@ -663,14 +664,7 @@ class App {
     // alarme do navegador acorda o service worker, não esta página.
     setInterval(() => void this.rodarRotinas(), 5 * 60 * 1000);
     // O background avisa quando um alarme vence; executar é sempre aqui.
-    try {
-      const porta = chrome.runtime.connect({ name: "agente-vivo" });
-      porta.onMessage.addListener((m: { tipo?: string }) => {
-        if (m?.tipo === "rodarRotinas") void this.rodarRotinas();
-      });
-    } catch {
-      /* sem background (Firefox): a varredura periódica cobre */
-    }
+    ouvirAlarmesDasRotinas(() => void this.rodarRotinas());
     this.redesenhar();
     this.elEntrada.focus();
   }

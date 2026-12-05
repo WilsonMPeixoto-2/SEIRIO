@@ -186,7 +186,12 @@ function criarApp(b: Base, ctx: ContextoAba, rpc: Pick<Rpc, "chamar">, g: Gancho
   // Estilo Avançado 2 (quando ligado): o tema e o destaque dele valem em todos os modos e mudam ao vivo.
   acompanharTemaDoPainel(
     document,
-    g.embutido ? { aoDesligar: async () => aplicarTemaDoContexto(html, await rpc.chamar<ContextoAba>("contexto")) } : {},
+    g.embutido ? {
+      aoDesligar: async (sinal) => {
+        const contexto = await rpc.chamar<ContextoAba>("contexto");
+        if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+      },
+    } : {},
   );
   const esc = escoposDoContexto(ctx);
   const repos = {

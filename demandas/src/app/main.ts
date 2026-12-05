@@ -163,7 +163,10 @@ async function iniciarEmbutido(conectar: Promise<Rpc>): Promise<void> {
     html.dataset.corSei = "";
   }
   acompanharTemaDoPainel(document, {
-    aoDesligar: async () => aplicarTemaDoContexto(html, await rpc.chamar<ContextoDemandas>("contexto")),
+    aoDesligar: async (sinal) => {
+      const contexto = await rpc.chamar<ContextoDemandas>("contexto");
+      if (!sinal.aborted) aplicarTemaDoContexto(html, contexto);
+    },
   });
   const altura = observarAltura(rpc);
   // A lista de um seletor ou menu aberto perto do fim do painel: o iframe cresce até ela caber.

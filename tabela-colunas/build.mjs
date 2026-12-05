@@ -1,11 +1,14 @@
-import { build } from 'esbuild';
+import { resolve } from 'node:path';
+import { receitaDoModulo } from '../essencial/receita-build.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+const { build, dist } = receitaDoModulo(import.meta.url);
+
 // Modulo do editor: carregado no mundo da pagina pelo SeiProEditorAdapter (lista MODULES), como os
 // demais de dist/js/modules/editor. Acentos saem como \uXXXX (regra do projeto).
-const saida = '../dist/js/modules/editor/tabela-colunas.js';
-const outfile = fileURLToPath(new URL(saida, import.meta.url));
+const saida = 'js/modules/editor/tabela-colunas.js';
+const outfile = resolve(dist, saida);
 await build({
   entryPoints: [fileURLToPath(new URL('src/main.ts', import.meta.url))],
   outfile,
