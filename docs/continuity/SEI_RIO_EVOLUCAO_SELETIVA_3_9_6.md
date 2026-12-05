@@ -229,3 +229,16 @@ Os dois ZIPs públicos foram baixados e conferidos por SHA-256 e integridade. O 
 O objetivo imediato é concluir as correções de contraste e legibilidade e a configuração inicial do Assistente para uso futuro. A paridade de compilação já resolveu divergências entre as fontes e o que era entregue no ZIP. Menu, impressão e correções de lote foram incorporados em versões anteriores.
 
 O comparativo do Login, a distribuição em lojas e as novas funcionalidades seguem como frentes próprias do roteiro. Para novas correções visuais, testar o cenário afetado durante a edição e aplicar a validação completa já existente quando houver um pacote para distribuir.
+
+### Comparação de contraste com o SEI Pro 3.9.6 em 05/12/2026
+
+A [1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) aprovou as 351 combinações da matriz no [run 47468957028](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028). O menor contraste de texto na matriz foi 5,0099:1. A cobertura inclui menu do SEI 5, linhas selecionadas e marcadas, abas, campos, editor e árvore. O painel de Projetos tem teste adicional no Chromium com a extensão instalada.
+
+A comparação direta usou o CSS de Projetos e o script de estilo retirados dos ZIPs públicos da 1.4.8 e do [SEI Pro 3.9.6](https://github.com/SEI-Pro/sei-pro/releases/tag/v3.9.6), com páginas sintéticas no Chromium. As duas medições abaixo usam o limiar de 4,5:1 para texto normal.
+
+| Cenário no tema escuro | SEI Pro 3.9.6 | SEI.RIO Essencial 1.4.8 |
+| --- | ---: | ---: |
+| Botão de remoção em Projetos | 2,49:1 | 7,34:1 |
+| Trecho de documento com texto e fundo coloridos | 3,91:1 | 5,06:1 |
+
+Na 1.4.8, o botão ficou acima de 4,5:1 durante toda a troca de tema na reprodução. No cenário de documento, **Ver original** recuperou a página branca e as cores de autoria. A base de Estilo Avançado é compartilhada com o SEI Pro original. A [quebra de rótulos do menu](https://github.com/SEI-Pro/sei-pro/commit/df30125dc) e a [impressão com cores originais](https://github.com/SEI-Pro/sei-pro/commit/bf75f425c) já foram aproveitadas na 1.4.5. A [comparação da 3.9.6 com a branch oficial](https://github.com/SEI-Pro/sei-pro/compare/v3.9.6...bf28265eb3edec3d443c3913bfef21b98af58c33) abrange também os cinco commits posteriores à release no momento desta revisão. A homologação na sessão institucional segue pendente.
