@@ -1,4 +1,4 @@
-# SEI.RIO — Acesso Legível 1.3.0
+# SEIRIO Login — Acesso Legível 1.3.0
 
 Extensão de computador para quem quer os recursos de login do SEI.Rio. O botão ao lado da senha usa **olho aberto** para mostrar e **olho riscado** para ocultar. A senha volta a ficar oculta ao sair da aba, ao enviar o formulário ou após 20 segundos. O aviso de Caps Lock e a ampliação do desafio visual também fazem parte do pacote.
 
