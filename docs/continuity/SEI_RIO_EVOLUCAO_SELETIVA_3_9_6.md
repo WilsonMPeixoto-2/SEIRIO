@@ -2,7 +2,7 @@
 
 ## Estado vigente
 
-A 1.4.8 é a versão estável no GitHub. O EXT-04 está concluído e o foco deste ciclo é contraste, legibilidade e configuração inicial do Assistente de IA. [Release 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Verificação da publicação](#publicação-estável-da-148) · [Escopo do ciclo](#escopo-do-ciclo-14)
+A 1.4.8 é a versão estável no GitHub, com as correções de contraste, legibilidade e configuração inicial do Assistente de IA (EXT-04) validadas automaticamente. A homologação no SEI.Rio real é a próxima etapa. Consulte o [estado atual e o roteiro de desenvolvimento](README.md). [Release 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Verificação da publicação](#publicação-estável-da-148) · [Escopo do ciclo](#escopo-do-ciclo-14)
 
 ## Decisão registrada em 04/12/2026
 
@@ -10,10 +10,12 @@ O usuário orientou preservar o trabalho e as customizações municipais e incor
 
 ## Primeira candidata 1.4.5 — lote restrito
 
+Registro da preparação da 1.4.5, posteriormente integrada e publicada. [Evidência da publicação](#a-estado-atualizado-e-prevenção-de-retrabalho)
+
 - Impressão: inspiração na [correção upstream](https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/estilo-avancado/estatico/controles.css) e no [remapeamento](https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/estilo-avancado/src/pagina/documentos.ts). A adaptação municipal usa a folha de tema inteira apenas na mídia screen nas telas de leitura, preservando a folha original em print; o esquema claro vence o inline escuro somente em print, e o botão Ver original não é impresso. Não copiar documentos.ts integralmente: upstream ainda constrói a marca sem separador e adapta texto sem levar em conta o fundo; a versão municipal mantém as correções de contraste e especificidade do Ver original.
 - Menu lateral: absorção das duas declarações de [casca.css upstream](https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/estilo-avancado/estatico/casca.css) (margin-right:0 e overflow-wrap:normal), preservando todos os tokens e demais regras municipais. Apontamento do contribuidor adrianocortezz no histórico oficial.
 - Novos testes em Chromium: comparar o estilo nativo de impressão antes e depois do tema, com o modo Ver original ligado/desligado; confirmar que a tela permanece adaptada e o botão some em print; validar o rótulo de menu em um cenário sintético estreito. Todos os testes anteriores permanecem ativos. Nenhuma requisição ao SEI real.
-- Versão técnica 1.4.5 (manifesto 3.9.5.7) reservada exclusivamente para candidata; a automação só publica na branch estável após validação. Não promover sem conferir o resultado do commit exato e as regressões.
+- A versão técnica 1.4.5 (manifesto 3.9.5.7) foi utilizada na candidata e publicada após a validação na branch estável. Não promover sem conferir o resultado do commit exato e as regressões.
 
 ## Backlog seletivo, não implementado
 
@@ -25,7 +27,7 @@ Fonte: [release 3.9.6](https://github.com/SEI-Pro/sei-pro/releases/tag/v3.9.6), 
 
 ## Validação e continuidade
 
-Alterações de código preparadas via revisão dos arquivos versionados; CI da candidata e teste em ambiente institucional pendentes. Não declarar a candidata distribuída. O pacote 1.4.4 tem esteira de publicação própria (run 47368405323); confirmar release, hash e artefatos antes de atualizar o site. Após a CI desta candidata, revisar a PR, resolver falhas sem enfraquecer os testes e só então decidir integração. Sem alteração da extensão Login ou do site neste lote.
+Durante a preparação da 1.4.5, a CI da candidata e o teste em ambiente institucional estavam pendentes. A release foi concluída posteriormente, conforme o [registro da validação e da publicação](#a-estado-atualizado-e-prevenção-de-retrabalho). O pacote 1.4.4 tem esteira própria no run 47368405323. O [índice de continuidade](README.md) reúne a versão e a situação da homologação atuais.
 
 
 ---
@@ -48,7 +50,7 @@ A tabela registra o estado encontrado durante a revisão externa de 04/12/2026. 
 | Site | Branch `publicacao-sei-rio`, `site/index.html` blob `ff6f25286e8a8d7c497901eaa614149c57ff40b6` ainda aponta para 1.4.4; `site/README.md` ainda descreve 1.4.3; `site/privacidade.html` não localizado. Corrigir metadados e download de modo coordenado, após confirmação da versão efetivamente servida. Não afirme HTTP 404 ou 200 atual sem testar a URL pública; nesta rodada houve leitura do fonte, não requisição HTTP ao site. |
 | Homologação | Não há evidência suficiente de aceite institucional integral de versão identificada do Plus ou do Login remoto. Testes sintéticos e execução da extensão instalada em Chromium não equivalem à sessão institucional. |
 
-Os estados acima substituem os trechos históricos deste documento que diziam que a 1.4.5 era apenas candidata ou que faltava confirmar publicação da 1.4.4. Não alterar artefatos históricos para atualizar documentação. Ao retomar, reler HEAD, PRs, registros e releases; se outro agente já tiver resolvido um achado, confirmar a evidência e fechar o item, sem repetir trabalho.
+A tabela preserva as evidências da revisão externa. Os fechamentos posteriores e o [índice de continuidade](README.md) registram o resultado da integração e da publicação das versões seguintes. Ao retomar, reler HEAD, PRs, registros e releases; se outro agente já tiver resolvido um achado, confirmar a evidência e fechar o item, sem repetir trabalho.
 
 ## B. Achados — classificação, correção e testes de aceitação
 
@@ -122,7 +124,7 @@ Inventariar fluxos reais de storage local/sync, preferências, histórico, docum
 
 ### EXT-09 — Evolução seletiva upstream (D, P2)
 
-A diretriz do usuário permanece: base municipal validada é canônica, não atualizar todo o núcleo 3.9.6. A impressão e menu lateral já passaram na 1.4.5; correções de lote em PR #8 já passaram em CI de push, falta integração segura à base atual. Não reimplementar esses mesmos ajustes sem evidência de regressão.
+A diretriz do usuário permanece: base municipal validada é canônica, não atualizar todo o núcleo 3.9.6. Impressão e quebra dos rótulos do menu foram entregues na 1.4.5. As correções de ações em lote da PR #8 foram integradas, validadas e publicadas na [1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026). Retome esses pontos se surgir uma regressão reproduzível.
 
 Priorizar DOCX local e fiel (tabelas/mesclagem, listas/numeração, estilos, imagens, acentos, cabeçalhos, PDF/HTML originais preservados); menu contextual SEI 5, ferramentas de tabelas e bloqueio de células, compressão de imagens sem degradação repetida, remoção de marca d'água em documentos editáveis quando autorizada, aviso de filtro paginado. Avaliar minibarra e ícones com nosso editor antes de portar. Para cada item comparar comportamento e dependências do upstream com a base municipal; escolher incorporar, adaptar, reimplementar ou rejeitar. Não copiar `documentos.ts` da 3.9.6 integralmente (regressões de contraste já documentadas acima). Google Docs, módulo de servidor e IA de servidor ficam fora. Preservar conteúdo, assinaturas, permissões e fluxo nativo; testes de escrita e envio em lote somente em ambiente de teste/dados fictícios, não em processos reais de trabalho.
 
@@ -130,11 +132,10 @@ Priorizar DOCX local e fiel (tabelas/mesclagem, listas/numeração, estilos, ima
 
 ## C. Ordem executiva e dependências
 
-1. **Base 1.4.6 publicada e verificada.** O fechamento da PR #8 e os hashes estão no [registro da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026).
-2. **Manutenção estrutural 1.4.7 publicada e verificada.** EXT-01, EXT-02 e EXT-03 estão no [registro da manutenção](#publicação-estável-da-147). O EXT-04 foi concluído na [1.4.8](#publicação-estável-da-148).
-3. **P1 — trilha Login paralela:** obter código local sanitizado e realizar EXT-05; produzir candidato que preserve login nativo e minimize acesso. Comparar também com o módulo incluído no Plus, sem mudar simultaneamente os dois instaladores sem testes.
-4. **P0 antes de distribuição ampla — perfil de publicação e privacidade:** EXT-06/07/08; manter compatibilidade, comprovar permissões e preparar páginas. Atualizar site para a versão já publicada e verificada escolhida como referência de teste, sem anunciar homologação que não ocorreu. Verificar HTTP, ZIP e hash, navegação/responsividade, documentação e rollback; não confundir deploy READY com teste de download. Separar versão disponível de recomendação institucional.
-5. **P2 — melhorias seletivas:** EXT-09 em lotes independentes e com critérios acima. Testar no navegador institucional autorizado a versão escolhida para homologação; leitura/navegação e visualização não devem gravar dados. Operações de escrita somente em processos de teste explicitamente autorizados; não usar produção para ensaios destrutivos. Não exigir conclusão de homologação para investigar e desenvolver em branches candidatas; exigir aceite apropriado antes da divulgação ampla.
+1. **Publicações técnicas concluídas.** A [1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026) fechou as correções de lote. A [1.4.7](#publicação-estável-da-147) tratou EXT-01 a EXT-03. A [1.4.8](#publicação-estável-da-148) fechou EXT-04 e a regressão de contraste em Projetos.
+2. **Homologação da 1.4.8.** Conferir os temas e os fluxos da [matriz de campo](#matriz-de-homologação-de-campo-registro-por-cenário) no perfil autorizado. Registrar discrepâncias por versão e corrigir aquelas que forem reproduzidas.
+3. **Login e distribuição.** EXT-05 continua em trilha própria. EXT-06, EXT-07 e EXT-08 documentam o trabalho de permissões, privacidade e materiais necessário para avaliar distribuição em lojas. O [índice](README.md#registros-e-canais-públicos) aponta para os canais de download e as versões atuais.
+4. **Melhorias úteis.** O [roteiro de desenvolvimento](README.md#roteiro-de-desenvolvimento) ordena as propostas a partir do valor no uso diário. As alterações serão avaliadas em lotes pequenos, com os critérios de aceitação detalhados em EXT-09.
 
 ### Item 2 — manutenção estrutural (EXT-01 a EXT-03)
 
@@ -226,7 +227,7 @@ Os dois ZIPs públicos foram baixados e conferidos por SHA-256 e integridade. O 
 
 ### Escopo do ciclo 1.4
 
-O objetivo imediato é concluir as correções de contraste e legibilidade e a configuração inicial do Assistente para uso futuro. A paridade de compilação já resolveu divergências entre as fontes e o que era entregue no ZIP. Menu, impressão e correções de lote foram incorporados em versões anteriores.
+As correções de contraste e legibilidade e a configuração inicial do Assistente foram validadas para este ciclo. A etapa de campo continua aberta, conforme o [índice de continuidade](README.md#homologação-em-campo). A paridade de compilação já resolveu divergências entre as fontes e o que era entregue no ZIP. Menu, impressão e correções de lote foram incorporados em versões anteriores.
 
 O comparativo do Login, a distribuição em lojas e as novas funcionalidades seguem como frentes próprias do roteiro. Para novas correções visuais, testar o cenário afetado durante a edição e aplicar a validação completa já existente quando houver um pacote para distribuir.
 

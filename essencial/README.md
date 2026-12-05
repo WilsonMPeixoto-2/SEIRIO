@@ -2,7 +2,11 @@
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
+A versão 1.4.8 (manifesto 3.9.5.10) é a release estável do projeto. O ZIP instalável foi validado no Chromium e está disponível para homologação no SEI.Rio. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Estado atual e roteiro](../docs/continuity/README.md)
+
 ## O que mudou
+
+- **Contraste em Projetos.** O botão Remover mantém texto e fundo legíveis durante a troca de tema. A validação foi feita sobre o ZIP distribuído.
 
 - **Assistente de IA.** Em **Configuração → Serviço de IA**, informe a chave do provedor, atualize o catálogo e escolha o modelo. O painel identifica um modelo principal ou auxiliar que saiu da lista e mantém a preferência até você confirmar uma nova escolha. Ao trocar de provedor, informe a chave correspondente.
 - O Gemini exibe os modelos retornados para o projeto. Confira o plano e os limites no [Google AI Studio](https://aistudio.google.com/rate-limit). O catálogo pode incluir modelos pagos. A extensão não ativa faturamento nem escolhe um substituto quando a cota acaba.
@@ -37,7 +41,7 @@ O modo `--atualizado` copia os sete arquivos municipais diretamente de `essencia
 
 O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md)
 
-O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A validação em sessão institucional depende do ambiente da unidade.
+O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A CI da 1.4.8 aprovou 25 regressões, 10 testes com a extensão instalada, 351 combinações de contraste e 28 suítes. A validação em sessão institucional permanece como próxima etapa. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 

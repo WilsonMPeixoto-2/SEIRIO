@@ -1,5 +1,9 @@
 # Lote 2 — correções de ações em lote (1.4.6)
 
+Registro histórico da versão publicada. Para retomar o projeto, consulte o [estado atual e o roteiro](README.md).
+
+## Planejamento original
+
 Base candidata: b896bdbd5397e00b6878d159496dfbfb7e0370b7 (PR #7, impressão e menu; ainda precisa passar CI e integrar). Esta branch depende da aprovação do lote 1.4.5; não publicar nem integrar enquanto a base não estiver validada e todas as verificações deste lote concluídas.
 
 Fontes: base municipal v3.9.5-rio.1, dist/js/sei-pro.js (blob ef49e768d51ad30019914b76c5add2a1c08b510b); release upstream v3.9.6, [sei-pro.js](https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/dist/js/sei-pro.js), [notas](https://github.com/SEI-Pro/sei-pro/releases/tag/v3.9.6). Não copiar o arquivo inteiro.
@@ -23,4 +27,4 @@ A [PR #8](https://github.com/WilsonMPeixoto-2/sei-pro/pull/8) foi integrada à b
 - Os dois ZIPs publicados foram baixados e conferidos com `SHA256SUMS.txt`. O ZIP instalável passou na verificação de integridade e tem SHA-256 `66f03e129e66d5a30e12a54195715aa34f78309ec80550998f37aa7de0e731fb`.
 - A publicação repetiu com sucesso 24 regressões, 8 testes da extensão instalada, 351 combinações de contraste, paridade de 37 saídas e verificação de 28 suítes de módulos. A homologação em sessão institucional segue pendente.
 
-O item 1 da [ordem executiva](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#c-ordem-executiva-e-dependências) está concluído no GitHub. A manutenção do item 2 foi publicada na 1.4.7. Consulte o [fechamento da 1.4.7](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#publicação-estável-da-147) para retomar o projeto a partir de EXT-04.
+O item 1 da [ordem executiva](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#c-ordem-executiva-e-dependências) está concluído no GitHub. A manutenção do item 2 foi publicada na 1.4.7. O EXT-04 foi publicado na [1.4.8](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#publicação-estável-da-148). O próximo marco é a [homologação de campo](README.md#homologação-em-campo).
