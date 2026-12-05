@@ -1,15 +1,15 @@
-# SEI.RIO Essencial
+# SEIRIO
 
-Extensão gratuita e de código aberto para o Chrome de computador, voltada ao SEI.Rio da Prefeitura do Rio de Janeiro. Na central de downloads, a edição completa se chama **SEI.RIO Plus** e a edição dedicada ao acesso se chama **SEI.RIO Login**.
+Projeto independente de código aberto com duas extensões para usar o SEI.Rio da Prefeitura do Rio de Janeiro no Chrome de computador. **SEIRIO Plus** é a edição completa. **SEIRIO Login** melhora a tela de acesso.
 
 ## Baixar
 
 | Edição | Para quem | Versão disponível |
 | --- | --- | --- |
-| **SEI.RIO Essencial (Plus)** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) |
-| **SEI.RIO Login (Acesso Legível)** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/acesso-legivel-v1.3.0) |
+| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) |
+| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/acesso-legivel-v1.3.0) |
 
-Escolha uma das edições. O Essencial já inclui os recursos de login. [Central pública de downloads](https://sei-rio-extensoes.vercel.app/)
+Escolha uma das edições. O Plus já inclui os recursos de login. No Chrome, os pacotes publicados aparecem como **SEI.RIO Essencial** e **SEI.RIO — Acesso Legível**. [Central pública de downloads](https://sei-rio-extensoes.vercel.app/)
 
 ## Recursos da edição completa
 
@@ -22,7 +22,7 @@ Escolha uma das edições. O Essencial já inclui os recursos de login. [Central
 ## Instalar ou atualizar no Chrome
 
 1. Baixe o **ZIP instalável** e extraia os arquivos para uma pasta que possa manter no computador.
-2. Digite `chrome://extensions/` na barra de endereço. Desative outras edições do SEI Pro ou do SEI.RIO e ative **Modo do desenvolvedor**, quando permitido no perfil.
+2. Digite `chrome://extensions/` na barra de endereço. Desative outras edições do SEI Pro ou do SEIRIO e ative **Modo do desenvolvedor**, quando permitido no perfil.
 3. Clique em **Carregar sem compactação**, selecione a pasta que contém `manifest.json` e abra novamente o SEI.Rio.
 4. Ao testar uma atualização, guarde a pasta anterior. Para voltar, desative a nova edição e reative a anterior.
 
@@ -45,4 +45,4 @@ Ao registrar uma falha na homologação, inclua a versão da extensão, o Chrome
 
 ## Autoria e licença
 
-Projeto independente baseado no SEI Pro Lab, criado por Pedro Soares e colaboradores. A edição municipal é distribuída sob a licença AGPL-3.0. [Projeto original](https://github.com/SEI-Pro/sei-pro) · [Créditos](./CREDITOS.md) · [Licença](./LICENSE.txt)
+O SEIRIO deriva do **SEI Pro Lab**, criado por Pedro Soares e colaboradores. Os créditos do projeto original e a licença AGPL-3.0 acompanham a distribuição. [Projeto original](https://github.com/SEI-Pro/sei-pro) · [Créditos](./CREDITOS.md) · [Licença](./LICENSE.txt)
