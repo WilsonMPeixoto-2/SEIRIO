@@ -51,10 +51,19 @@ class TestPacote(unittest.TestCase):
                 self.assertEqual(archive.read(name), source.read_bytes(), name)
             manifest = json.loads(archive.read("manifest.json"))
         self.assertEqual(set(manifest), {
-            "manifest_version", "name", "short_name", "version", "description", "content_scripts",
+            "manifest_version", "name", "short_name", "version", "description", "homepage_url", "icons", "content_scripts",
         })
         self.assertEqual(manifest["manifest_version"], 3)
-        self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(manifest["version"], "1.3.1")
+        self.assertLessEqual(len(manifest["description"]), 132)
+        self.assertNotIn("LEIA-ME.md", SOURCES)
+        self.assertEqual(manifest["icons"], {"16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"})
+        with ZipFile(PACKAGE) as archive:
+            for dim, rel in ((16, "icons/icon-16.png"), (48, "icons/icon-48.png"), (128, "icons/icon-128.png")):
+                data = archive.read(rel)
+                self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", rel)
+                self.assertEqual(int.from_bytes(data[16:20], "big"), dim, rel)
+                self.assertEqual(int.from_bytes(data[20:24], "big"), dim, rel)
         self.assertEqual(manifest["content_scripts"], [{
             "matches": [LOGIN, LOGIN + "?*"],
             "js": ["login.js"],
@@ -243,6 +252,36 @@ class TestLogin(unittest.TestCase):
         expect(image).not_to_have_class("sei-rio-captcha-ampliado")
         expect(image).to_have_css("height", "30px")
         self.assertEqual(self.submissions, [])
+
+    def test_captcha_hidden_input_nao_entra_em_loop(self):
+        html = pagina().replace(
+            '<label for="txtUsuario">',
+            '<input type="hidden" id="hdnInfraCaptcha" name="hdnInfraCaptcha" value="1">'
+            '<label for="txtUsuario">',
+        ).replace(
+            '<button type="submit">Acessar</button>',
+            '<div id="divInfraCaptcha"><img alt="Desafio" width="80" height="30" '
+            'src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2280%22%20height=%2230%22%3E%3C/svg%3E">'
+            '<input id="txtInfraCaptcha" type="text"></div>'
+            '<button type="submit">Acessar</button>',
+        )
+        self.open_login(html)
+        self.page.wait_for_timeout(150)
+        expect(self.page.locator("[data-seirio-captcha-zoom]")).to_have_count(1)
+        self.page.get_by_role("button", name="Ampliar desafio").click()
+        expect(self.page.get_by_role("button", name="Restaurar desafio")).to_have_count(1)
+        expect(self.page.locator("[data-seirio-captcha-zoom]")).to_have_count(1)
+
+    def test_masked_password_tardio_converte_apos_idle(self):
+        self.open_login()
+        self.page.locator("#divSenha .input-group").evaluate("""group => {
+            group.innerHTML =
+                '<input type="password" name="pwdSenha" style="display:none" value="Tardia!471">' +
+                '<input id="pwdSenha" type="text" class="form-control masked" value="••••••••" placeholder="Senha">';
+        }""")
+        expect(self.field).to_have_attribute("type", "password")
+        expect(self.field).to_have_value("Tardia!471")
+        expect(self.page.locator("[data-seirio-toggle]")).to_have_count(1)
 
     def test_execucao_repetida_conserva_um_botao(self):
         self.open_login()
