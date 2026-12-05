@@ -2,7 +2,7 @@
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
-A versão 1.4.8 (manifesto 3.9.5.10) é a release estável do projeto. O ZIP instalável foi validado no Chromium e está disponível para homologação no SEI.Rio. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Estado atual e roteiro](../docs/continuity/README.md)
+A versão 1.4.8 (manifesto 3.9.5.10) é a release estável do projeto. O ZIP instalável foi validado no Chromium e está disponível para homologação no SEI.Rio. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Estado atual e roteiro](../docs/continuity/README.md)
 
 ## O que mudou
 
@@ -13,9 +13,9 @@ A versão 1.4.8 (manifesto 3.9.5.10) é a release estável do projeto. O ZIP ins
 
 - Versão 1.4.7: os módulos de processo, operações em lote, link permanente e comparação passam a usar as saídas recompiladas. O tema dos painéis volta ao estado anterior ao encerrar o acompanhamento. O painel do agente recupera o canal de aviso de rotinas ao retornar por navegação. A [manutenção estrutural](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#item-2--manutenção-estrutural-ext-01-a-ext-03) registra os testes e a publicação da 1.4.7.
 
-- A [versão 1.4.6 publicada](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.6) corrigiu a visibilidade da barra de ações em lote, a espera pela árvore e a codificação do Nome na Árvore. A [continuidade da 1.4.6](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md) registra a CI e os hashes verificados.
+- A [versão 1.4.6 publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.6) corrigiu a visibilidade da barra de ações em lote, a espera pela árvore e a codificação do Nome na Árvore. A [continuidade da 1.4.6](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md) registra a CI e os hashes verificados.
 
-- Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica da 1.4.5 foi concluída no [run 47373534264](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47373534264); a homologação institucional permanece pendente.
+- Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica da 1.4.5 foi concluída no [run 47373534264](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47373534264); a homologação institucional permanece pendente.
 
 - A Grade, as janelas de blocos, prazos, ordem dos painéis e o balão de projetos acompanham a aparência escolhida. Os avisos do painel de Projetos e os textos secundários foram ajustados para leitura sobre fundos personalizados.
 - No Controle de Processos, uma linha marcada conserva a mesma cor de realce mesmo quando o SEI pinta também suas células. Campos de busca, o seletor de unidade, o editor e o foco do teclado têm contornos visíveis. O selo de urgência pode passar para a linha seguinte em uma coluna estreita.
@@ -41,7 +41,7 @@ O modo `--atualizado` copia os sete arquivos municipais diretamente de `essencia
 
 O instalador combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`) e as personalizações do projeto. A licença do SEI Pro é AGPL-3.0, com a autoria original preservada. O ZIP técnico inclui as entradas e instruções de recompilação. [Projeto de origem](https://github.com/SEI-Pro/sei-pro) · [Relatório de continuidade](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md)
 
-O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A CI da 1.4.8 aprovou 25 regressões, 10 testes com a extensão instalada, 351 combinações de contraste e 28 suítes. A validação em sessão institucional permanece como próxima etapa. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028)
+O GitHub Actions registra a verificação do pacote, os testes de regressão e contraste WCAG 2.1 AA e o carregamento como extensão Manifest V3 em Chromium com páginas e arquivos sintéticos. A CI da 1.4.8 aprovou 25 regressões, 10 testes com a extensão instalada, 351 combinações de contraste e 28 suítes. A validação em sessão institucional permanece como próxima etapa. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47468957028)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
@@ -64,4 +64,4 @@ python essencial/test_extensao_instalada.py instalar --atualizado
 
 O inventário em `build/municipal/inventario-build.json` inclui as saídas, os hashes e as entradas de cada bundle. A montagem confere esse conjunto antes de copiar os arquivos e verifica novamente o conteúdo final. Use um novo diretório de saída para uma nova compilação. As exclusões com justificativa e hash ficam em `essencial/build-exclusions.json`.
 
-Para reproduzir as candidatas, use o [registro da RC2 e RC3](https://github.com/WilsonMPeixoto-2/sei-pro/blob/modernizacao-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_RC2_VALIDACAO_INDEPENDENTE_2026-12-01.md).
+Para reproduzir as candidatas, use o [registro da RC2 e RC3](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/modernizacao-essencial-1-4/docs/continuity/SEI_RIO_ESSENCIAL_RC2_VALIDACAO_INDEPENDENTE_2026-12-01.md).

@@ -21,9 +21,9 @@ A PR #7 foi integrada; a release 1.4.5 está publicada a partir de e2d9a2b25e255
 
 ## Fechamento da publicação — 04/12/2026
 
-A [PR #8](https://github.com/WilsonMPeixoto-2/sei-pro/pull/8) foi integrada à branch estável `sei-rio-essencial-1-4` no commit `e8c7730ced203817341d986ae3213e69fc9968da`. O HEAD reconciliado `10ce71440d9023350f104651192cb2ac5d711ed5` passou nas validações [de push](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47452412754) e [da PR](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47452420509).
+A [PR #8](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/8) foi integrada à branch estável `sei-rio-essencial-1-4` no commit `e8c7730ced203817341d986ae3213e69fc9968da`. O HEAD reconciliado `10ce71440d9023350f104651192cb2ac5d711ed5` passou nas validações [de push](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47452412754) e [da PR](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47452420509).
 
-- A [execução da branch estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47454085900) concluiu validação e publicação. A [release 1.4.6](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.6) foi publicada às 21h29 (Brasília). A tag aponta para o commit integrado.
+- A [execução da branch estável](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47454085900) concluiu validação e publicação. A [release 1.4.6](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.6) foi publicada às 21h29 (Brasília). A tag aponta para o commit integrado.
 - Os dois ZIPs publicados foram baixados e conferidos com `SHA256SUMS.txt`. O ZIP instalável passou na verificação de integridade e tem SHA-256 `66f03e129e66d5a30e12a54195715aa34f78309ec80550998f37aa7de0e731fb`.
 - A publicação repetiu com sucesso 24 regressões, 8 testes da extensão instalada, 351 combinações de contraste, paridade de 37 saídas e verificação de 28 suítes de módulos. A homologação em sessão institucional segue pendente.
 

@@ -1,10 +1,10 @@
 # Privacidade e permissões do SEIRIO
 
-Informações sobre os pacotes publicados **SEI.RIO Essencial 1.4.8** e **Acesso Legível 1.3.0**, para instalação manual no Chrome. Cada edição tem um manifesto próprio. [Manifesto do Login 1.3.0](https://github.com/WilsonMPeixoto-2/sei-pro/blob/acesso-legivel-v1.3.0/acesso-legivel/manifest.json) · [Pacote e fontes do Essencial 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8)
+Informações sobre os pacotes publicados **SEI.RIO Essencial 1.4.8** e **Acesso Legível 1.3.0**, para instalação manual no Chrome. Cada edição tem um manifesto próprio. [Manifesto do Login 1.3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.0/acesso-legivel/manifest.json) · [Pacote e fontes do Essencial 1.4.8](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8)
 
 ## SEI.RIO Login
 
-O script roda na página de login HTTPS de `prefeitura.sei.rio`, inclusive quando o endereço traz parâmetros. Ele facilita o uso dos campos do formulário e permite mostrar ou ocultar a senha por iniciativa do usuário. O gerenciador do Chrome fica responsável por guardar e sugerir credenciais, quando habilitado. O envio é feito pelo próprio formulário do SEI, ao acionar **Acessar**. [Código do Login](https://github.com/WilsonMPeixoto-2/sei-pro/tree/acesso-legivel-v1.3.0/acesso-legivel)
+O script roda na página de login HTTPS de `prefeitura.sei.rio`, inclusive quando o endereço traz parâmetros. Ele facilita o uso dos campos do formulário e permite mostrar ou ocultar a senha por iniciativa do usuário. O gerenciador do Chrome fica responsável por guardar e sugerir credenciais, quando habilitado. O envio é feito pelo próprio formulário do SEI, ao acionar **Acessar**. [Código do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/acesso-legivel)
 
 ## SEI.RIO Essencial
 
@@ -22,4 +22,4 @@ Algumas preferências podem acompanhar o perfil quando a sincronização do Chro
 
 ## Downloads e relatos
 
-A central pública disponibiliza links para os arquivos no GitHub. O formulário de acesso é o do próprio SEI.Rio. Ao registrar uma falha, compartilhe a versão, a tela e os passos para reproduzir usando exemplos fictícios ou dados ocultados. [Central de downloads](https://sei-rio-extensoes.vercel.app/) · [Repositório municipal](https://github.com/WilsonMPeixoto-2/sei-pro)
+A central pública disponibiliza links para os arquivos no GitHub. O formulário de acesso é o do próprio SEI.Rio. Ao registrar uma falha, compartilhe a versão, a tela e os passos para reproduzir usando exemplos fictícios ou dados ocultados. [Central de downloads](https://sei-rio-extensoes.vercel.app/) · [Repositório municipal](https://github.com/WilsonMPeixoto-2/SEIRIO)

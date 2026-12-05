@@ -6,8 +6,8 @@ Projeto independente de código aberto com duas extensões para usar o SEI.Rio d
 
 | Edição | Para quem | Versão disponível |
 | --- | --- | --- |
-| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) |
-| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/sei-pro/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/acesso-legivel-v1.3.0) |
+| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência e melhorar a tela de login. | **1.4.8 estável no GitHub.** Validada em testes automatizados e pronta para homologação em campo. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.8/SEI_RIO_ESSENCIAL_1_4_8.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8) |
+| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso. O Chrome continua responsável por sugerir credenciais salvas. | **1.3.0 em pré-lançamento.** [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.0/SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.0) |
 
 Escolha uma das edições. O Plus já inclui os recursos de login. No Chrome, os pacotes publicados aparecem como **SEI.RIO Essencial** e **SEI.RIO — Acesso Legível**. [Central pública de downloads](https://sei-rio-extensoes.vercel.app/)
 
@@ -30,18 +30,18 @@ A instalação por ZIP é manual. Uma pasta diferente pode gerar um novo identif
 
 ## Validação e desenvolvimento futuro
 
-A 1.4.8 passou em **25 regressões**, **10 testes com a extensão instalada**, **351 combinações de contraste** e **28 suítes de módulos**. A próxima etapa é conferir os fluxos reais no Chrome da Prefeitura nos temas claro e escuro. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028)
+A 1.4.8 passou em **25 regressões**, **10 testes com a extensão instalada**, **351 combinações de contraste** e **28 suítes de módulos**. A próxima etapa é conferir os fluxos reais no Chrome da Prefeitura nos temas claro e escuro. [Execução da versão publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47468957028)
 
-As próximas propostas priorizam legibilidade e navegação, conferência de documentos para operações em lote e exportação fiel para DOCX. O roteiro registra o benefício esperado e o que precisa ser verificado antes de desenvolver cada melhoria. [Estado atual e desenvolvimento futuro](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
+As próximas propostas priorizam legibilidade e navegação, conferência de documentos para operações em lote e exportação fiel para DOCX. O roteiro registra o benefício esperado e o que precisa ser verificado antes de desenvolver cada melhoria. [Estado atual e desenvolvimento futuro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
 
 ## Documentação e contribuição
 
-- [Homologação no SEI.Rio](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#matriz-de-homologação-de-campo-registro-por-cenário)
-- [Privacidade e permissões da edição municipal](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md)
-- [Código-fonte da edição completa](https://github.com/WilsonMPeixoto-2/sei-pro/tree/v3.9.5-rio.essencial-1.4.8) e [instruções para reproduzir a montagem](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/essencial/README.md#reproduzir-o-instalador-a-partir-do-zip-técnico)
-- [Código-fonte e instruções da edição Login](https://github.com/WilsonMPeixoto-2/sei-pro/tree/acesso-legivel-v1.3.0/acesso-legivel)
+- [Homologação no SEI.Rio](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#matriz-de-homologação-de-campo-registro-por-cenário)
+- [Privacidade e permissões da edição municipal](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md)
+- [Código-fonte da edição completa](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4.8) e [instruções para reproduzir a montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/essencial/README.md#reproduzir-o-instalador-a-partir-do-zip-técnico)
+- [Código-fonte e instruções da edição Login](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/acesso-legivel)
 
-Ao registrar uma falha na homologação, inclua a versão da extensão, o Chrome, a tela, o tema e os passos para reproduzir. Use exemplos fictícios ou capturas com dados ocultados. Contribuições de código e documentação podem ser enviadas por [pull request](https://github.com/WilsonMPeixoto-2/sei-pro/pulls).
+Ao registrar uma falha na homologação, inclua a versão da extensão, o Chrome, a tela, o tema e os passos para reproduzir. Use exemplos fictícios ou capturas com dados ocultados. Contribuições de código e documentação podem ser enviadas por [pull request](https://github.com/WilsonMPeixoto-2/SEIRIO/pulls).
 
 ## Autoria e licença
 

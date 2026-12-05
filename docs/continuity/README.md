@@ -6,8 +6,8 @@ Atualizado em 5 de dezembro de 2026. Este índice reúne a versão que pode ser 
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
-| **Essencial (Plus) 1.4.8** | Release estável no GitHub. Pronta para homologação no SEI.Rio. Manifesto do Chrome `3.9.5.10`. | Versão publicada em 04/12/2026 às 23h46 (Brasília), no commit `9ce9df7d2ee95249ee7b7a427635b1ac338b9718`. [Release](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [CI de validação e publicação](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028) |
-| **Acesso Legível (Login) 1.3.0** | Pré-lançamento disponível para teste. Atua no formulário de login municipal. | Commit `4047e48480301cfacd067ccaefdf410fda17fe45`. [Pré-release](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/acesso-legivel-v1.3.0) · [CI do Login](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47355159634) |
+| **Essencial (Plus) 1.4.8** | Release estável no GitHub. Pronta para homologação no SEI.Rio. Manifesto do Chrome `3.9.5.10`. | Versão publicada em 04/12/2026 às 23h46 (Brasília), no commit `9ce9df7d2ee95249ee7b7a427635b1ac338b9718`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.8) · [CI de validação e publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47468957028) |
+| **Acesso Legível (Login) 1.3.0** | Pré-lançamento disponível para teste. Atua no formulário de login municipal. | Commit `4047e48480301cfacd067ccaefdf410fda17fe45`. [Pré-release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.0) · [CI do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47355159634) |
 
 A 1.4.8 concluiu a preparação do catálogo de IA (EXT-04) e corrigiu o contraste do botão Remover em Projetos ao trocar de tema. A publicação passou em 25 regressões, 10 testes com a extensão instalada, 351 combinações de contraste, 28 suítes de módulos e paridade de 175 saídas no instalador. Os dois ZIPs públicos passaram pela verificação de integridade e SHA-256. [Evidências e hashes da 1.4.8](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#publicação-estável-da-148)
 
@@ -43,8 +43,8 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 
 | Registro | Onde consultar |
 | --- | --- |
-| Downloads e instalação | [Página principal do projeto](https://github.com/WilsonMPeixoto-2/sei-pro#baixar) · [Central de downloads](https://sei-rio-extensoes.vercel.app/) |
-| Distribuição pública e reprodução do site | [Guia da central de downloads](https://github.com/WilsonMPeixoto-2/sei-pro/blob/publicacao-sei-rio/site/README.md) |
+| Downloads e instalação | [Página principal do projeto](https://github.com/WilsonMPeixoto-2/SEIRIO#baixar) · [Central de downloads](https://sei-rio-extensoes.vercel.app/) |
+| Distribuição pública e reprodução do site | [Guia da central de downloads](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/publicacao-sei-rio/site/README.md) |
 | Paridade de compilação, tema e desconexão do painel na 1.4.7 | [Registro da 1.4.7](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#publicação-estável-da-147) |
 | Ações em lote na 1.4.6 | [Fechamento do lote](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026) |
 | Manutenção da 1.4.4 e histórico visual da 1.4.3 | [Manutenção da 1.4.4](SEI_RIO_ESSENCIAL_1_4_4_MANUTENCAO.md) · [Evidências da 1.4.3](SEI_RIO_ESSENCIAL_1_4_3.md) |
@@ -53,18 +53,18 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 
 ## Publicação e verificação
 
-A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. Faça a atualização dos links de download junto com a versão, o estágio de validação e as referências de testes. [Código da central](https://github.com/WilsonMPeixoto-2/sei-pro/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
+A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. Faça a atualização dos links de download junto com a versão, o estágio de validação e as referências de testes. [Código da central](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
 
 ### Verificação em 05/12/2026
 
-- O README municipal foi renderizado na página inicial do GitHub após o [commit `cbf5d59`](https://github.com/WilsonMPeixoto-2/sei-pro/commit/cbf5d59950d4c804d009ebe4290e80ba99f21535) na branch `master`. O link da central municipal está no README. A seção **Sobre** do repositório exibe a descrição e o site do projeto de origem. A edição desses campos depende de acesso administrativo ao GitHub.
-- A central foi publicada em produção com o HTML do [commit `a3cb884`](https://github.com/WilsonMPeixoto-2/sei-pro/commit/a3cb884233bf74d15c3064bf9035afb5b46c2827), deploy Vercel `dpl_GJuz5o7zTcuHwmniLttmAv55PmEw`. O endereço público respondeu HTTP 200 e entregou HTML idêntico ao código versionado, SHA-256 `614313001fbb237dc41eca7a14df8c0a4817f9341eeff1197452d3d3e8038dde`. Os downloads e atalhos foram conferidos em Chromium nas larguras de 320, 390 e 1440 pixels.
+- O README municipal foi renderizado na página inicial do GitHub após o [commit `cbf5d59`](https://github.com/WilsonMPeixoto-2/SEIRIO/commit/cbf5d59950d4c804d009ebe4290e80ba99f21535) na branch `master`. O link da central municipal está no README. Na primeira publicação do README municipal, a seção **Sobre** ainda exibia a descrição e o site do projeto de origem.
+- A central foi publicada em produção com o HTML do [commit `a3cb884`](https://github.com/WilsonMPeixoto-2/SEIRIO/commit/a3cb884233bf74d15c3064bf9035afb5b46c2827), deploy Vercel `dpl_GJuz5o7zTcuHwmniLttmAv55PmEw`. O endereço público respondeu HTTP 200 e entregou HTML idêntico ao código versionado, SHA-256 `614313001fbb237dc41eca7a14df8c0a4817f9341eeff1197452d3d3e8038dde`. Os downloads e atalhos foram conferidos em Chromium nas larguras de 320, 390 e 1440 pixels.
 - Os ZIPs Plus 1.4.8 e Login 1.3.0 foram baixados pelos endereços apresentados na central e passaram na verificação SHA-256 e de integridade. A evidência de homologação em campo segue pendente para as duas edições. [Central conferida](https://sei-rio-extensoes.vercel.app/)
 
 ### Adoção da identidade SEIRIO
 
 Em 05/12/2026, a identidade pública passou a ser **SEIRIO**, com as edições **Plus** e **Login**. O README apresenta o SEIRIO como projeto independente derivado do SEI Pro Lab. Os nomes exibidos pelo Chrome servem para identificar os instaladores já publicados.
 
-A central pública foi atualizada com o HTML do [commit `704e9bd`](https://github.com/WilsonMPeixoto-2/sei-pro/commit/704e9bd0720dada924378da42d1d96488eee7883), deploy `dpl_8dYvw8L3BxEfFJ6fDC4WCzUQ5ivR`. O endereço público respondeu HTTP 200 e o HTML entregue correspondeu ao SHA-256 `136ffec58cca642433c353d586646456df1ed8de7648d6bbbac4a2e319c14721`. A apresentação e os destinos de download foram conferidos em Chromium nas larguras de 320, 390 e 1440 pixels. [Central pública do SEIRIO](https://sei-rio-extensoes.vercel.app/)
+A central pública foi atualizada com o HTML do [commit `704e9bd`](https://github.com/WilsonMPeixoto-2/SEIRIO/commit/704e9bd0720dada924378da42d1d96488eee7883), deploy `dpl_8dYvw8L3BxEfFJ6fDC4WCzUQ5ivR`. O endereço público respondeu HTTP 200 e o HTML entregue correspondeu ao SHA-256 `136ffec58cca642433c353d586646456df1ed8de7648d6bbbac4a2e319c14721`. A apresentação e os destinos de download foram conferidos em Chromium nas larguras de 320, 390 e 1440 pixels. [Central pública do SEIRIO](https://sei-rio-extensoes.vercel.app/)
 
-As rotinas de publicação do [Login](https://github.com/WilsonMPeixoto-2/sei-pro/pull/12) e do [Plus](https://github.com/WilsonMPeixoto-2/sei-pro/pull/13) passaram a verificar o ID permanente `1469452592` do repositório. As validações das mudanças passaram antes da integração. O endereço pretendido é `WilsonMPeixoto-2/SEIRIO`. A confirmação em uma sessão administrativa do GitHub é a etapa pendente para concluir a troca do endereço e revisar os links públicos.
+As rotinas de publicação do [Login](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/12) e do [Plus](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/13) passaram a verificar o ID permanente `1469452592` do repositório. As validações das mudanças passaram antes da integração. O GitHub confirmou o endereço **`WilsonMPeixoto-2/SEIRIO`**, com o mesmo ID e a relação de fork com o SEI Pro preservada. A seção **Sobre** identifica o projeto independente e aponta para a central do SEIRIO. [Repositório renomeado](https://github.com/WilsonMPeixoto-2/SEIRIO)

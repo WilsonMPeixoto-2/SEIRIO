@@ -3,13 +3,13 @@ name: sei-rio-essencial-dev
 description: >-
   Workflow, architecture invariants, WCAG contrast verification rules, and release
   guardrails for developing and maintaining the SEI.RIO Essencial Chrome MV3 extension
-  (WilsonMPeixoto-2/sei-pro). Use whenever editing, building, testing, auditing, or
+  (WilsonMPeixoto-2/SEIRIO). Use whenever editing, building, testing, auditing, or
   releasing SEI.RIO Essencial modules, themes, overlays, assemble.py, or CI workflows.
 ---
 
 # SEI.RIO Essencial Development Runbook
 
-Use this runbook whenever working on `WilsonMPeixoto-2/sei-pro`.
+Use this runbook whenever working on `WilsonMPeixoto-2/SEIRIO`.
 
 ## Core Architecture & Invariants
 
