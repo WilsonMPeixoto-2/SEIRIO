@@ -10,7 +10,7 @@ BASE_SHA='e68d0a72c7753cffdbd446cbcce834383e97bb50fae13807be6f2507708db358'
 LEGACY_SHA='402072928b11c6840815286aecec5bf40c0f3eb790ec24ba6aa227870fd12e25'
 HOST='https://prefeitura.sei.rio'
 STAR='M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z'
-SVG=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#64748b"><path d="{STAR}"/></svg>\n'
+SVG=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#7a8ba0"><path d="{STAR}"/></svg>\n'
 
 
 VENDOR_DIR = Path(__file__).resolve().parent / 'vendor'
@@ -62,9 +62,185 @@ NOVAS_BIBLIOTECAS = {
         '370c8144fb90f0399c8ddc8c3e023d85b23e3c7b61c25f5fd86278e5b2551f1e',
     ),
     'protecao-sessao.js': (
-        'js/protecao-sessao.js', '816c510763df05851f2afd10ba42c345958a871dc6347930e3f498e370478049',
+        'js/protecao-sessao.js', '921cfa40aef29d300eec81c018eea77e4b3f08fe39d4f0bf5a7071f20db68701',
     ),
 }
+UPSTREAM_3_9_7_LIBS = {
+    'upstream-3-9-7/moment.min.js': (
+        'js/lib/moment.min.js',
+        'f343aa319a17a3fc372ee6ad5af482b9bf6a298cb22652b4aa7502604821071f',
+    ),
+    'upstream-3-9-7/jszip-utils.min.js': (
+        'js/lib/jszip-utils.min.js',
+        'e4686a0e93c1d5ba5196e0748664bb10990c1fe115caa50fd340af14492c4d5c',
+    ),
+    'upstream-3-9-7/moment-duration-format.min.js': (
+        'js/lib/moment-duration-format.min.js',
+        '4a33c3b963d12f150da93c2188071335c23040b6dfe6486ab89b33e5f7a4626b',
+    ),
+    'upstream-3-9-7/leaflet-geocoder.js': (
+        'js/lib/leaflet-geocoder.js',
+        'dfd7e8e6d4285a3afab258e0f4b2cad6941b7a9237589929f9c7c5af47f25bca',
+    ),
+    'upstream-3-9-7/jkanban.min.js': (
+        'js/lib/jkanban.min.js',
+        '23478c96f6e4f874cb34a36ece39b1b78159ffbee6c7ed581e335b6a67ee30ce',
+    ),
+    'upstream-3-9-7/crypto-js.min.js': (
+        'js/lib/crypto-js.min.js',
+        'eab5d90a71736f267af39fdf32caa8c71673fd06703279b01e0f92b0d7be0bfc',
+    ),
+    'upstream-3-9-7/dropzone.min.js': (
+        'js/lib/dropzone.min.js',
+        'fc4734a05c8fef24aff435e66dd05ac37e6a6ce3659862c9b8043fa3ebd7d457',
+    ),
+    'upstream-3-9-7/jmespath.min.js': (
+        'js/lib/jmespath.min.js',
+        '6be8c5840031c00e36441e4c36c76592f38fa26eefd49ca4a127d8cab611c9e2',
+    ),
+    'upstream-3-9-7/jquery-visible.min.js': (
+        'js/lib/jquery-visible.min.js',
+        '5735dc0f41e6575b3c446749ff221fed891988e66b7313e985a0e9c0cfbea52b',
+    ),
+    'upstream-3-9-7/jquery.maskedinput.min.js': (
+        'js/lib/jquery.maskedinput.min.js',
+        'fb82877818fa23c8c028053cc5744c5d7947faca82bd50a82b918016499bfb62',
+    ),
+    'upstream-3-9-7/jquery.toolbar.min.js': (
+        'js/lib/jquery.toolbar.min.js',
+        'fe36ef8d4bb4cfb52f3038af149b4a16b2276c4158ea6c8da1f9f7857078e8a9',
+    ),
+}
+DEAD_FILES_1_4_9 = (
+    'js/lib/_chosen.jquery.min.js',
+    'js/sei-nucleo.js',
+    'jsconfig.json',
+    'js/modules/editor/README.md',
+    'css/_jkanban.min.css',
+    'js/sei-pro-db-transition.js',
+    'icons/menu/botpro.webm',
+    'icons/menu/botpro_idea.webm',
+    'icons/icon-256.png',
+    'icons/sei_pro.png',
+)
+DEAD_DIRS_1_4_9 = ('icons/antaq', 'icons/antt', 'icons/cfq', 'icons/conab')
+FA_FREE_WOFF2_CSS = '''
+.fad {
+    font-family: "Font Awesome 5 Free";
+    font-weight: 900;
+}
+/* Aliases de compatibilidade para 15 nomes de glifos do FA 5 Pro mapeados ao FA 5 Free. */
+.fa-book-spells:before { content: "\\f02d"; }
+.fa-comment-alt-dots:before { content: "\\f4ad"; }
+.fa-file-spreadsheet:before { content: "\\f1c3"; }
+.fa-folder-download:before { content: "\\f56d"; }
+.fa-folder-tree:before { content: "\\f0e8"; }
+.fa-font-case:before { content: "\\f031"; }
+.fa-house-day:before { content: "\\f185"; }
+.fa-house-night:before { content: "\\f186"; }
+.fa-layer-plus:before { content: "\\f5fd"; }
+.fa-lock-open-alt:before { content: "\\f3c1"; }
+.fa-page-break:before { content: "\\f0c4"; }
+.fa-pencil:before { content: "\\f303"; }
+.fa-pi:before { content: "\\f1ec"; }
+.fa-sigma:before { content: "\\f1ec"; }
+.fa-user-unlock:before { content: "\\f4fc"; }
+@supports (-webkit-appearance:none) {
+    @font-face {
+        font-family: "Font Awesome 5 Brands";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-brands-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Free";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-regular-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Free";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Pro";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Pro";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-regular-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Pro";
+        font-style: normal;
+        font-weight: 300;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-regular-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Duotone";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("chrome-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+}
+@supports (-moz-appearance:none) {
+    @font-face {
+        font-family: "Font Awesome 5 Brands";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-brands-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Free";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-regular-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Free";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Pro";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Pro";
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-regular-400.woff2") format("woff2");
+    }
+    @font-face {
+        font-family: "Font Awesome 5 Duotone";
+        font-style: normal;
+        font-weight: 900;
+        font-display: block;
+        src: url("moz-extension://__MSG_@@extension_id__/webfonts/fa-solid-900.woff2") format("woff2");
+    }
+}
+'''
 LEGACY_PDF = {'js/lib/pdfjs.js', 'js/lib/pdf.worker.min.js'}
 
 
@@ -220,8 +396,235 @@ def add_municipal_features(manifest):
     })
 
 
+def _fa_free_inline_css_js(path_expr):
+    return (
+        f"'@font-face{{font-family:\"Font Awesome 5 Free\";font-style:normal;font-weight:900;font-display:block;src:url('+{path_expr}+'webfonts/fa-solid-900.woff2) format(\"woff2\");}}\\n'+\n"
+        f"'@font-face{{font-family:\"Font Awesome 5 Free\";font-style:normal;font-weight:400;font-display:block;src:url('+{path_expr}+'webfonts/fa-regular-400.woff2) format(\"woff2\");}}\\n'+\n"
+        f"'@font-face{{font-family:\"Font Awesome 5 Brands\";font-style:normal;font-weight:400;font-display:block;src:url('+{path_expr}+'webfonts/fa-brands-400.woff2) format(\"woff2\");}}\\n'+\n"
+        f"'@font-face{{font-family:\"Font Awesome 5 Pro\";font-style:normal;font-weight:900;font-display:block;src:url('+{path_expr}+'webfonts/fa-solid-900.woff2) format(\"woff2\");}}\\n'+\n"
+        f"'@font-face{{font-family:\"Font Awesome 5 Pro\";font-style:normal;font-weight:400;font-display:block;src:url('+{path_expr}+'webfonts/fa-regular-400.woff2) format(\"woff2\");}}\\n'+\n"
+        f"'@font-face{{font-family:\"Font Awesome 5 Duotone\";font-style:normal;font-weight:900;font-display:block;src:url('+{path_expr}+'webfonts/fa-solid-900.woff2) format(\"woff2\");}}\\n'"
+    )
+
+
+def replace_fontawesome_pro_with_free(out, manifest):
+    fa_css = out / 'css/fontawesome.min.css'
+    txt = fa_css.read_text(encoding='utf-8')
+    marker = '@supports (-webkit-appearance:none)'
+    if txt.count(marker) != 1:
+        raise ValueError('Marcador @supports inesperado em css/fontawesome.min.css')
+    write(fa_css, txt[:txt.index(marker)] + FA_FREE_WOFF2_CSS)
+
+    for html_rel in ('html/options.html', 'html/ferramentas-pdf.html'):
+        patch(out, html_rel, '../css/fontawesome.pro.min.css', '../css/fontawesome.min.css')
+
+    # Substitui loadFontIcons / insertFontIcon nos 5 scripts legados por FA 5 Free (.woff2).
+    patch(
+        out, 'js/init.js',
+        '    if (target.find(\'link[data-style="seipro-fonticon"]\').length == 0 && target.find(\'style[data-style="seipro-fonticon"]\').length == 0) {\n'
+        '        $("<link/>", {\n'
+        '            rel: "stylesheet",\n'
+        '            type: "text/css",\n'
+        '            datastyle: "seipro-fonticon",\n'
+        '            href: getUrlExtension("css/fontawesome.pro.min.css") \n'
+        '        }).appendTo(target.find(elementTo));\n'
+        '        \n'
+        '        // O CSS deixa de ser marcacao: vira texto dentro de um <style> construido por DOM\n'
+        '        // API. O DOMPurify remove <style> de um fragmento, e afrouxar a config so por causa\n'
+        '        // disto enfraqueceria o argumento perante a AMO. De quebra some um defeito antigo --\n'
+        '        // faltava um "+" antes do \'</style>\', entao o bloco era injetado SEM tag de\n'
+        '        // fechamento e so funcionava porque o parser a fecha sozinha no fim do fragmento.\n'
+        '        var cssPro = `\n'
+        '    @font-face {\n'
+        '       font-family: "Font Awesome 5 Pro";\n'
+        '       font-style: normal;\n'
+        '       font-weight: 900;\n'
+        '       font-display: block;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-solid-900.eot) !important;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-solid-900.eot?#iefix) format("embedded-opentype"),url(${pathExtension}webfonts/pro/fa-solid-900.woff2) format("woff2"),url(${pathExtension}webfonts/pro/fa-solid-900.woff) format("woff"),url(${pathExtension}webfonts/pro/fa-solid-900.ttf) format("truetype"),url(${pathExtension}webfonts/pro/fa-solid-900.svg#fontawesome) format("svg") !important;\n'
+        '   }\n'
+        '   @font-face {\n'
+        '       font-family: "Font Awesome 5 Pro";\n'
+        '       font-style: normal;\n'
+        '       font-weight: 400;\n'
+        '       font-display: block;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-regular-400.eot) !important;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-regular-400.eot?#iefix) format("embedded-opentype"),url(${pathExtension}webfonts/pro/fa-regular-400.woff2) format("woff2"),url(${pathExtension}webfonts/pro/fa-regular-400.woff) format("woff"),url(${pathExtension}webfonts/pro/fa-regular-400.ttf) format("truetype"),url(${pathExtension}webfonts/pro/fa-regular-400.svg#fontawesome) format("svg") !important;\n'
+        '   }\n'
+        '` + (iconBoxSlim ? `\n'
+        '   @font-face {\n'
+        '       font-family: "Font Awesome 5 Pro";\n'
+        '       font-style: normal;\n'
+        '       font-weight: 300;\n'
+        '       font-display: block;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-light-300.eot) !important;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-light-300.eot?#iefix) format("embedded-opentype"), url(${pathExtension}webfonts/pro/fa-light-300.woff2) format("woff2"), url(${pathExtension}webfonts/pro/fa-light-300.woff) format("woff"), url(${pathExtension}webfonts/pro/fa-light-300.ttf) format("truetype"), url(${pathExtension}webfonts/pro/fa-light-300.svg#fontawesome) format("svg") !important;\n'
+        '   }\n'
+        '   @font-face {\n'
+        '       font-family: "Font Awesome 5 Duotone";\n'
+        '       font-style: normal;\n'
+        '       font-weight: 900;\n'
+        '       font-display: block;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-duotone-900.eot) !important;\n'
+        '       src: url(${pathExtension}webfonts/pro/fa-duotone-900.eot?#iefix) format("embedded-opentype"), url(${pathExtension}webfonts/pro/fa-duotone-900.woff2) format("woff2"), url(${pathExtension}webfonts/pro/fa-duotone-900.woff) format("woff"), url(${pathExtension}webfonts/pro/fa-duotone-900.ttf) format("truetype"), url(${pathExtension}webfonts/pro/fa-duotone-900.svg#fontawesome) format("svg") !important;\n'
+        '   }\n'
+        '` : \'\');',
+        '    if (target.find(\'link[data-style="seipro-fonticon"]\').length == 0 && target.find(\'style[data-style="seipro-fonticon"]\').length == 0) {\n'
+        '        $("<link/>", {\n'
+        '            rel: "stylesheet",\n'
+        '            type: "text/css",\n'
+        '            "data-style": "seipro-fonticon",\n'
+        '            href: getUrlExtension("css/fontawesome.min.css")\n'
+        '        }).appendTo(target.find(elementTo));\n'
+        '        var cssPro = ' + _fa_free_inline_css_js('pathExtension') + ';',
+    )
+
+    for rel_js, data_idx, append_target in (
+        ('js/init_all.js', '1', 'target.find(elementTo)'),
+        ('js/init_arvore.js', '2', 'elementTo'),
+        ('js/init_visualizacao.js', '3', 'target.find(elementTo)'),
+    ):
+        p = out / rel_js
+        s = p.read_text(encoding='utf-8')
+        pat = re.compile(
+            r'function loadFontIcons\(elementTo, target = \$\(\'html\'\)\) \{.*?target\.find\(\'head\'\)\.append\(htmlStyleFont\);\s*\}\s*\}',
+            re.S,
+        )
+        if len(pat.findall(s)) != 1:
+            raise ValueError(f'Bloco loadFontIcons inesperado em {rel_js}')
+        replacement = (
+            "function loadFontIcons(elementTo, target = $('html')) {\n"
+            "    var pathExtension = pathExtensionSEIPro();\n"
+            "    if (target.find('link[data-style=\"seipro-fonticon\"]').length == 0 && target.find('style[data-style=\"seipro-fonticon\"]').length == 0) {\n"
+            "        $(\"<link/>\", {\n"
+            "            rel: \"stylesheet\",\n"
+            "            type: \"text/css\",\n"
+            "            \"data-style\": \"seipro-fonticon\",\n"
+            "            href: getUrlExtension(\"css/fontawesome.min.css\")\n"
+            f"        }}).appendTo({append_target});\n"
+            "        var casaEstilo = target.find('head');\n"
+            "        if (casaEstilo.length) {\n"
+            "            var elEstilo = document.createElement('style');\n"
+            "            elEstilo.setAttribute('type', 'text/css');\n"
+            "            elEstilo.setAttribute('data-style', 'seipro-fonticon');\n"
+            f"            elEstilo.setAttribute('data-index', '{data_idx}');\n"
+            "            elEstilo.textContent = " + _fa_free_inline_css_js('pathExtension') + ";\n"
+            "            casaEstilo[0].appendChild(elEstilo);\n"
+            "        }\n"
+            "    }\n"
+            "}"
+        )
+        write(p, pat.sub(lambda _: replacement, s, count=1))
+
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "        document.querySelectorAll('link[href*=\"fontawesome.pro.min.css\"]').forEach(function (l) { rastros.push(l.getAttribute('href')); });\n"
+        "        document.querySelectorAll('style').forEach(function (s) { if (s.textContent.indexOf('/webfonts/') !== -1) rastros.push(s.textContent); });\n"
+        "        var reFontes = /(?:chrome|moz)-extension:\\/\\/[^\\/\"'\\s)]+\\/(?=webfonts\\/|css\\/fontawesome\\.pro\\.min\\.css)/g, fonte;",
+        "        document.querySelectorAll('link[href*=\"fontawesome.pro.min.css\"],link[href*=\"fontawesome.min.css\"]').forEach(function (l) { rastros.push(l.getAttribute('href')); });\n"
+        "        document.querySelectorAll('style').forEach(function (s) { if (s.textContent.indexOf('/webfonts/') !== -1) rastros.push(s.textContent); });\n"
+        "        var reFontes = /(?:chrome|moz)-extension:\\/\\/[^\\/\"'\\s)]+\\/(?=webfonts\\/|css\\/fontawesome(?:\\.pro)?\\.min\\.css)/g, fonte;",
+    )
+    sfp = out / 'js/sei-functions-pro.js'
+    sfp_txt = sfp.read_text(encoding='utf-8')
+    pat_sfp = re.compile(
+        r'    if \( target, target\.find\(\'link\[data-style="seipro-fonticon"\]\'\)\.length == 0 && target\.find\(\'style\[data-style="seipro-fonticon"\]\'\)\.length == 0\) \{.*?estiloPro\(target\.find\(\'head\'\), \'seipro-fonticon\', cssFont, \{ indice: 1 \}\);\s*\}',
+        re.S,
+    )
+    if len(pat_sfp.findall(sfp_txt)) != 1:
+        raise ValueError('Bloco insertFontIcon inesperado em js/sei-functions-pro.js')
+    sfp_rep = (
+        "    if (target && target.find('link[data-style=\"seipro-fonticon\"]').length == 0 && target.find('style[data-style=\"seipro-fonticon\"]').length == 0) {\n"
+        "        $(\"<link/>\", {\n"
+        "            rel: \"stylesheet\",\n"
+        "            type: \"text/css\",\n"
+        "            \"data-style\": \"seipro-fonticon\",\n"
+        "            href: initUrlExtension(\"css/fontawesome.min.css\")\n"
+        "        }).appendTo(target.find(elementTo));\n"
+        "        var cssFont = " + _fa_free_inline_css_js('pathExtension') + ";\n"
+        "        estiloPro(target.find('head'), 'seipro-fonticon', cssFont, { indice: 1 });\n"
+        "    }"
+    )
+    write(sfp, pat_sfp.sub(lambda _: sfp_rep, sfp_txt, count=1))
+
+    # Remove arquivos Font Awesome Pro e formatos de fonte obsoletos (mantém apenas .woff2 Free).
+    (out / 'css/fontawesome.pro.min.css').unlink()
+    if (out / 'webfonts/pro').is_dir():
+        shutil.rmtree(out / 'webfonts/pro')
+    for wf in list((out / 'webfonts').iterdir()):
+        if wf.is_file() and wf.suffix != '.woff2':
+            wf.unlink()
+    shutil.copyfile(VENDOR_DIR / 'fontawesome-free-LICENSE.txt', out / 'licenses/essencial/fontawesome-free-LICENSE.txt')
+
+    def _keep_fa_asset(path_str):
+        if path_str == 'css/fontawesome.pro.min.css':
+            return False
+        if path_str.startswith('webfonts/pro/'):
+            return False
+        if path_str.startswith('webfonts/') and not path_str.endswith('.woff2'):
+            return False
+        return True
+
+    for group in manifest['content_scripts']:
+        if 'css' in group:
+            group['css'] = [p for p in group['css'] if _keep_fa_asset(p)]
+    for group in manifest.get('web_accessible_resources', []):
+        group['resources'] = [p for p in group['resources'] if _keep_fa_asset(p)]
+
+
+def prune_dead_assets(out, manifest):
+    removed = set(DEAD_FILES_1_4_9)
+    for rel in DEAD_FILES_1_4_9:
+        p = out / rel
+        if p.is_file():
+            p.unlink()
+    for rel_dir in DEAD_DIRS_1_4_9:
+        d = out / rel_dir
+        if d.is_dir():
+            shutil.rmtree(d)
+    for group in manifest.get('web_accessible_resources', []):
+        group['resources'] = [
+            p for p in group['resources']
+            if p not in removed and not any(p.startswith(d + '/') for d in DEAD_DIRS_1_4_9)
+        ]
+
+
+def narrow_manifest_to_host(manifest, host):
+    def _narrow_list(patterns):
+        result = []
+        seen = set()
+        for pat in patterns:
+            if '://' not in pat:
+                continue
+            rest = pat.split('://', 1)[1]
+            slash = rest.find('/')
+            if slash == -1:
+                continue
+            pat_host, suffix = rest[:slash], rest[slash:]
+            if not (pat_host.startswith('*.') or pat_host == 'prefeitura.sei.rio'):
+                continue
+            mapped = host + suffix
+            if mapped not in seen:
+                seen.add(mapped)
+                result.append(mapped)
+        return result
+
+    for group in manifest['content_scripts']:
+        group['matches'] = _narrow_list(group.get('matches', []))
+        if 'exclude_matches' in group:
+            narrowed_ex = _narrow_list(group['exclude_matches'])
+            if narrowed_ex:
+                group['exclude_matches'] = narrowed_ex
+            else:
+                del group['exclude_matches']
+    for group in manifest.get('web_accessible_resources', []):
+        group['matches'] = [host + '/*']
+        group.pop('exclude_matches', None)
+
+
 def install_updates(out, manifest):
     copy_checked_vendor(out, NOVAS_BIBLIOTECAS)
+    copy_checked_vendor(out, UPSTREAM_3_9_7_LIBS)
     for project in ('jquery-migrate', 'lucide', 'tablesorter'):
         filename = f'{project}-LICENSE.txt'
         shutil.copyfile(VENDOR_DIR / filename, out / 'licenses' / 'essencial' / filename)
@@ -244,7 +647,160 @@ def install_updates(out, manifest):
           '            $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
           '        });\n'
           '    });')
-    patch(out, 'js/init_db.js', JQUERY_ANTIGO, JQUERY_NOVO)
+    # Hardening de segurança em init.js e init_db.js: nunca expor chave de IA em localStorage/console
+    # nem aceitar alteração de storage por parâmetros de URL ou DOM da página.
+    patch(
+        out, 'js/init.js',
+        "function loadDataBaseApiPlataformAIPro(dataValues, plataform = 'openai' ) { \n"
+        "    var perfilSelected = (getOptionsPro('configBaseSelectedPro_'+plataform) && getOptionsPro('configBaseSelectedPro_'+plataform) <= dataValues.length) ? getOptionsPro('configBaseSelectedPro_'+plataform) : 0;\n"
+        "    var perfil = (dataValues && dataValues !== null && dataValues.length > 0 && typeof dataValues[perfilSelected] !== 'undefined' &&  typeof dataValues[perfilSelected].hasOwnProperty('KEY_USER')) \n"
+        "                    ? dataValues[perfilSelected] \n"
+        "                    : false;\n"
+        "    if (perfil && checkConfigValue('ferramentasia')) {\n"
+        "        localStorage.setItem('configBasePro_'+plataform, JSON.stringify({URL_API: perfil.URL_API, KEY_USER: perfil.KEY_USER}));\n"
+        "    } else {\n"
+        "        removeLocalStoragePlataformAI(plataform);\n"
+        "    }\n"
+        "}",
+        "function loadDataBaseApiPlataformAIPro(dataValues, plataform = 'openai' ) {\n"
+        "    // Chaves de IA permanecem exclusivamente em chrome.storage; nunca são gravadas no localStorage da página.\n"
+        "    removeLocalStoragePlataformAI(plataform);\n"
+        "}",
+    )
+    patch(
+        out, 'js/init.js',
+        "typeof dataValues[perfilSelected].hasOwnProperty('KEY_USER')",
+        "Object.prototype.hasOwnProperty.call(dataValues[perfilSelected], 'KEY_USER')",
+    )
+    patch(
+        out, 'js/init_db.js',
+        "            params[pair[0]] = decodeURIComponent(pair[1]);",
+        "            try { params[pair[0]] = decodeURIComponent(pair[1] || ''); } catch (e) { params[pair[0]] = pair[1] || ''; }",
+    )
+    patch(
+        out, 'js/init_db.js',
+        "                        console.log({URL_API: newItem.url, KEY_USER: newItem.token});\n",
+        "",
+    )
+    patch(
+        out, 'js/init_db.js',
+        "function loadScriptProDB() {\n"
+        "    observeAcaoPro();\n"
+        "    ouvirListasSeiPro();\n"
+        "    changeBasePro();",
+        "function loadScriptProDB() {\n"
+        "    // observeAcaoPro() e changeBasePro() desativadas por segurança (evitam alteração de storage via DOM/URL).\n"
+        "    ouvirListasSeiPro();",
+    )
+    # Remove new Function() (MV3 CSP) e impede sobrescrita de String.prototype pelo CSSJSON (upstream d455deb5).
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "function forceOnLoadBodyPage() {\n"
+        "    var onload = new Function($('body').attr('onload'));\n"
+        "    if (typeof $().resizable !== 'undefined' && !$('.sparkling-modal-frame').length) onload();\n"
+        "}",
+        "function forceOnLoadBodyPage() {\n"
+        "    if (typeof $().resizable !== 'undefined' && !$('.sparkling-modal-frame').length) {\n"
+        "        if (document.body && typeof document.body.onload === 'function') document.body.onload.call(document.body);\n"
+        "        else if (typeof window.inicializar === 'function') window.inicializar();\n"
+        "    }\n"
+        "}",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        'e.init=function(){String.prototype.trim=function(){return this.replace(/^\\s+|\\s+$/g,"")},String.prototype.repeat=function(e){return new Array(1+e).join(this)}},e.init();',
+        'e.init=function(){},e.init();',
+    )
+    patch(
+        out, 'js/sei-pro.js',
+        "function forceOnLoadBody() {\n"
+        "    var onload = new Function($('body').attr('onload'));\n"
+        "    if (typeof isNewSEI !== 'undefined' && isNewSEI && typeof $.modalLink === 'undefined' && !$('.sparkling-modal-frame').length) {\n"
+        "        $.get($('script[src*=\"jquery.modalLink\"]').attr('src'), function(){\n"
+        "            onload();\n"
+        "        });\n"
+        "    } else {\n"
+        "        onload();\n"
+        "    }\n"
+        "}",
+        "function forceOnLoadBody() {\n"
+        "    var executarOnload = function () {\n"
+        "        if (document.body && typeof document.body.onload === 'function') document.body.onload.call(document.body);\n"
+        "        else if (typeof window.inicializar === 'function') window.inicializar();\n"
+        "    };\n"
+        "    if (typeof isNewSEI !== 'undefined' && isNewSEI && typeof $.modalLink === 'undefined' && !$('.sparkling-modal-frame').length) {\n"
+        "        $.get($('script[src*=\"jquery.modalLink\"]').attr('src'), function(){\n"
+        "            executarOnload();\n"
+        "        });\n"
+        "    } else {\n"
+        "        // Upstream d163b408: impede reabrir o aviso de novidades do login pela segunda vez.\n"
+        "        var abrirModalOriginal = window.infraAbrirJanelaModal;\n"
+        "        if (typeof abrirModalOriginal === 'function') window.infraAbrirJanelaModal = function(){ return false; };\n"
+        "        try {\n"
+        "            executarOnload();\n"
+        "        } finally {\n"
+        "            if (typeof abrirModalOriginal === 'function') window.infraAbrirJanelaModal = abrirModalOriginal;\n"
+        "        }\n"
+        "    }\n"
+        "}",
+    )
+    patch(
+        out, 'js/sei-pro.js',
+        "        return '<div style=\"font-size: 9pt; background: #f2f2f2; border-radius: 5px; padding: 6px 8px; margin: 6px 0;\">'+\n"
+        "               '   <i class=\"fas fa-folder cinzaColor\" style=\"margin-right: 5px;\"></i>'+v.processo+\n"
+        "               '   <span style=\"background: #fff0f0; display: block; margin-top: 4px; padding: 3px 5px; border-radius: 5px; color: #f54040;\">'+v.motivo+'</span>'+\n"
+        "               '</div>';",
+        "        return '<div style=\"font-size: 9pt; background: var(--spro-fundo-2, #f2f2f2); color: var(--spro-texto, #1b1f24); border-radius: 5px; padding: 6px 8px; margin: 6px 0;\">'+\n"
+        "               '   <i class=\"fas fa-folder cinzaColor\" style=\"margin-right: 5px;\"></i>'+v.processo+\n"
+        "               '   <span style=\"background: var(--spro-fundo, #fff0f0); display: block; margin-top: 4px; padding: 3px 5px; border-radius: 5px; color: var(--spro-perigo, #b42318);\">'+v.motivo+'</span>'+\n"
+        "               '</div>';",
+    )
+    # Impede que !important do sei-pro.css sobrescreva cores do Estilo Avançado (WCAG AA).
+    patch(
+        out, 'css/sei-pro.css',
+        ".newSEI table.infraTable tr > th.infraTh.tablesorter-header {\n"
+        "    background-color: var(--color-primary-default) !important;\n"
+        "}\n"
+        ".newSEI .tabelaControle th.tablesorter-header:first-child .tablesorter-header-inner {\n"
+        "    display: table;\n"
+        "}\n"
+        ".newSEI table.infraTable tr > th.infraTh.tablesorter-header .tablesorter-header-inner {\n"
+        "    color: var(--color-secondary-03) !important;\n"
+        "}\n"
+        ".newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo i,\n"
+        ".newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo span {\n"
+        "    color: var(--pure-0) !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) .newSEI table.infraTable tr > th.infraTh.tablesorter-header {\n"
+        "    background-color: var(--color-primary-default) !important;\n"
+        "}\n"
+        ".newSEI .tabelaControle th.tablesorter-header:first-child .tablesorter-header-inner {\n"
+        "    display: table;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .newSEI table.infraTable tr > th.infraTh.tablesorter-header .tablesorter-header-inner {\n"
+        "    color: var(--color-secondary-03) !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo i,\n"
+        "html:not([data-spro-tema-ativo]) .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo span {\n"
+        "    color: var(--pure-0) !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".newSEI .botaoSEI.iconReaberturaPro i,\n"
+        ".newSEI .botaoSEI.iconPro_Observe i {\n"
+        "    color: var(--color-primary-default) !important;\n"
+        "    font-size: 2.5em !important;\n"
+        "}",
+        ".newSEI .botaoSEI.iconReaberturaPro i,\n"
+        ".newSEI .botaoSEI.iconPro_Observe i {\n"
+        "    font-size: 2.5em !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .newSEI .botaoSEI.iconReaberturaPro i,\n"
+        "html:not([data-spro-tema-ativo]) .newSEI .botaoSEI.iconPro_Observe i {\n"
+        "    color: var(--color-primary-default) !important;\n"
+        "}",
+    )
     for name in ('sei-functions-pro.js', 'sei-pro.js', 'sei-pro-arvore.js',
                  'sei-pro-atividades.js', 'sei-pro-projetos.js', 'modules/editor/citacao.js'):
         path = out / 'js' / name
@@ -295,7 +851,7 @@ def install_updates(out, manifest):
     # Manutencao seletiva do envio em lote (upstream 3.9.6): preservar o legado municipal.
     patch(out, 'js/sei-pro.js',
           "function getNewTabProcesso() { \n    if (verifyConfigValue('reaberturaprogramada')) initNewBtnHome();\n\n    var iconLabel = localStorage.getItem('iconLabel');\n    var iconBoxSlim = localStorage.getItem('seiSlim');\n    var observerTableControle = new MutationObserver(function(mutations) {\n        var _this = $(mutations[0].target);\n        var _parent = _this.closest('table');\n        if (_parent.find('tr.infraTrMarcada').length > 0) {\n            $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe').removeClass('botaoSEI_hide');\n            removeDuplicateValue('#hdnRecebidosItensSelecionados');\n            removeDuplicateValue('#hdnGeradosItensSelecionados');\n        } else {\n            $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe').addClass('botaoSEI_hide');\n        }\n    });\n    setTimeout(function(){ \n        $('#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado').find('tbody tr').each(function(){\n            observerTableControle.observe(this, {\n                    attributes: true\n            });\n        });\n        ",
-          "// A visibilidade das acoes em lote segue as caixas marcadas de todas as tabelas,\n // e nao a classe visual da linha sob o mouse.\nvar observerBotoesMarcadosPro = null;\nvar timerBotoesMarcadosPro = null;\nvar tabelasBotoesMarcadosPro = '#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado';\nfunction atualizarBotoesMarcadosPro() {\n    var marcados = $(tabelasBotoesMarcadosPro).find('tbody '+getElemCheckboxPro()+':checked').length > 0;\n    var botoes = $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe');\n    botoes.toggleClass('botaoSEI_hide', !marcados);\n    if (marcados) {\n        removeDuplicateValue('#hdnRecebidosItensSelecionados');\n        removeDuplicateValue('#hdnGeradosItensSelecionados');\n    }\n}\nfunction agendarBotoesMarcadosPro() {\n    if (timerBotoesMarcadosPro !== null) return;\n    timerBotoesMarcadosPro = setTimeout(function(){\n        timerBotoesMarcadosPro = null;\n        atualizarBotoesMarcadosPro();\n    }, 0);\n}\nfunction ligarBotoesMarcadosPro() {\n    $(document).off('.sproBotoesMarcados').on('click.sproBotoesMarcados change.sproBotoesMarcados', tabelasBotoesMarcadosPro, agendarBotoesMarcadosPro);\n    if (observerBotoesMarcadosPro) observerBotoesMarcadosPro.disconnect();\n    observerBotoesMarcadosPro = new MutationObserver(agendarBotoesMarcadosPro);\n    $(tabelasBotoesMarcadosPro).each(function(){\n        observerBotoesMarcadosPro.observe(this, {\n            childList: true, subtree: true, attributes: true, attributeFilter: ['class','checked']\n        });\n    });\n    atualizarBotoesMarcadosPro();\n}\nfunction getNewTabProcesso() {\n    if (verifyConfigValue('reaberturaprogramada')) initNewBtnHome();\n\n    var iconLabel = localStorage.getItem('iconLabel');\n    var iconBoxSlim = localStorage.getItem('seiSlim');\n    setTimeout(function(){\n        ")
+          "// A visibilidade das acoes em lote segue as caixas marcadas de todas as tabelas,\n // e nao a classe visual da linha sob o mouse.\nvar observerBotoesMarcadosPro = null;\nvar timerBotoesMarcadosPro = null;\nvar tabelasBotoesMarcadosPro = '#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado';\nfunction atualizarBotoesMarcadosPro() {\n    var marcados = $(tabelasBotoesMarcadosPro).find('tbody '+getElemCheckboxPro()+':checked').length > 0;\n    var botoes = $(`${divComandos}${infraBarraComandos}`).find('.iconPro_Observe');\n    botoes.toggleClass('botaoSEI_hide', !marcados);\n    if (marcados) {\n        removeDuplicateValue('#hdnRecebidosItensSelecionados');\n        removeDuplicateValue('#hdnGeradosItensSelecionados');\n        removeDuplicateValue('#hdnDetalhadoItensSelecionados');\n    }\n}\nfunction agendarBotoesMarcadosPro() {\n    if (timerBotoesMarcadosPro !== null) return;\n    timerBotoesMarcadosPro = setTimeout(function(){\n        timerBotoesMarcadosPro = null;\n        atualizarBotoesMarcadosPro();\n    }, 0);\n}\nfunction ligarBotoesMarcadosPro() {\n    $(document).off('.sproBotoesMarcados').on('click.sproBotoesMarcados change.sproBotoesMarcados', tabelasBotoesMarcadosPro, agendarBotoesMarcadosPro);\n    if (observerBotoesMarcadosPro) observerBotoesMarcadosPro.disconnect();\n    observerBotoesMarcadosPro = new MutationObserver(agendarBotoesMarcadosPro);\n    $(tabelasBotoesMarcadosPro).each(function(){\n        observerBotoesMarcadosPro.observe(this, {\n            childList: true, subtree: true, attributes: true, attributeFilter: ['class','checked']\n        });\n    });\n    atualizarBotoesMarcadosPro();\n}\nfunction getNewTabProcesso() {\n    if (verifyConfigValue('reaberturaprogramada')) initNewBtnHome();\n\n    var iconLabel = localStorage.getItem('iconLabel');\n    var iconBoxSlim = localStorage.getItem('seiSlim');\n    setTimeout(function(){\n        ")
     patch(out, 'js/sei-pro.js',
           "htmlPro(_this, htmlBtn, 'append');\n        });\n    }, 500);\n}\n",
           "htmlPro(_this, htmlBtn, 'append');\n        });\n        ligarBotoesMarcadosPro();\n    }, 500);\n}\n")
@@ -319,7 +875,7 @@ def install_updates(out, manifest):
           "function removeUploadFilesInProcess() {\n    // Invalida tambem uma carga pendente; nao inicia a ferramenta depois de cancelar.\n    ++uploadProcessCargaSeq;\n    limparEsperaUploadArvorePro();\n    $('#frmCheckerProcessoPro').off('load.sproUpload');\n    uploadProcessArquivos = [];")
     patch(out, 'js/sei-pro.js',
           "                valor = (k=='txtNumero') ? parent.encodeURI_toHex(params.paramsForm[k].normalize('NFC')) : valor;                ",
-          "                // Ambos os campos chegam escapados de submitUploadArvore; nao escapar duas vezes.\n                valor = (k=='txtNumero' || k=='txtNomeArvore') ? parent.encodeURI_toHex(params.paramsForm[k].normalize('NFC')) : valor;")
+          "                // Ambos os campos chegam escapados de submitUploadArvore; nao escapar duas vezes.\n                valor = (k=='txtNumero' || k=='txtNomeArvore') ? parent.encodeURI_toHex(String(params.paramsForm[k] ?? '').normalize('NFC')) : valor;")
     patch(
         out, 'background.js',
         'iconUrl: browser.runtime.getURL("icons/menu/botpro_icon.svg"),',
@@ -335,18 +891,101 @@ def install_updates(out, manifest):
     )
     patch(
         out, 'background.js',
+        'const isChrome = (typeof browser === "undefined"); /* Chrome: */\n'
+        'if (isChrome) { var browser = chrome; } /* Chrome: */',
+        'const isChrome = (typeof browser === "undefined" || !browser.runtime || typeof browser.runtime.getBrowserInfo !== "function"); /* Chrome 152+ seguro */\n'
+        'if (typeof browser === "undefined") { var browser = chrome; }',
+    )
+    patch(
+        out, 'background.js',
         '    if (details.reason == "install") {\n'
         '      browser.tabs.create({ url: "https://seipro.app/" });\n'
         '    } else if (item.CheckTypes == undefined || item.CheckTypes.indexOf("hidemsgupdate") == -1) {\n'
         '      browser.tabs.create({ url: "https://seipro.app/pages/HISTORICO.html" + conviteDeAvaliacao(details.previousVersion) });\n'
         '    }',
-        '    if (details.reason == "install" || item.CheckTypes == undefined || item.CheckTypes.indexOf("hidemsgupdate") == -1) {\n'
-        '      browser.tabs.create({ url: "https://github.com/WilsonMPeixoto-2/sei-pro/releases/latest" });\n'
+        '    if (details.reason == "install") {\n'
+        '      browser.tabs.create({ url: "https://sei-rio-extensoes.vercel.app/" });\n'
         '    }',
+    )
+    patch(
+        out, 'background.js',
+        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { abrirJanelaDeEscolha(msg); return; }',
+        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { if (sender && sender.id === browser.runtime.id) abrirJanelaDeEscolha(msg); return; }',
+    )
+    patch(
+        out, 'background.js',
+        '    if (portasDoAgente.length) {\n'
+        '      portasDoAgente.forEach(function (p) { p.postMessage({ tipo: "rodarRotinas", rotina: id }); });\n'
+        '      return;\n'
+        '    }\n'
+        '    browser.storage.local.get("agenteIA_rotinas").then(function (v) {\n'
+        '      var lista = (v && v.agenteIA_rotinas) || [];\n'
+        '      var achadas = lista.filter(function (x) { return x.id === id; });\n'
+        '      if (achadas.length && achadas[0].ativa) avisarRotinaPendente(id, achadas[0].nome);\n'
+        '    });',
+        '    if (portasDoAgente.length) {\n'
+        '      portasDoAgente.slice().forEach(function (p) { try { p.postMessage({ tipo: "rodarRotinas", rotina: id }); } catch (e) {} });\n'
+        '      return;\n'
+        '    }\n'
+        '    browser.storage.local.get("agenteIA_rotinas").then(function (v) {\n'
+        '      var lista = (v && v.agenteIA_rotinas) || [];\n'
+        '      var achadas = lista.filter(function (x) { return x.id === id; });\n'
+        '      if (achadas.length && achadas[0].ativa) avisarRotinaPendente(id, achadas[0].nome);\n'
+        '    }).catch(function () {});',
+    )
+    patch(
+        out, 'background.js',
+        'if (browser.notifications && browser.notifications.onClicked) {\n'
+        '  browser.notifications.onClicked.addListener(function (id) {\n'
+        '    if (id.indexOf("rotina") !== 0) return;\n'
+        '    browser.notifications.clear(id);\n'
+        '    gravarAbaDoPainel("agente");\n'
+        '    function emAba() { browser.tabs.create({ url: browser.runtime.getURL("html/agente.html") }); }\n'
+        '    // O clique na notificacao e gesto do usuario: serve para abrir o painel.\n'
+        '    if (typeof chrome !== "undefined" && chrome.sidePanel && chrome.sidePanel.open) {\n'
+        '      browser.tabs.query({ active: true, currentWindow: true }).then(function (abas) {\n'
+        '        if (abas && abas.length) chrome.sidePanel.open({ tabId: abas[0].id }).catch(emAba);\n'
+        '        else emAba();\n'
+        '      });\n'
+        '    } else if (browser.sidebarAction && browser.sidebarAction.open) {\n'
+        '      browser.sidebarAction.open();\n'
+        '    } else {\n'
+        '      emAba();\n'
+        '    }\n'
+        '  });\n'
+        '}',
+        'var cliqueNotificacaoRotinaRegistrado = false;\n'
+        'function registrarCliqueNotificacaoRotina() {\n'
+        '  if (cliqueNotificacaoRotinaRegistrado || !browser.notifications || !browser.notifications.onClicked) return;\n'
+        '  cliqueNotificacaoRotinaRegistrado = true;\n'
+        '  browser.notifications.onClicked.addListener(function (id) {\n'
+        '    if (typeof id !== "string" || id.indexOf("rotina") !== 0) return;\n'
+        '    try { browser.notifications.clear(id); } catch (e) {}\n'
+        '    gravarAbaDoPainel("agente");\n'
+        '    function emAba() { browser.tabs.create({ url: browser.runtime.getURL("html/agente.html") }); }\n'
+        '    if (typeof chrome !== "undefined" && chrome.sidePanel && chrome.sidePanel.open) {\n'
+        '      browser.tabs.query({ active: true, currentWindow: true }).then(function (abas) {\n'
+        '        if (abas && abas.length) chrome.sidePanel.open({ tabId: abas[0].id }).catch(emAba);\n'
+        '        else emAba();\n'
+        '      }).catch(emAba);\n'
+        '    } else if (browser.sidebarAction && browser.sidebarAction.open) {\n'
+        '      browser.sidebarAction.open();\n'
+        '    } else {\n'
+        '      emAba();\n'
+        '    }\n'
+        '  });\n'
+        '}\n'
+        'registrarCliqueNotificacaoRotina();\n'
+        'if (browser.permissions && browser.permissions.onAdded) {\n'
+        '  browser.permissions.onAdded.addListener(registrarCliqueNotificacaoRotina);\n'
+        '}',
     )
     background = out / 'background.js'
     write(background, 'importScripts("js/aviso-atribuicao-bg.js");\n' + background.read_text(encoding='utf-8'))
     add_municipal_features(manifest)
+    replace_fontawesome_pro_with_free(out, manifest)
+    prune_dead_assets(out, manifest)
+    narrow_manifest_to_host(manifest, HOST)
 
 
 def install_current_overlays(destination):
@@ -438,32 +1077,55 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m)
-        m['version'] = '3.9.5.10'
-        m['version_name'] = '1.4.8 (núcleo 3.9.5)'
+        m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
+        m['short_name'] = 'SEIRIO Plus'
+        m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
+        m['homepage_url'] = 'https://sei-rio-extensoes.vercel.app/'
+        m['author'] = 'Adaptação independente SEIRIO (base: SEI Pro Lab por Pedro Soares)'
+        m.pop('options_page', None)
+        if 'action' in m:
+            m['action']['default_title'] = 'SEIRIO Plus — Configurações'
+        m['version'] = '3.9.5.11'
+        m['version_name'] = '1.4.9 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
-    pwd[0].setdefault('exclude_matches',[]).append(HOST+'/sip/*login.php*')
+    if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
+        pwd[0]['exclude_matches'].append(HOST+'/sip/*login.php*')
     # A single consolidated extension, not a second active copy of upstream.
+    tree_matches = (
+        [HOST+'/sei/*controlador.php?acao=procedimento_visualizar*', HOST+'/sei/*controlador.php?acao=arvore_visualizar*']
+        if atualizado else [HOST+'/sei/*controlador.php*']
+    )
     m['content_scripts'] += [
         {'matches':[HOST+'/sip/*login.php*'],'js':['essencial/login.js'],'css':['essencial/login.css'],'run_at':'document_idle','all_frames':False},
         {'matches':[HOST+'/sei/*'],'css':['essencial/editor.css','essencial/ai.css'],'run_at':'document_start','all_frames':True},
         {'matches':[HOST+'/sei/*controlador.php?acao='+a+'*' for a in ['editor_montar','texto_padrao_interno_alterar','texto_padrao_interno_cadastrar','secao_modelo_alterar']],'js':['essencial/editor.js'],'run_at':'document_idle','all_frames':False},
-        {'matches':[HOST+'/sei/*controlador.php*'],'js':['essencial/tree.js'],'css':['essencial/tree.css'],'run_at':'document_idle','all_frames':True}
+        {'matches':tree_matches,'js':['essencial/tree.js'],'css':['essencial/tree.css'],'run_at':'document_idle','all_frames':True}
     ]
     write(out/'manifest.json',json.dumps(m,ensure_ascii=False,indent=2)+'\n')
-    source_note = '''SEI.RIO Essencial 1.4 RC2 — candidata à homologação institucional\nBase: SEI Pro Lab, autoria e avisos originais preservados.\nFork municipal cd9d0d31d85b1a3d651ac33405fe560074a221dd, v3.9.5-rio.1.\nCódigo-fonte correspondente, personalizações, montagem e licença AGPL-3.0:\nhttps://github.com/WilsonMPeixoto-2/sei-pro/tree/sei-rio-essencial-1-4\nCódigo original: https://github.com/SEI-Pro/sei-pro\nNão é release oficial do desenvolvedor original nem o ZIP 1.4 do checkpoint anterior.\nDesative (não remova) todas as versões SEI Pro / Essencial antigas antes de carregar esta extensão.\nNenhuma chave de IA incluída. Não habilite cobrança para testar o Gemini; confirme a política institucional antes de enviar documentos a provedor externo.\n'''
+    source_note = '''SEI.RIO Essencial 1.4 RC2 — candidata à homologação institucional\nBase: SEI Pro Lab, autoria e avisos originais preservados.\nFork municipal cd9d0d31d85b1a3d651ac33405fe560074a221dd, v3.9.5-rio.1.\nCódigo-fonte correspondente, personalizações, montagem e licença AGPL-3.0:\nhttps://github.com/WilsonMPeixoto-2/SEIRIO/tree/sei-rio-essencial-1-4\nCódigo original: https://github.com/SEI-Pro/sei-pro\nNão é release oficial do desenvolvedor original nem o ZIP 1.4 do checkpoint anterior.\nDesative (não remova) todas as versões SEI Pro / Essencial antigas antes de carregar esta extensão.\nNenhuma chave de IA incluída. Não habilite cobrança para testar o Gemini; confirme a política institucional antes de enviar documentos a provedor externo.\n'''
     if final:
         source_note = (
             'SEI.RIO Essencial 1.4 — versão estável do projeto\n'
             'Base municipal: SEI Pro Lab, v3.9.5-rio.1, autoria original preservada.\n'
             'Código correspondente e instruções de montagem (AGPL-3.0):\n'
-            'https://github.com/WilsonMPeixoto-2/sei-pro/tree/v3.9.5-rio.essencial-1.4\n'
+            'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4\n'
             'Código original: https://github.com/SEI-Pro/sei-pro\n'
             'Licenças adicionais em licenses/essencial.\n'
         )
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
-            source_note = source_note.replace('1.4 ', '1.4.8 ').replace('essencial-1.4\n', 'essencial-1.4.8\n')
+            source_note = (
+                'SEIRIO Plus (SEI.RIO Essencial) 1.4.9 — versão estável publicada em 05/12/2026 (Brasília)\n'
+                'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
+                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + correções seletivas 3.9.6/3.9.7.\n'
+                'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
+                'Código-fonte exato, receita de montagem reproduzível e testes:\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4.9\n'
+                'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
+                'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
+                'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.0, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Lucide, Tablesorter) em licenses/essencial.\n'
+            )
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')

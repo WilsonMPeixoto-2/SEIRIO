@@ -100,6 +100,14 @@
     if(hint.textContent!==message) hint.textContent=message;
     if(button.title!==message) button.title=message;
   }
+  const isTreeContext = () => {
+    if (document.querySelector('#frmArvore #divArvore, form[name="frmArvore"] #divArvore')) return true;
+    try {
+      const acao = new URL(document.baseURI).searchParams.get('acao');
+      return acao === 'procedimento_visualizar' || acao === 'arvore_visualizar';
+    } catch { return false; }
+  };
+  if (!isTreeContext()) return;
   let queued=false;
   const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;refresh();});}};
   refresh();

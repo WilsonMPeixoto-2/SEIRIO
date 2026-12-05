@@ -5,7 +5,9 @@
  */
 
 import { contextoDaExtensaoInvalidado, ouvirMudancasDoChrome } from "@comum/armazenamento/area";
+import { definirFundoEscuro } from "@comum/tema/adaptar";
 import { CHAVE_TEMA, type ConfigTema, esquemaResolvido, normalizarConfig } from "@comum/tema/config";
+import { superficiesDoFundo } from "@comum/tema/tokens";
 import baseCss from "../../estatico/base.css";
 import cascaCss from "../../estatico/casca.css";
 import controlesCss from "../../estatico/controles.css";
@@ -44,6 +46,7 @@ if (!global.__seiProEstilo2) {
   // O editor e a edicao ficam de fora: o que ele grava nao pode carregar cor adaptada.
   const ehDocumentoDeLeitura = /[?&]acao=(documento_visualizar|documento_imprimir_web)\b/.test(location.search);
   let pararRemapeamento: (() => void) | null = null;
+  let fundoEscuroAplicado = "";
   let pararDicas: (() => void) | null = null;
   let pararRespiro: (() => void) | null = null;
   // A tela que embute o documento (e tem "Abrir documento em nova aba"): so ela ganha o botao de largura.
@@ -111,17 +114,28 @@ if (!global.__seiProEstilo2) {
       pararDicas();
       pararDicas = null;
     }
-    if (querRemapear && !pararRemapeamento) {
-      const ligar = () => {
-        if (pararRemapeamento === null) return;
-        pararRemapeamento = iniciarRemapeamento(document, { botao: true });
-      };
-      pararRemapeamento = () => {};
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar, { once: true });
-      else ligar();
-    } else if (!querRemapear && pararRemapeamento) {
+    if (querRemapear) {
+      const supEscuro = superficiesDoFundo("escuro", cfg.fundoEscuro);
+      const fundoAlvo = supEscuro["--spro-fundo"]!;
+      definirFundoEscuro(fundoAlvo, supEscuro["--spro-texto"]!);
+      if (pararRemapeamento && fundoEscuroAplicado !== fundoAlvo) {
+        pararRemapeamento();
+        pararRemapeamento = null;
+      }
+      if (!pararRemapeamento) {
+        fundoEscuroAplicado = fundoAlvo;
+        const ligar = () => {
+          if (pararRemapeamento === null) return;
+          pararRemapeamento = iniciarRemapeamento(document, { botao: true });
+        };
+        pararRemapeamento = () => {};
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar, { once: true });
+        else ligar();
+      }
+    } else if (pararRemapeamento) {
       pararRemapeamento();
       pararRemapeamento = null;
+      fundoEscuroAplicado = "";
     }
   };
 

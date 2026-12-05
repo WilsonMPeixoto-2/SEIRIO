@@ -12,9 +12,9 @@ Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trab
 
 O SEIRIO Plus reúne o código herdado, a base municipal e as personalizações do projeto SEIRIO. Entre as mudanças locais estão ajustes de contraste e legibilidade, a adaptação da tela de acesso e a configuração do catálogo de IA. O SEIRIO Login distribui separadamente o módulo de acesso municipal compartilhado com o Plus.
 
-As versões modificadas **Plus 1.4.8** e **Login 1.3.0** foram publicadas em **04/12/2026** (Brasília), sob a **GNU Affero General Public License, versão 3 (AGPL-3.0)**. Os ícones Lucide têm aviso ISC próprio. [Origem, avisos e fontes por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/LICENCA-E-FONTES.md)
+As versões modificadas **Plus 1.4.9** e **Login 1.3.1** foram publicadas em **05/12/2026** (Brasília), sob a **GNU Affero General Public License, versão 3 (AGPL-3.0)**. Os ícones Lucide têm aviso ISC próprio, e os ícones Font Awesome utilizam exclusivamente o **Font Awesome Free 5.15.0** (CC BY 4.0 / SIL OFL 1.1 / MIT). [Origem, avisos e fontes por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md)
 
-O Plus também incorpora a correção da quebra de rótulos do menu, de **adrianocortezz**, e a correção da aparência da impressão, de **Pedro Soares**, aproveitadas do SEI Pro 3.9.6 na edição municipal 1.4.5. [Menu lateral](https://github.com/SEI-Pro/sei-pro/commit/df30125dc) · [Impressão](https://github.com/SEI-Pro/sei-pro/commit/bf75f425c)
+O Plus também incorpora correções selecionadas do SEI Pro 3.9.6/3.9.7: quebra de rótulos do menu, de **adrianocortezz**, e impressão, proteção contra duplicação de aviso de login (`d163b408`), preservação de `String.prototype` em `CSSJSON` (`d455deb5`) e marcadores/prazo em processos sigilosos na Grade (`60c6836c`), de **Pedro Soares**. [Menu lateral](https://github.com/SEI-Pro/sei-pro/commit/df30125dc) · [Impressão](https://github.com/SEI-Pro/sei-pro/commit/bf75f425c)
 
 ### Contribuição do IPPLAM (Maringá/PR)
 

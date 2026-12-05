@@ -83,7 +83,7 @@ export function ligarServicoAviso(api: ApiBg): void {
           Promise.resolve(
             api.notifications.create(`${PREFIXO}${sender.tab.id}:${Date.now()}`, {
               type: "basic",
-              iconUrl: api.runtime.getURL("icons/icon-128.png"),
+              iconUrl: api.runtime.getURL("icons/lab/icon-128.png"),
               title: String(m.titulo ?? "").slice(0, LIMITE_TEXTO),
               message: String(m.mensagem ?? "").slice(0, LIMITE_TEXTO),
             }),

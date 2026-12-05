@@ -17,32 +17,67 @@ def asset(name): return ROOT / 'essencial' / name
 class TestAssembly(unittest.TestCase):
     def test_manifest_is_single_lab_and_excludes_legacy_login(self):
         m = json.loads((ROOT/'manifest.json').read_text())
-        self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
-        self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.10', '1.4.8 (núcleo 3.9.5)'))
+            self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
+            self.assertEqual(m['short_name'], 'SEIRIO Plus')
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.11', '1.4.9 (núcleo 3.9.5)'))
+            self.assertNotIn('options_page', m)
+            self.assertEqual(m['options_ui']['page'], 'html/options.html')
+            self.assertLessEqual(len(m['description']), 132)
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
+            # Escopo estrito a https://prefeitura.sei.rio/* (sem *.br / *.org / *.rio genéricos).
+            for c in m['content_scripts']:
+                for pat in c.get('matches', []) + c.get('exclude_matches', []):
+                    self.assertTrue(pat.startswith('https://prefeitura.sei.rio/'), f'Match amplo inesperado: {pat}')
+            for w in m.get('web_accessible_resources', []):
+                self.assertEqual(w['matches'], ['https://prefeitura.sei.rio/*'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
                 'js/init_aviso_atribuicao.js', 'js/init_base_conhecimento.js', 'js/protecao-sessao.js',
             }.issubset(scripts))
             self.assertNotIn('js/lib/jquery-3.4.1.min.js', scripts)
+            # Font Awesome Pro removido; apenas Font Awesome 5 Free (.woff2).
+            self.assertFalse((ROOT / 'css/fontawesome.pro.min.css').exists())
+            self.assertFalse((ROOT / 'webfonts/pro').exists())
+            wf_files = sorted(p.name for p in (ROOT / 'webfonts').iterdir())
+            self.assertEqual(wf_files, ['fa-brands-400.woff2', 'fa-regular-400.woff2', 'fa-solid-900.woff2'])
+            fa_css = (ROOT / 'css/fontawesome.min.css').read_text(encoding='utf-8')
+            self.assertIn('.fa-book-spells:before', fa_css)
+            self.assertIn('.fad {', fa_css)
+            # Bibliotecas 3.9.7 + remoção de arquivos mortos.
+            self.assertIn('2.29.4', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
+            for dead in ('js/lib/_chosen.jquery.min.js', 'js/sei-nucleo.js', 'jsconfig.json', 'icons/menu/botpro.webm', 'icons/antaq'):
+                self.assertFalse((ROOT / dead).exists(), dead)
+            # Segurança MV3: zero new Function, zero chave em localStorage/console, zero escrita via DOM/URL.
+            self.assertNotIn('new Function(', (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8'))
+            self.assertNotIn('new Function(', (ROOT / 'js/sei-pro.js').read_text(encoding='utf-8'))
+            init_db = (ROOT / 'js/init_db.js').read_text(encoding='utf-8')
+            self.assertNotIn('    observeAcaoPro();', init_db)
+            self.assertNotIn('    changeBasePro();', init_db)
+            self.assertNotIn('console.log({URL_API:', init_db)
+            self.assertNotIn("localStorage.setItem('configBasePro_'+plataform", (ROOT / 'js/init.js').read_text(encoding='utf-8'))
+            self.assertNotIn('botpro_icon.svg', (ROOT / 'js/agente/painel.js').read_text(encoding='utf-8'))
             self.assertNotIn('$.isArray(', (ROOT / 'js/modules/editor/citacao.js').read_text(encoding='utf-8'))
             self.assertNotIn('validation: $.isNumeric', (ROOT / 'js/sei-pro-atividades.js').read_text(encoding='utf-8'))
             bg = (ROOT / 'background.js').read_text(encoding='utf-8')
             self.assertIn('icons/lab/icon-128.png', bg)
             self.assertNotIn('botpro_icon.svg', bg)
             self.assertNotIn('https://seipro.app/', bg)
+            self.assertNotIn('hidemsgupdate', bg.split('function AbrirUrlSeiPro')[1].split('if (isChrome)')[0])
+            self.assertIn('sender.id === browser.runtime.id', bg)
             self.assertIn("hasAttribute('data-spro-estilo2')", (ROOT / 'js/sei-pro-all.js').read_text(encoding='utf-8'))
             estilo = (ROOT / 'js/init_estilo.js').read_text(encoding='utf-8')
             self.assertIn('fundoClaro', estilo)
             self.assertIn('.ui-state-active', estilo)
-        elif FINAL:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
-        elif MODERNIZED:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.1', '1.4 RC3 (núcleo 3.9.5)'))
         else:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5', '1.4 RC2 (núcleo 3.9.5)'))
+            self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
+            self.assertEqual(m['short_name'], 'SEI Pro Lab')
+            if FINAL:
+                self.assertEqual((m['version'], m['version_name']), ('3.9.5.2', '1.4 (núcleo 3.9.5)'))
+            elif MODERNIZED:
+                self.assertEqual((m['version'], m['version_name']), ('3.9.5.1', '1.4 RC3 (núcleo 3.9.5)'))
+            else:
+                self.assertEqual((m['version'], m['version_name']), ('3.9.5', '1.4 RC2 (núcleo 3.9.5)'))
         self.assertEqual(m['permissions'], ['storage','sidePanel','alarms'])
         old = [c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js', [])]
         self.assertEqual(len(old),1)
@@ -518,6 +553,38 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(field.get_attribute('type'), 'password')
         self.assertEqual(show.locator('svg circle').count(), 1)
         self.assertEqual(field.input_value(), 'SenhaDeExemplo')
+    @unittest.skipUnless(ATUALIZADO, 'Proteção contra loop de CAPTCHA e MaskedPassword tardio da 1.4.9')
+    def test_login_captcha_hidden_input_does_not_loop(self):
+        # Input hidden com "Captcha" no ID antes do container visual NÃO pode disparar loop infinito.
+        self.load(
+            '<form id="frmLogin">'
+            '<input type="hidden" id="hdnInfraCaptcha" name="hdnInfraCaptcha" value="1">'
+            '<input id="txtUsuario" name="txtUsuario">'
+            '<span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha"></span>'
+            '<div id="divInfraCaptcha"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="CAPTCHA"></div>'
+            '</form>',
+            'login.css', 'login.js',
+        )
+        self.page.wait_for_timeout(150)
+        self.assertEqual(self.page.locator('[data-seirio-captcha-zoom]').count(), 1)
+        self.page.get_by_role('button', name='Ampliar imagem').click()
+        self.assertEqual(self.page.get_by_role('button', name='Reduzir imagem').count(), 1)
+        self.assertEqual(self.page.locator('[data-seirio-captcha-zoom]').count(), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'MaskedPassword tardio após document_idle')
+    def test_login_late_masked_password_converts_after_idle(self):
+        self.load('<form id="frmLogin"><input id="txtUsuario" name="txtUsuario"><div id="slot"></div></form>', 'login.css', 'login.js')
+        self.page.evaluate('''() => {
+            document.getElementById('slot').innerHTML =
+                '<span class="input-group"><input type="password" style="display:none" name="pwdSenha" value="Tardia99">' +
+                '<input id="pwdSenha" type="text" class="form-control masked" value="••••••••"></span>';
+        }''')
+        self.page.wait_for_selector('[data-seirio-toggle]')
+        self.assertEqual(self.page.locator('#frmLogin input[name="pwdSenha"]').count(), 1)
+        self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'password')
+        self.assertEqual(self.page.locator('#pwdSenha').input_value(), 'Tardia99')
+        self.assertEqual(self.page.locator('[data-seirio-toggle]').count(), 1)
+
     def test_editor_filters_and_ai_original_handler(self):
         self.load('''<style>body{font:14px system-ui;margin:0}.ck-toolbar__items{display:flex;flex-wrap:wrap}.ck-button{background:white;border:1px solid #dbe0e4}.ck-button__label{font-size:12px}article{margin:24px auto;border:1px solid #ccd5e0;width:75%;height:380px;padding:32px}</style><form id="frmEditor"><div class="ck-toolbar"><div class="ck-toolbar__items"><button type="button" class="ck-button" title="Salvar"><span class="ck-button__label">Salvar</span></button><button type="button" class="ck-button" title="Assinar"><span class="ck-button__label">Assinar</span></button><button type="button" class="ck-button cke_buttonPro getCitacaoDocumentoButtom"><span class="ck-button__label">Referência</span></button><button type="button" class="ck-button cke_buttonPro getQuickTableButtom"><span class="ck-button__label">Tabela rápida</span></button><button type="button" class="ck-button cke_buttonPro getPlataformAIButtom" data-cke-tooltip-text="Assistente de IA"><i class="sr-assistente-icone"></i><span class="ck-button__label">Assistente de IA</span></button></div></div><article contenteditable="true">Despacho de exemplo para validação local.</article></form><script>document.querySelector('.getPlataformAIButtom').addEventListener('click',()=>window.opened=(window.opened||0)+1);document.querySelector('.getCitacaoDocumentoButtom').addEventListener('click',()=>window.reference=(window.reference||0)+1)</script>''','editor.css','ai.css','editor.js')
         p=self.page;p.locator('#sr-editor-panel').wait_for();self.assertTrue(p.locator('.getPlataformAIButtom').is_visible()); self.assertFalse(p.locator('.getQuickTableButtom').is_visible())

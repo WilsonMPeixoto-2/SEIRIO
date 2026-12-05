@@ -3,6 +3,7 @@
  * no `chrome.storage.sync` (valem em todos os SEIs e computadores) e mudam ao vivo, também em outras
  * abas. Quem nunca configurou parte da ordem que o arrastar antigo do legado deixou (`optionsPro`).
  */
+import { ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { iniciar } from './controle';
 import { CHAVE, type Config, configVazia, deLegado, normalizar } from './modelo';
 import cssBase from '../../sei-comum/src/ui/base.css';
@@ -31,11 +32,13 @@ function montar() {
     `${cssBase}\n${cssModal}\n${cssContraste}`,
   );
   let mudou = false;
-  chrome.storage.onChanged.addListener((mudancas, area) => {
-    if (area !== 'sync' || !(CHAVE in mudancas)) return;
-    mudou = true;
-    controle.configurar(normalizar(mudancas[CHAVE]!.newValue));
-  });
+  try {
+    ouvirMudancasDoChrome((mudancas, area) => {
+      if (area !== 'sync' || !(CHAVE in mudancas)) return;
+      mudou = true;
+      controle.configurar(normalizar(mudancas[CHAVE]!.newValue));
+    });
+  } catch { /* contexto invalidado */ }
   chrome.storage.sync
     .get(CHAVE)
     .then(itens => {

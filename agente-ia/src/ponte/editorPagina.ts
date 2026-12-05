@@ -145,7 +145,7 @@ window.addEventListener("message", async (ev: MessageEvent) => {
   } catch (e) {
     resposta = { ok: false, erro: e instanceof Error ? e.message : String(e) };
   }
-  window.postMessage({ __marca: MARCA, token, id: m.id, resposta }, "*");
+  window.postMessage({ __marca: MARCA, token, id: m.id, resposta }, location.origin !== "null" ? location.origin : "*");
 });
 
 export {};

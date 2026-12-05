@@ -7,6 +7,7 @@
  * (`data-spro-prazos-alvo` = id da linha, ou vazio para as linhas marcadas). Só strings atravessam o
  * limite dos mundos. Sem a marca (oficial, Firefox) o legado age como sempre.
  */
+import { ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { hojeISO } from '../../sei-comum/src/datas/dias';
 import { conjuntoDeFeriados } from '../../sei-comum/src/datas/feriados';
 import { opcaoLegadaLigada } from '../../sei-comum/src/opcoes/legadas';
@@ -97,11 +98,13 @@ function montar() {
   servico.aoMudar(() => document.dispatchEvent(new CustomEvent('spro-prazos-alterado')));
 
   let mudou = false;
-  chrome.storage.onChanged.addListener((mudancas, area) => {
-    if (area !== 'sync' || !('dataValues' in mudancas)) return;
-    mudou = true;
-    configurar(opcaoLegadaLigada(mudancas.dataValues!.newValue, OPCAO));
-  });
+  try {
+    ouvirMudancasDoChrome((mudancas, area) => {
+      if (area !== 'sync' || !('dataValues' in mudancas)) return;
+      mudou = true;
+      configurar(opcaoLegadaLigada(mudancas.dataValues!.newValue, OPCAO));
+    });
+  } catch { /* contexto invalidado */ }
   chrome.storage.sync
     .get('dataValues')
     .then((itens) => {

@@ -411,3 +411,13 @@
 :root[data-spro-tema-ativo] div.spro-doc-acoes[data-spro-compacto] > .spro-doc-acao {
   width: 32px;
 }
+
+/* ---------- Ícones e prazos legados sobre linhas/barras com tema ativo ---------- */
+:root[data-spro-tema-ativo] .newSEI .botaoSEI.iconReaberturaPro i,
+:root[data-spro-tema-ativo] .newSEI .botaoSEI.iconPro_Observe i {
+  color: var(--spro-destaque);
+}
+:root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo i,
+:root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo span {
+  color: var(--spro-texto);
+}

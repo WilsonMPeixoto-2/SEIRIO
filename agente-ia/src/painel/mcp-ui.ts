@@ -58,7 +58,6 @@ const hostDe = (url: string): string => {
  */
 async function autorizarOrigem(permissao: string): Promise<boolean> {
   try {
-    if (await chrome.permissions.contains({ origins: [permissao] })) return true;
     return await chrome.permissions.request({ origins: [permissao] });
   } catch {
     return false;

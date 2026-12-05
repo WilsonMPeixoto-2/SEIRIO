@@ -101,7 +101,7 @@ window.addEventListener("message", (ev: MessageEvent) => {
 });
 
 function enviarAoIsolado(direcao: "resposta" | "ola", dados: unknown): void {
-  window.postMessage({ __marca: MARCA_INTERNA, direcao, dados }, "*");
+  window.postMessage({ __marca: MARCA_INTERNA, direcao, dados }, location.origin !== "null" ? location.origin : "*");
 }
 
 function montarApresentacao(): Apresentacao {

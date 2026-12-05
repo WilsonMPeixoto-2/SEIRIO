@@ -14,6 +14,7 @@
  * fluxo, título de documento e proposta do modelo entram como nó de texto.
  */
 
+import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { h, icone } from "../painel/dom";
 import { PontePainel } from "../ponte/cliente";
 import { criarProvedor, MODELO_PADRAO, type Ajustes, type Servico } from "../motor/provedor";
@@ -95,12 +96,16 @@ class Estudio {
     // Enquanto há edição em curso, a tela NÃO se recarrega: perder o que a
     // pessoa está digitando por causa de um clique na outra janela seria pior
     // do que mostrar uma lista velha por um minuto.
-    chrome.storage.onChanged.addListener((mud, area) => {
-      if (area !== "local" || !mud[CHAVE_FLUXOS] || this.sujo) return;
-      this.fluxos = (mud[CHAVE_FLUXOS].newValue as Fluxo[]) ?? [];
-      if (this.rascunho && !this.novo) this.rascunho = this.fluxos.find((f) => f.id === this.rascunho!.id) ?? null;
-      this.desenhar();
-    });
+    try {
+      ouvirMudancasDoChrome((mud, area) => {
+        if (area !== "local" || !mud[CHAVE_FLUXOS] || this.sujo) return;
+        this.fluxos = (mud[CHAVE_FLUXOS].newValue as Fluxo[]) ?? [];
+        if (this.rascunho && !this.novo) this.rascunho = this.fluxos.find((f) => f.id === this.rascunho!.id) ?? null;
+        this.desenhar();
+      });
+    } catch {
+      /* contexto invalidado */
+    }
     // Fechar a aba com rascunho não salvo perde tudo: é uma página em tela
     // cheia, e fechar a aba é o gesto mais fácil que existe.
     addEventListener("beforeunload", (ev) => {

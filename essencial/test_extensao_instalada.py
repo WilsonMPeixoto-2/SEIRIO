@@ -85,9 +85,9 @@ class InstalledExtension(unittest.TestCase):
         self.addCleanup(self.context.unroute, url)
 
     def test_background_settings_and_assistant(self):
-        self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
+        self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.10' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.11' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -108,6 +108,7 @@ class InstalledExtension(unittest.TestCase):
           window.httpCatalogo = 200;
           window.pedidosIA = [];
           chrome.permissions.contains = async () => true;
+          chrome.permissions.request = async () => true;
           window.fetch = async (url, init = {}) => {
             const host = new URL(url, location.href).hostname;
             if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com'].includes(host)) return real(url, init);
@@ -210,6 +211,21 @@ class InstalledExtension(unittest.TestCase):
         assert_ports(1)
         self.page.goto(self.origin + '/html/options.html')
         assert_ports(0)
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Isolamento estrito ao host municipal na 1.4.9')
+    def test_non_municipal_host_receives_no_injection(self):
+        url = 'https://exemplo.gov.br/sei/controlador.php?acao=procedimento_controlar'
+        self.html_fixture(url, '<!doctype html><html><body><div id="divInfraAreaTelaD">Outro órgão</div></body></html>')
+        self.page.goto(url)
+        self.page.wait_for_timeout(200)
+        injetado = self.page.evaluate("""() => ({
+            estilo: document.documentElement.hasAttribute('data-spro-estilo2'),
+            base: document.documentElement.hasAttribute('data-seipro-base-conhecimento'),
+            arvore: !!document.getElementById('sr-tree-order-panel'),
+            login: !!document.querySelector('[data-seirio-toggle]'),
+        })""")
+        self.assertEqual(injetado, {'estilo': False, 'base': False, 'arvore': False, 'login': False})
         self.assertEqual(self.errors, [])
 
     def test_municipal_login_script_is_injected(self):

@@ -81,7 +81,7 @@ for (const [estado, esperado] of [["active", true], ["idle", false], ["locked", 
   assert.ok(reg.criados[0].id.startsWith("aviso-atribuicao:7:"));
   assert.equal((reg.criados[0].o.title as string).length, 200);
   assert.equal((reg.criados[0].o.message as string).length, 200);
-  assert.equal(reg.criados[0].o.iconUrl, "chrome-extension://ext/icons/icon-128.png");
+  assert.equal(reg.criados[0].o.iconUrl, "chrome-extension://ext/icons/lab/icon-128.png");
   assert.equal(reg.cliques.length, 1);
   reg.cliques[0]("aviso-atribuicao:7:123");
   await tick();

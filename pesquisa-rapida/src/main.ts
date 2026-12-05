@@ -1,4 +1,5 @@
 /** Entrada isolada, como anotacoes-controle: configuração compartilhada e atualização ao vivo. */
+import { ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { opcaoLegadaMarcada } from '../../sei-comum/src/opcoes/legadas';
 import { contextoDaPagina } from './leitura';
 import { iniciar } from './controle';
@@ -12,12 +13,14 @@ function montar() {
   document.head.append(estilo);
   const controle = iniciar(document, contexto);
   let mudou = false;
-  const configuracao = (mudancas: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area !== 'sync' || !('dataValues' in mudancas)) return;
-    mudou = true;
-    controle.configurar(opcaoLegadaMarcada(mudancas.dataValues!.newValue, OPCAO));
-  };
-  chrome.storage.onChanged.addListener(configuracao);
+  let pararMudancas = () => {};
+  try {
+    pararMudancas = ouvirMudancasDoChrome((mudancas, area) => {
+      if (area !== 'sync' || !('dataValues' in mudancas)) return;
+      mudou = true;
+      controle.configurar(opcaoLegadaMarcada(mudancas.dataValues!.newValue, OPCAO));
+    });
+  } catch { /* contexto invalidado */ }
   chrome.storage.sync
     .get('dataValues')
     .then((itens) => {
@@ -28,7 +31,7 @@ function montar() {
     });
   window.addEventListener('pagehide', (evento) => {
     if (evento.persisted) return;
-    chrome.storage.onChanged.removeListener(configuracao);
+    pararMudancas();
     controle.fechar();
     estilo.remove();
   });

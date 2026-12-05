@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(AQUI, "..", "src");
-const CSS = resolve(AQUI, "..", "..", "dist", "css", "fontawesome.pro.min.css");
+const CSS = resolve(AQUI, "..", "..", "dist", "css", "fontawesome.min.css");
 
 let passou = 0;
 let falhou = 0;
