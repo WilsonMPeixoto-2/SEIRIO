@@ -11,7 +11,10 @@ SOURCES = {
     "manifest.json": HERE / "manifest.json",
     "login.js": OVERLAY / "login.js",
     "login.css": OVERLAY / "login.css",
-    "LEIA-ME.md": HERE / "README.md",
+    "icons/icon-16.png": HERE / "icons" / "icon-16.png",
+    "icons/icon-48.png": HERE / "icons" / "icon-48.png",
+    "icons/icon-128.png": HERE / "icons" / "icon-128.png",
+    "FONTE-E-LICENCA.txt": HERE / "FONTE-E-LICENCA.txt",
     "LICENSE.txt": ROOT / "LICENSE.txt",
     "LICENSE-LUCIDE.txt": ROOT / "essencial" / "vendor" / "lucide-LICENSE.txt",
 }
@@ -22,7 +25,7 @@ def build(output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w") as archive:
         for name, content in sorted(sources.items()):
-            item = ZipInfo(name)
+            item = ZipInfo(name, date_time=(2026, 12, 5, 0, 0, 0))
             item.create_system = 3
             item.external_attr = 0o100644 << 16
             archive.writestr(item, content, compress_type=ZIP_DEFLATED, compresslevel=6)

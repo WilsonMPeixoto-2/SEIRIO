@@ -1,31 +1,41 @@
-# SEIRIO Login — Acesso Legível 1.3.0
+# SEIRIO Login — Acesso Legível 1.3.1
 
-Extensão de computador para quem quer os recursos de login do SEI.Rio. O botão ao lado da senha usa **olho aberto** para mostrar e **olho riscado** para ocultar. A senha volta a ficar oculta ao sair da aba, ao enviar o formulário ou após 20 segundos. O aviso de Caps Lock e a ampliação do desafio visual também fazem parte do pacote.
+Extensão independente, gratuita e de **zero permissões** para melhorar a tela de login do **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`) no Chrome de computador. Compartilha byte a byte o módulo `login.js` e `login.css` com o **SEIRIO Plus 1.4.9**.
+
+## O que mudou na 1.3.1
+
+- **Correção crítica do CAPTCHA:** eliminada a possibilidade de loop infinito do `MutationObserver` quando existe um campo oculto `#hdnInfraCaptcha` antes do contêiner visual do desafio (`#divInfraCaptcha` / `#divCaptcha`).
+- **Compatibilidade com `MaskedPassword` tardio:** caso o script de máscara do SIP inicialize após `document_idle`, o observador reconverte o campo automaticamente para `<input type="password">` nativo.
+- **Pronta para a Chrome Web Store:** adicionados ícones PNG originais (`16x16`, `48x48`, `128x128`), removido `LEIA-ME.md` do ZIP de runtime, incluído `FONTE-E-LICENCA.txt` com data e endereço exato da tag e adicionada documentação completa em `CHROMEWEBSTORE.md`.
+- **Acessibilidade e robustez:** guarda `instanceof Element` antes de `.closest()`, foco visível e hover no botão de ampliação do desafio, borda de contraste aprimorado no botão de olho e `object-fit: contain` na imagem ampliada.
+
+## O que a extensão faz (e o que não faz)
+
+- Converte o campo mascarado de senha do SIP em `<input type="password">` nativo para permitir que o **gerenciador de senhas do Chrome** salve e sugira credenciais.
+- Adiciona botão com ícone de olho (Lucide, licença ISC) para mostrar ou ocultar a senha com mouse ou teclado (`Tab` + `Enter`/`Espaço`), ocultando automaticamente ao enviar o formulário, sair da aba ou após 20 segundos.
+- Exibe aviso acessível (`role="status"`) quando **Caps Lock** está ativado no campo de senha.
+- Oferece botão **Ampliar desafio** / **Restaurar desafio** apenas para ampliação visual do CAPTCHA (não lê, não resolve e não automatiza o envio).
+- **Zero permissões declaradas**, zero coleta de dados, zero envio de credenciais, atuação exclusiva em `https://prefeitura.sei.rio/sip/login.php*`.
 
 ## Instalar no Chrome
 
-1. Extraia o ZIP para uma pasta permanente no computador.
-2. Abra `chrome://extensions`, ative **Modo do desenvolvedor** e clique em **Carregar sem compactação**.
-3. Selecione a pasta que contém o `manifest.json` e abra novamente a tela de login do SEI.Rio.
-4. Se estiver usando o SEI.RIO Essencial ou uma edição anterior do Acesso Legível, desative essa edição ao testar a extensão de login separadamente.
-
-## Usar credenciais salvas
-
-O Chrome é responsável por salvar e sugerir o usuário e a senha. O Acesso Legível identifica os campos do formulário oficial para o preenchimento e mantém a senha no próprio campo, com a máscara visual no estado inicial. Clique em **Acessar** para enviar pelo fluxo do SEI. As sugestões dependem de uma credencial salva para `prefeitura.sei.rio` e das configurações ou políticas do navegador. [Ajuda do Gerenciador de Senhas do Chrome](https://support.google.com/chrome/answer/95606?hl=pt-BR)
-
-A extensão atua na página `https://prefeitura.sei.rio/sip/login.php`, inclusive quando o endereço traz parâmetros. O pacote tem apenas o script e o estilo do formulário. As credenciais permanecem entre o Chrome e o formulário do SEI. A extensão não cria um cofre, não envia dados a terceiros e não automatiza o envio do formulário.
+1. Baixe `SEI_RIO_ACESSO_LEGIVEL_1_3_1.zip` e extraia em uma pasta permanente.
+2. Em `chrome://extensions/`, ative o **Modo do desenvolvedor** (se usar o SEIRIO Plus, não precisa instalar o Login separadamente).
+3. Clique em **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
+4. Abra `https://prefeitura.sei.rio/`.
 
 ## Código e montagem
 
-O SEIRIO Login 1.3.0 distribui separadamente o módulo de acesso municipal, compartilhado com o SEIRIO Plus. A versão modificada foi publicada em 04/12/2026 (Brasília) sob a **GNU AGPL-3.0**, com o aviso ISC dos ícones Lucide. A adaptação integra o SEIRIO, derivado do SEI Pro Lab de Pedro Soares e colaboradores. Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
+Versão modificada **SEIRIO Login 1.3.1**, publicada em **05/12/2026 (Brasília)** sob a **GNU AGPL-3.0**, derivada do projeto SEIRIO (baseado no SEI Pro Lab de Pedro Soares e colaboradores).
 
-[Baixar fonte completa da 1.3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.0.zip) · [Montador e manifesto na tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/acesso-legivel) · [Módulo de login na mesma tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.0/essencial/overlay) · [Créditos](../CREDITOS.md) · [Licença](../LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/LICENCA-E-FONTES.md)
+- [Tag e código-fonte exato (1.3.1)](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.1/acesso-legivel)
+- [Política de privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html) · [Central pública](https://sei-rio-extensoes.vercel.app/)
+- [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.1/acesso-legivel/CHROMEWEBSTORE.md)
+- [Licença AGPL-3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.1/LICENSE.txt) · [Licença ISC (Lucide)](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.1/essencial/vendor/lucide-LICENSE.txt)
 
-Na raiz da tag `acesso-legivel-v1.3.0` (`4047e48480301cfacd067ccaefdf410fda17fe45`), use Python 3.14.10.
+Para reproduzir o ZIP byte a byte a partir da tag:
 
 ```sh
-python acesso-legivel/assemble.py --zip SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip
-python -m pip install -r essencial/requirements-test.txt
-python -m playwright install chromium
-python acesso-legivel/test_login.py SEI_RIO_ACESSO_LEGIVEL_1_3_0.zip
+python acesso-legivel/assemble.py --zip SEI_RIO_ACESSO_LEGIVEL_1_3_1.zip
+python acesso-legivel/test_login.py SEI_RIO_ACESSO_LEGIVEL_1_3_1.zip
 ```
