@@ -567,8 +567,8 @@ class TestBrowser(unittest.TestCase):
         )
         self.page.wait_for_timeout(150)
         self.assertEqual(self.page.locator('[data-seirio-captcha-zoom]').count(), 1)
-        self.page.get_by_role('button', name='Ampliar imagem').click()
-        self.assertEqual(self.page.get_by_role('button', name='Reduzir imagem').count(), 1)
+        self.page.get_by_role('button', name='Ampliar desafio').click()
+        self.assertEqual(self.page.get_by_role('button', name='Restaurar desafio').count(), 1)
         self.assertEqual(self.page.locator('[data-seirio-captcha-zoom]').count(), 1)
 
     @unittest.skipUnless(ATUALIZADO, 'MaskedPassword tardio após document_idle')
