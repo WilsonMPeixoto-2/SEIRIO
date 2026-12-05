@@ -4,9 +4,9 @@ Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui 
 
 ## O que mudou
 
-- Candidata 1.4.6: correções seletivas de visibilidade da barra de ações em lote, espera pela árvore do processo e codificação do Nome na Árvore, sem copiar o arquivo legado inteiro. Inclui o lote de impressão/menu 1.4.5; integração condicionada à aprovação do lote anterior e de todos os testes desta candidata.
+- Versão 1.4.6: correções seletivas de visibilidade da barra de ações em lote, espera pela árvore do processo e codificação do Nome na Árvore, sem copiar o arquivo legado inteiro. Inclui o lote de impressão/menu 1.4.5. A publicação está condicionada à aprovação da esteira automatizada; a homologação institucional é uma etapa distinta.
 
-- Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica e a homologação institucional ainda precisam ser registradas.
+- Lote 1.4.5: integração seletiva de duas melhorias do SEI Pro 3.9.6, sem troca de núcleo: impressão do documento de leitura sem o tema visual e quebra dos rótulos do menu entre palavras. Preserva a manutenção 1.4.4, os overlays e as correções locais. A validação técnica da 1.4.5 foi concluída no [run 47373534264](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47373534264); a homologação institucional permanece pendente.
 
 - A Grade, as janelas de blocos, prazos, ordem dos painéis e o balão de projetos acompanham a aparência escolhida. Os avisos do painel de Projetos e os textos secundários foram ajustados para leitura sobre fundos personalizados.
 - No Controle de Processos, uma linha marcada conserva a mesma cor de realce mesmo quando o SEI pinta também suas células. Campos de busca, o seletor de unidade, o editor e o foco do teclado têm contornos visíveis. O selo de urgência pode passar para a linha seguinte em uma coluna estreita.
