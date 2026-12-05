@@ -189,3 +189,18 @@ Identificar versão/manifesto/hash, Chrome e política do perfil, tipo de sessã
 - Runbook existente em `.agents/skills/sei-rio-essencial-dev/SKILL.md` e diretriz da manutenção 1.4.4 permanecem aplicáveis; a PR #8 já propõe reforço do runbook. Ao reconciliar a PR #8, preservar este registro remoto, sem sobrescrever alterações de outros agentes. Não declarar itens EXT concluídos sem evidências e registrar o novo SHA, teste, situação de integração, publicação e aceite.
 
 **Limite da autorização desta rodada:** revisão crítica e registro remoto. As correções são escopo de continuidade a executar em alterações separadas, não foram implementadas por este parecer. A gravação exclusivamente em docs não deve disparar a esteira de push, conforme paths-ignore de validate-essencial.yml. Nenhum executável ou tag foi alterado.
+
+## EXT-04 — Catálogo e escolha do modelo na 1.4.8
+
+A manutenção parte da 1.4.7 publicada e do registro `364ec7d607f4e646f3eb045c66062c9edde2c0f4`. A seleção usava a primeira opção do HTML quando a escolha inicial estava vazia. O auxiliar voltava ao valor salvo a cada atualização da lista. Na troca de provedor, o campo de chave podia conservar a credencial do anterior.
+
+A 1.4.8 reutiliza o catálogo existente. O formulário exige escolha explícita, identifica um modelo salvo ausente, preserva a seleção auxiliar durante a atualização e descarta respostas de consultas ultrapassadas. Cada destino recebe sua própria credencial. A modalidade de endereço compatível mantém a digitação manual. A verificação de metadados tem prazo e explica erros de autorização, endereço e cota. A alteração usa as permissões do manifesto anterior. O Chrome identifica esta versão como 3.9.5.10.
+
+O Google documenta o identificador `gemini-4-hydrogen`, as chamadas de ferramentas e a oferta gratuita de entrada e saída padrão para projetos elegíveis. O seletor usa o catálogo da chave informada. Esse catálogo não identifica a faixa de cobrança, e a disponibilidade ou a cota de uma conta específica requer consulta no AI Studio. Na camada gratuita, o fornecedor informa que pode usar o conteúdo para aperfeiçoar produtos. [Modelo](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen) · [Compatibilidade OpenAI](https://ai.google.dev/gemini-api/docs/openai) · [Preços](https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen) · [Limites](https://ai.google.dev/gemini-api/docs/rate-limits)
+
+### Evidência local
+
+- A suíte do agente passou em 1.883 verificações e no TypeScript. Cobriu catálogo vazio, capacidade de ferramentas informada ou desconhecida, HTTP 401/403/404/429 e expiração.
+- As 175 saídas recompiladas foram verificadas na montagem. As 25 regressões passaram sobre o ZIP extraído. O cenário do painel em Chromium Headless Shell, com APIs do navegador e do fornecedor simuladas, confirmou seleção inicial vazia, persistência da escolha principal e auxiliar, catálogo alterado, bloqueio de substituição implícita, cota e resposta tardia após troca de provedor.
+- O cenário também integra a suíte de instalação Manifest V3 da CI. O Chromium completo local encontrou bloqueio de socket na inicialização. A homologação no perfil da Prefeitura e a disponibilidade de um modelo para uma chave real continuam em aberto. Os ensaios usaram dados fictícios.
+- [Painel renderizado com modelo ausente](evidencias-1-4-8/catalogo.png). A seção EXT-05 mantém o roteiro para comparar o Login publicado com os arquivos sanitizados da implementação local 1.0.1.

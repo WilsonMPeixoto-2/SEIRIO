@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(m['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(m['short_name'], 'SEI Pro Lab')
         if ATUALIZADO:
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.9', '1.4.7 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.10', '1.4.8 (núcleo 3.9.5)'))
             self.assertEqual(m['optional_permissions'], ['notifications', 'downloads', 'idle'])
             scripts = {p for c in m['content_scripts'] for p in c.get('js', [])}
             self.assertTrue({
@@ -139,7 +139,8 @@ class TestAssembly(unittest.TestCase):
         self.assertIn('sr-assistente-icone',(ROOT/'js/sei-pro-editor.js').read_text())
         self.assertIn('getPlataformAIButtom',(ROOT/'js/sei-pro-editor.js').read_text())
         self.assertIn('.getPlataformAIButtom',asset('editor.js').read_text())
-        self.assertIn('modeloPadrao:"gemini-4-hydrogen"',(ROOT/'js/agente/painel.js').read_text())
+        if not ATUALIZADO:
+            self.assertIn('modeloPadrao:"gemini-4-hydrogen"',(ROOT/'js/agente/painel.js').read_text())
         self.assertNotIn('.getPlataformAIButtom,.iconPro_agenteia,#iconAIActions,#seiProAgenteMenu',asset('editor.css').read_text())
 
 class TestBrowser(unittest.TestCase):
@@ -771,7 +772,7 @@ class TestBrowser(unittest.TestCase):
                             self.assertEqual(result['accent'],result['rootAccent'],result['name'])
                         self.assertEqual([(label,round(r,3)) for label,r in result['ratios'] if r < 4.5],[],result['name'])
 
-    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.7')
+    @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.8')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
         html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>

@@ -190,6 +190,7 @@ function ajudaDoServico(svc: Servico): Node[] {
   const info = SERVICOS[svc];
   const fora = (texto: string, url: string) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, texto);
   const partes: Node[] = [document.createTextNode(info.ajuda)];
+  if (svc === "gemini") partes.push(document.createTextNode(" "), fora("Ver limites do projeto", "https://aistudio.google.com/rate-limit"), document.createTextNode("."));
   if (info.painelChave) partes.push(document.createTextNode(" Crie a chave em "), fora(info.painelChave.texto, info.painelChave.url), document.createTextNode("."));
   partes.push(
     document.createTextNode(" "),
@@ -1123,8 +1124,8 @@ class App {
     const modeloLivre = h("input", { type: "text", placeholder: "nome do modelo no servi\u00E7o", value: this.config.modelo, list: "modelosCompativeis", spellcheck: "false", "aria-label": "Modelo" });
     const listaModelos = h("datalist", { id: "modelosCompativeis" });
     const buscar = h("button", { title: "Buscar a lista de modelos do servi\u00E7o" }, "Atualizar");
-    const ajudaModelo = h("div", { class: "ajuda" });
-    const status = h("div", { class: "status" });
+    const ajudaModelo = h("div", { class: "ajuda", "aria-live": "polite" });
+    const status = h("div", { class: "status", role: "status" });
     const gastoHoje = h("span", {}, "");
     void gastoDeHoje().then((v) => (gastoHoje.textContent = v > 0 ? `Hoje foram gastos ${v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} at\u00E9 agora.` : "Nada gasto hoje ainda."));
     const nomes = h("input", { type: "checkbox", class: "switch", ...(this.config.nomes ? { checked: true } : {}) });
@@ -1176,7 +1177,7 @@ class App {
         "Fora do OpenRouter o agente n\u00E3o tem como exigir que o servi\u00E7o n\u00E3o guarde o que recebe: quem escolhe o endere\u00E7o responde por ele. E nem todo modelo sabe usar ferramentas \u2014 se o agente n\u00E3o conseguir agir no SEI, troque de modelo.",
       ),
     );
-    const linhaBuscar = h("div", { class: "com-botao" }, modeloLivre, buscar);
+    const linhaBuscar = h("div", { class: "com-botao" }, modelo, modeloLivre, buscar);
     const linhaAux = h("div", {}, modeloAux, modeloAuxLivre);
 
     /**
@@ -1187,91 +1188,97 @@ class App {
      * é buscada quando a permissão já existe; nos demais casos quem dá o gesto
      * é o próprio usuário, trocando o serviço ou clicando em "Atualizar".
      */
-    /** Compatível: true depois de um /models bem-sucedido nesta abertura do modal. */
-    let catalogoCompativel = false;
-    /** Compat\u00EDvel com cat\u00E1logo: o usu\u00E1rio escolheu "Outro" para digitar um modelo fora da lista. */
+    let catalogo: Set<string> | null = null;
     let modeloOutro = false;
+    let consulta = 0;
+    let consultando = false;
+    const modeloSalvo = (c: Config) => !c.chave && c.servico === "openrouter" && c.modelo === MODELO_PADRAO ? "" : c.modelo;
+    let modeloAtual = modeloSalvo(this.config);
+    let auxiliarAtual = this.config.modeloAuxiliar;
+    const temCatalogo = () => !!catalogo?.size;
     const invalidarCatalogo = (): void => {
-      catalogoCompativel = false;
+      ++consulta;
+      consultando = false;
+      catalogo = null;
       modeloOutro = false;
+      modelo.disabled = modeloAux.disabled = false;
+      listaModelos.replaceChildren();
+      status.textContent = "";
+      ajudaModelo.textContent = "";
+    };
+
+    // Uma opção explícita vazia impede o navegador de selecionar o primeiro modelo.
+    const preencher = (lista: Awaited<ReturnType<typeof listarModelos>>, svc: Servico): void => {
+      const criarOpcoes = (atual: string, auxiliar: boolean) => [
+        h("option", { value: "" }, auxiliar ? "O mesmo da conversa" : "Escolha um modelo"),
+        ...(atual && !lista.some(m => m.id === atual)
+          ? [h("option", { value: atual }, catalogo ? `${atual} (ausente do catálogo)` : atual)]
+          : []),
+        ...lista.map(m => h("option", { value: m.id }, svc === "openrouter"
+          ? `${m.nome} — US$ ${m.precoEntrada.toFixed(2)} / ${m.precoSaida.toFixed(2)}` : m.nome)),
+      ];
+      modelo.replaceChildren(...criarOpcoes(modeloAtual, false));
+      if (svc === "compativel" && temCatalogo()) modelo.append(h("option", { value: MODELO_OUTRO }, "Outro (digitar o nome do modelo)"));
+      modelo.value = modeloAtual;
+      modeloAux.replaceChildren(...criarOpcoes(auxiliarAtual, true));
+      modeloAux.value = auxiliarAtual;
+      modeloLivre.value = modeloAtual;
+      modeloAuxLivre.value = auxiliarAtual;
     };
 
     const carregarModelos = async (gesto: boolean): Promise<void> => {
       const svc = servico.value as Servico;
       const endereco = enderecoDoServico(svc, url.value);
-      // Ler `modelo.value` aqui não serve: o select é reescrito enquanto carrega
-      // (e chegou a gravar "Buscando modelos..." como se fosse o modelo).
-      const escolhido = (
-        svc === "compativel" && !campoModeloEhSelect(svc, catalogoCompativel, modeloOutro) ? modeloLivre.value.trim() : modeloAtual
-      ) || SERVICOS[svc].modeloPadrao || "";
-      if (svc === "compativel" && !/^https?:\/\//.test(endereco)) return;
-      const origens = [`${new URL(endereco).origin}/*`];
-      const temPermissao = svc === "openrouter" || (await chrome.permissions.contains({ origins: origens }).catch(() => false));
-      if (!temPermissao && !gesto) {
-        modelo.replaceChildren(h("option", { value: escolhido, selected: true }, escolhido));
-        ajudaModelo.textContent = "Clique em Atualizar para ver os modelos do servi\u00E7o (o navegador vai pedir a sua autoriza\u00E7\u00E3o).";
-        return;
-      }
-      if (!temPermissao && !(await autorizarEndereco(endereco))) {
-        status.className = "status erro";
-        status.textContent = "O navegador n\u00E3o autorizou o agente a falar com esse endere\u00E7o.";
-        return;
-      }
-      modelo.disabled = true;
-      modelo.replaceChildren(h("option", { value: "" }, "Buscando modelos..."));
-      ajudaModelo.textContent = "";
+      const k = chave.value.trim();
+      const id = ++consulta;
+      catalogo = null;
+      consultando = true;
+      modelo.disabled = modeloAux.disabled = true;
+      ajudaModelo.textContent = "Buscando modelos…";
+      status.textContent = "";
       try {
-        const lista = await listarModelos({ servico: svc, url: endereco, chave: chave.value.trim() });
-        if ((servico.value as Servico) !== svc) return; // trocou de serviço no meio do caminho
-        if (!lista.length) throw new Error("O servi\u00E7o n\u00E3o devolveu nenhum modelo.");
-        const comPreco = svc === "openrouter";
-        const temEscolhido = lista.some((m) => m.id === escolhido);
+        if (svc !== "openrouter" && !k && svc !== "compativel") {
+          ajudaModelo.textContent = "Informe a chave deste serviço para consultar os modelos.";
+          return;
+        }
+        let origem: URL;
+        try { origem = new URL(endereco); } catch { throw new Error("Informe um endereço válido para o serviço."); }
+        if (!["https:", "http:"].includes(origem.protocol)) throw new Error("Informe um endereço HTTP ou HTTPS.");
+        if (svc !== "openrouter") {
+          const permitido = await chrome.permissions.contains({ origins: [`${origem.origin}/*`] }).catch(() => false);
+          if (id !== consulta) return;
+          if (!permitido && !gesto) {
+            ajudaModelo.textContent = "Clique em Atualizar para autorizar a consulta dos modelos.";
+            return;
+          }
+          if (!permitido && !(await autorizarEndereco(endereco))) throw new Error("O navegador não autorizou o acesso a esse serviço.");
+        }
+        if (id !== consulta) return;
+        const lista = await listarModelos({ servico: svc, url: endereco, chave: k });
+        if (id !== consulta) return;
+        catalogo = new Set(lista.map(m => m.id));
         modeloOutro = false;
-        modelo.replaceChildren(
-          ...(temEscolhido || !escolhido ? [] : [h("option", { value: escolhido, selected: true }, `${escolhido} (atual)`)]),
-          ...lista.map((m) =>
-            h(
-              "option",
-              { value: m.id, ...(m.id === escolhido ? { selected: true } : {}) },
-              comPreco ? `${m.nome} \u2014 US$ ${m.precoEntrada.toFixed(2)} / ${m.precoSaida.toFixed(2)}` : m.nome,
-            ),
-          ),
-          ...(svc === "compativel" ? [h("option", { value: MODELO_OUTRO }, "Outro (digitar o nome do modelo)")] : []),
-        );
-        listaModelos.replaceChildren(...lista.map((m) => h("option", { value: m.id })));
-        modeloAux.replaceChildren(
-          h("option", { value: "", ...(this.config.modeloAuxiliar ? {} : { selected: true }) }, "O mesmo da conversa"),
-          ...lista.map((m) =>
-            h(
-              "option",
-              { value: m.id, ...(m.id === this.config.modeloAuxiliar ? { selected: true } : {}) },
-              comPreco ? `${m.nome} \u2014 US$ ${m.precoEntrada.toFixed(2)} / ${m.precoSaida.toFixed(2)}` : m.nome,
-            ),
-          ),
-        );
-        modeloAtual = modelo.value || escolhido;
-        if (svc === "compativel") {
-          catalogoCompativel = true;
-          modeloLivre.value = modeloAtual;
-          ajustarServico();
-        }
-        ajudaModelo.textContent = comPreco
-          ? "S\u00F3 modelos que usam ferramentas; pre\u00E7os em d\u00F3lares por milh\u00E3o de tokens (entrada / sa\u00EDda)."
-          : `${lista.length} modelo(s) do servi\u00E7o. A lista vem do pr\u00F3prio fabricante.`;
-        status.textContent = "";
-        status.className = "status";
+        preencher(lista, svc);
+        listaModelos.replaceChildren(...lista.map(m => h("option", { value: m.id })));
+        if (!lista.length) ajudaModelo.textContent = "O catálogo não retornou modelos compatíveis.";
+        else if ((modeloAtual && !catalogo.has(modeloAtual)) || (auxiliarAtual && !catalogo.has(auxiliarAtual))) {
+          ajudaModelo.textContent = "Um modelo escolhido está ausente deste catálogo. Confira a seleção antes de salvar.";
+        } else ajudaModelo.textContent = svc === "openrouter"
+          ? "Modelos com ferramentas. Preços em dólares por milhão de tokens (entrada / saída)."
+          : "Modelos disponíveis para esta chave. Alguns serviços não informam o suporte a ferramentas.";
       } catch (e) {
-        if (svc === "compativel") {
-          invalidarCatalogo();
-          listaModelos.replaceChildren();
-          ajustarServico();
-        }
-        modelo.replaceChildren(h("option", { value: escolhido, selected: true }, escolhido || "(sem modelo)"));
+        if (id !== consulta) return;
         ajudaModelo.textContent = "";
         status.className = "status erro";
-        status.textContent = `N\u00E3o deu para listar os modelos: ${(e as Error).message}`;
+        status.textContent = `Não foi possível consultar o catálogo. ${(e as Error).message}`;
       } finally {
-        modelo.disabled = false;
+        if (id === consulta) {
+          if (!catalogo) preencher([], svc);
+          consultando = false;
+          modelo.disabled = modeloAux.disabled = false;
+          ajustarServico();
+          atualizarResumos();
+        }
       }
     };
 
@@ -1286,33 +1293,33 @@ class App {
       // sem /models, ou ainda sem buscar — o nome continua digitável (input).
       // O datalist filtrava pelo valor atual e escondia as opções com o campo
       // já preenchido; por isso o select toma o lugar dele quando há lista.
-      const comSelect = campoModeloEhSelect(svc, catalogoCompativel);
-      const modeloDigitado = !campoModeloEhSelect(svc, catalogoCompativel, modeloOutro);
+      const comSelect = campoModeloEhSelect(svc, temCatalogo());
+      const modeloDigitado = !campoModeloEhSelect(svc, temCatalogo(), modeloOutro);
       modelo.hidden = !comSelect;
       modeloAux.hidden = !comSelect;
       modeloAuxLivre.hidden = comSelect;
-      linhaBuscar.hidden = !modeloDigitado || !comp;
+      modeloLivre.hidden = !modeloDigitado || !comp;
       chave.placeholder = SERVICOS[svc].exemploChave;
       ajudaServico.replaceChildren(...ajudaDoServico(svc));
       const preset = atalhoDeEndereco(url.value);
       ajudaUrl.textContent = preset ? preset.ajuda : SERVICOS.compativel.ajuda;
       if (comp) sincronizarUrlAtalho();
-      // Ao trocar de fabricante, o modelo do anterior não serve: sugere o de casa
-      // (e num serviço sem sugestão, limpa em vez de deixar o nome alheio).
-      const sugestao = SERVICOS[svc].modeloPadrao ?? "";
-      if (comp && (!modeloLivre.value.trim() || modeloLivre.value === modeloSugerido)) modeloLivre.value = sugestao;
-      // Trocou de fabricante: o modelo do anterior não existe lá.
-      if (svc !== servicoAtual) {
-        modeloAtual = svc === this.config.servico ? this.config.modelo : sugestao;
-        invalidarCatalogo();
-        servicoAtual = svc;
-      }
-      modeloSugerido = sugestao;
       return svc;
     };
-    let modeloSugerido = SERVICOS[this.config.servico].modeloPadrao ?? "";
-    let modeloAtual = this.config.modelo;
-    let servicoAtual: Servico = this.config.servico;
+    const mudarDestino = (): void => {
+      invalidarCatalogo();
+      const svc = servico.value as Servico;
+      const original = svc === this.config.servico &&
+        (svc !== "compativel" || normalizarUrl(url.value) === normalizarUrl(this.config.url));
+      chave.value = original ? this.config.chave : "";
+      modeloAtual = original ? modeloSalvo(this.config) : "";
+      auxiliarAtual = original ? this.config.modeloAuxiliar : "";
+      preencher([], svc);
+      ajustarServico();
+    };
+    modeloAux.addEventListener("change", () => { auxiliarAtual = modeloAux.value; });
+    modeloAuxLivre.addEventListener("input", () => { auxiliarAtual = modeloAuxLivre.value.trim(); });
+    modeloLivre.addEventListener("input", () => { modeloAtual = modeloLivre.value.trim(); });
     modelo.addEventListener("change", () => {
       if (modelo.value === MODELO_OUTRO) {
         // "Outro": volta o campo livre, j\u00E1 com o modelo que estava escolhido.
@@ -1323,7 +1330,6 @@ class App {
         modeloLivre.select();
         return;
       }
-      if (!modelo.value) return;
       modeloAtual = modelo.value;
       // Voltou a escolher da lista: o campo livre sai de cena.
       if (modeloOutro) {
@@ -1332,23 +1338,25 @@ class App {
       }
     });
     servico.addEventListener("change", () => {
-      const svc = ajustarServico();
+      mudarDestino();
+      const svc = servico.value as Servico;
       // O `change` É o gesto do usuário: dá para pedir a permissão e já listar.
       if (svc !== "compativel") void carregarModelos(true);
     });
     urlAtalho.addEventListener("change", () => {
-      invalidarCatalogo();
       enderecoLivre = !urlAtalho.value;
       if (enderecoLivre) {
         if (atalhoDeEndereco(url.value)) url.value = "";
       } else {
         url.value = urlAtalho.value;
       }
-      ajustarServico();
+      mudarDestino();
       if (enderecoLivre) url.focus();
     });
-    url.addEventListener("input", () => {
+    url.addEventListener("input", mudarDestino);
+    chave.addEventListener("input", () => {
       invalidarCatalogo();
+      preencher([], servico.value as Servico);
       ajustarServico();
     });
     buscar.addEventListener("click", () => void carregarModelos(true));
@@ -1735,7 +1743,7 @@ class App {
     const qtd2 = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
     atualizarResumos = () => {
       const svc = SERVICOS[(servico.value as Servico) ?? this.config.servico];
-      const nomeModelo = (campoModeloEhSelect(servico.value as Servico, catalogoCompativel, modeloOutro) ? modelo.value : modeloLivre.value) || this.config.modelo;
+      const nomeModelo = (campoModeloEhSelect(servico.value as Servico, temCatalogo(), modeloOutro) ? modelo.value : modeloLivre.value);
       resumos.ia.textContent = `${svc.nome.replace(/ \(.*\)$/, "")} \u00B7 ${nomeModelo || "sem modelo"}`;
       const colecoes = this.colecoes.length ? `, ${qtd2(this.colecoes.length, "cole\u00E7\u00E3o", "cole\u00E7\u00F5es")}` : "";
       resumos.sabe.textContent = `${qtd2(this.skills.length, "skill", "skills")}${colecoes} \u00B7 mem\u00F3ria ${usarMemoria.checked ? `com ${qtd2(this.memoria.length, "lembran\u00E7a", "lembran\u00E7as")}` : "desligada"}`;
@@ -1770,9 +1778,9 @@ class App {
       texto(url, (c) => c.url),
       texto(chave, (c) => c.chave),
       // O seletor de modelos é reescrito pelo catálogo: quem guarda a escolha é `modeloAtual`.
-      { ler: () => modeloAtual, escrever: (v) => void (modeloAtual = String(v)), de: (c) => c.modelo },
+      { ler: () => modeloAtual, escrever: (v) => void (modeloAtual = String(v)), de: modeloSalvo },
       texto(modeloLivre, (c) => c.modelo),
-      texto(modeloAux, (c) => c.modeloAuxiliar),
+      { ler: () => auxiliarAtual, escrever: (v) => void (auxiliarAtual = String(v)), de: (c) => c.modeloAuxiliar },
       texto(modeloAuxLivre, (c) => c.modeloAuxiliar),
       caixa(nomes, (c) => c.nomes),
       caixa(cnpj, (c) => c.cnpj),
@@ -1791,11 +1799,15 @@ class App {
       texto(penPresenca.campo, (c) => fino(c.ajustes.penalidadePresenca)),
     ];
     this.recarregarCamposConfig = () => {
-      const servicoAntes = servico.value;
+      const destinoAntes = enderecoDoServico(servico.value as Servico, url.value);
+      const chaveAntes = chave.value;
       const trocados = recarregarIntocados(camposDaConfig, mostrada, this.config);
       mostrada = structuredClone(this.config);
       if (!trocados) return;
-      if (servico.value !== servicoAntes) ajustarServico();
+      const destino = enderecoDoServico(servico.value as Servico, url.value);
+      if (destino !== destinoAntes) mudarDestino();
+      else if (destino !== enderecoDoServico(this.config.servico, this.config.url)) chave.value = chaveAntes;
+      ajustarServico();
       // O seletor de modelos volta a mostrar a escolha (`modeloAtual`).
       void carregarModelos(false);
       atualizarResumos();
@@ -1822,7 +1834,6 @@ class App {
             "div",
             { class: "campo" },
             h("label", {}, "Modelo"),
-            h("div", { class: "com-botao" }, modelo, buscar),
             linhaBuscar,
             listaModelos,
             ajudaModelo,
@@ -1940,6 +1951,7 @@ class App {
     dlg.addEventListener(
       "close",
       () => {
+        ++consulta;
         this.redesenharConfig = [];
         this.redesenharArquivo = null;
         this.recarregarCamposConfig = null;
@@ -1955,16 +1967,24 @@ class App {
       };
       const svc = servico.value as Servico;
       const comp = svc === "compativel";
-      const catalogo = svc === "openrouter";
+      const roteador = svc === "openrouter";
       const k = chave.value.trim();
       const enderecoLivre = comp ? normalizarUrl(url.value) : "";
       const endereco = enderecoDoServico(svc, enderecoLivre);
-      const m = campoModeloEhSelect(svc, catalogoCompativel, modeloOutro)
-        ? modelo.value || modeloAtual || SERVICOS[svc].modeloPadrao || MODELO_PADRAO
-        : modeloLivre.value.trim();
+      const m = modeloAtual;
+      const aux = auxiliarAtual;
       if (!k) return erro("Informe a chave.");
-      if (comp && !/^https?:\/\//.test(endereco)) return erro("Informe o endere\u00E7o do servi\u00E7o (come\u00E7ando com https://).");
-      if (!m) return erro(comp ? "Informe o nome do modelo no servi\u00E7o." : "Escolha o modelo.");
+      if (comp && !/^https?:\/\//.test(endereco)) return erro("Informe o endereço do serviço.");
+      if (consultando) return erro("Aguarde a consulta dos modelos.");
+      if (!m) return erro(comp ? "Informe o nome do modelo no serviço." : "Escolha o modelo.");
+      const mudou = k !== this.config.chave || svc !== this.config.servico || enderecoLivre !== this.config.url;
+      if (!comp && !catalogo && (mudou || m !== this.config.modelo || aux !== this.config.modeloAuxiliar)) {
+        return erro("Atualize o catálogo antes de salvar a nova escolha.");
+      }
+      if (catalogo && ((campoModeloEhSelect(svc, temCatalogo(), modeloOutro) && !catalogo.has(m)) ||
+          (aux && campoModeloEhSelect(svc, temCatalogo()) && !catalogo.has(aux)))) {
+        return erro("Escolha um modelo disponível no catálogo ou ajuste o modelo auxiliar.");
+      }
       const numeroDe = (e: HTMLInputElement, nome: string, min: number, max: number): number | undefined | null => {
         const t = e.value.trim();
         if (!t) return undefined;
@@ -1997,12 +2017,14 @@ class App {
       salvar.disabled = true;
       status.className = "status";
       status.textContent = "Conferindo...";
-      if (!catalogo && !(await autorizarEndereco(endereco))) return erro("O navegador n\u00E3o autorizou o agente a falar com esse endere\u00E7o.");
-      const mudou = k !== this.config.chave || svc !== this.config.servico || enderecoLivre !== this.config.url;
-      if (mudou) {
-        const r = await conferirChave({ chave: k, servico: svc, url: endereco }).catch(() => ({ ok: false }));
-        if (!r.ok) return erro(catalogo ? "A chave n\u00E3o foi aceita pelo OpenRouter." : `O ${SERVICOS[svc].nome.replace(/ \(.*\)$/, "")} n\u00E3o aceitou a chave${comp ? " (ou o endere\u00E7o est\u00E1 errado)" : ""}.`);
+      const id = consulta;
+      if (!roteador && !(await autorizarEndereco(endereco))) return erro("O navegador não autorizou o acesso a esse serviço.");
+      if (mudou && (roteador || !catalogo)) {
+        try {
+          await conferirChave({ chave: k, servico: svc, url: endereco });
+        } catch (e) { return erro((e as Error).message); }
       }
+      if (id !== consulta || m !== modeloAtual || aux !== auxiliarAtual || !dlg.open) return erro("A seleção mudou. Confira os campos e salve novamente.");
       await this.aplicarConfig({
         reais: emReais.checked,
         guardar: guardar.checked,
@@ -2018,10 +2040,11 @@ class App {
         limites: { conversa: Math.max(0, Number(limiteConversa.value) || 0), dia: Math.max(0, Number(limiteDia.value) || 0) },
         cache: usarCache.checked,
         memoria: usarMemoria.checked,
-        modeloAuxiliar: (campoModeloEhSelect(svc, catalogoCompativel) ? modeloAux.value : modeloAuxLivre.value).trim(),
+        modeloAuxiliar: aux,
       });
       dlg.close();
     });
+    preencher([], servico.value as Servico);
     ajustarServico();
     void carregarModelos(false);
   }

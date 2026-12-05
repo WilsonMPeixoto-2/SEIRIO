@@ -191,6 +191,33 @@ export async function verificarProvedor(): Promise<void> {
   const modelos = espiao([{ status: 200, corpo: '{"data":[{"id":"models/gemini-2.5-flash"},{"id":"models/gemini-2.5-pro"}]}' }]);
   const lista = await listarModelos({ servico: "gemini", chave: "k", fetch: modelos.f });
   checar("gemini: tira o prefixo models/", lista.map((m) => m.id).join(",") === "gemini-2.5-flash,gemini-2.5-pro", lista);
+  checar("recusa explícita de ferramentas orienta a escolha manual", mensagemDeErro(400, "This model does not support tools", "gemini").includes("não aceita as ferramentas"));
+  checar("cota Gemini indica os limites do projeto", mensagemDeErro(429, "RESOURCE_EXHAUSTED", "gemini").includes("AI Studio"));
+  const capacidades = espiao([{ status: 200, corpo: JSON.stringify({ data: [
+    { id: "models/gemini-a", supported_parameters: [] },
+    { id: "models/gemini-b", supported_parameters: ["tools"] },
+    { id: "models/gemini-c" },
+  ] }) }]);
+  const disponiveis = await listarModelos({ servico: "gemini", chave: "teste", fetch: capacidades.f });
+  checar("respeita capacidade declarada e aceita metadados parciais", disponiveis.map(m => m.id).join(",") === "gemini-b,gemini-c");
+  const vazio = await listarModelos({ servico: "gemini", fetch: espiao([{ status: 200, corpo: '{"data":[]}' }]).f });
+  checar("catálogo vazio permanece vazio", vazio.length === 0);
+  for (const [status, mensagem] of [[401, "Chave recusada"], [403, "Acesso negado"], [404, "não foi encontrado"], [429, "cota"]] as const) {
+    for (const servico of ["openrouter", "gemini"] as const) {
+      const erro = espiao([{ status, corpo: "conteudo-privado" }]);
+      let aviso = "";
+      try { await listarModelos({ servico, chave: "teste", fetch: erro.f }); } catch (e) { aviso = (e as Error).message; }
+      checar(`${servico} explica HTTP ${status} sem expor a resposta`, aviso.includes(mensagem) && !aviso.includes("conteudo-privado"));
+      checar("falha não aciona outro modelo ou serviço", erro.chamadas.length === 1 && erro.chamadas[0].url.endsWith("/models"));
+    }
+  }
+  let expirou = false;
+  const demorado: typeof fetch = async (_url, op) => {
+    checar("consulta tem prazo e bloqueia redirecionamento da chave", op?.signal instanceof AbortSignal && op.redirect === "error");
+    throw new DOMException("", "TimeoutError");
+  };
+  try { await listarModelos({ servico: "gemini", fetch: demorado }); } catch (e) { expirou = /demorou/.test((e as Error).message); }
+  checar("expiração informa que a consulta pode ser repetida", expirou);
   const ruido = espiao([
     { status: 200, corpo: '{"data":[{"id":"gpt-5"},{"id":"text-embedding-3-large"},{"id":"gpt-4o-realtime-preview"},{"id":"dall-e-3"},{"id":"whisper-1"}]}' },
   ]);
