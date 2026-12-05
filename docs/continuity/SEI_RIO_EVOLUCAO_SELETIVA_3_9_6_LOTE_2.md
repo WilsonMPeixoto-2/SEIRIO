@@ -1,4 +1,4 @@
-# Lote 2 — correções de ações em lote (candidata 1.4.6)
+# Lote 2 — correções de ações em lote (1.4.6)
 
 Base candidata: b896bdbd5397e00b6878d159496dfbfb7e0370b7 (PR #7, impressão e menu; ainda precisa passar CI e integrar). Esta branch depende da aprovação do lote 1.4.5; não publicar nem integrar enquanto a base não estiver validada e todas as verificações deste lote concluídas.
 
@@ -14,3 +14,13 @@ Mudanças restritas a 9 âncoras exclusivas do script legado, verificadas no blo
 ## Consolidação do item 1 — 04/12/2026
 
 A PR #7 foi integrada; a release 1.4.5 está publicada a partir de e2d9a2b25e255169adc104d46ff9bd43bbcd9ee5, com CI 47373534264 aprovado. O usuário autorizou concluir o item 1 da ordem executiva. A PR #8 foi revisada no HEAD 166ef8f7519da19287c81bbc314100ff962c0f8d; o run 47373393501 aprovou 24 regressões, 8 testes da extensão instalada, 351 cenários de contraste, 37 saídas recompiladas e os checksums; a publicação foi pulada por ser branch candidata. A comparação completa das árvores Git revelou apenas dois arquivos de continuidade alterados na base estável d22fa131c861c992d2e3674591bbe42b3c56b197 em relação à antiga base candidata b896bdbd5397e00b6878d159496dfbfb7e0370b7; não há sobreposição com os sete arquivos da PR #8. Os dois registros são preservados integralmente no merge da base para a candidata; notas de versão corrigidas para distinguir validação técnica e homologação. Nenhum código executável, manifesto, overlay, teste ou workflow é alterado por essa reconciliação além das alterações previamente revisadas da PR. Não integrar antes de conferir CI do novo HEAD, base correta e diff final. Homologação de campo e demais achados EXT-01 a EXT-09 continuam em escopo separado; não executar envio real no SEI.
+
+## Fechamento da publicação — 04/12/2026
+
+A [PR #8](https://github.com/WilsonMPeixoto-2/sei-pro/pull/8) foi integrada à branch estável `sei-rio-essencial-1-4` no commit `e8c7730ced203817341d986ae3213e69fc9968da`. O HEAD reconciliado `10ce71440d9023350f104651192cb2ac5d711ed5` passou nas validações [de push](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47452412754) e [da PR](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47452420509).
+
+- A [execução da branch estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47454085900) concluiu validação e publicação. A [release 1.4.6](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.6) foi publicada às 21h29 (Brasília). A tag aponta para o commit integrado.
+- Os dois ZIPs publicados foram baixados e conferidos com `SHA256SUMS.txt`. O ZIP instalável passou na verificação de integridade e tem SHA-256 `66f03e129e66d5a30e12a54195715aa34f78309ec80550998f37aa7de0e731fb`.
+- A publicação repetiu com sucesso 24 regressões, 8 testes da extensão instalada, 351 combinações de contraste, paridade de 37 saídas e verificação de 28 suítes de módulos. A homologação em sessão institucional segue pendente.
+
+O item 1 da [ordem executiva](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#c-ordem-executiva-e-dependências) está concluído no GitHub. O item 2 trata EXT-01, EXT-02 e EXT-03 em uma candidata de manutenção própria. Os demais achados seguem a sequência do roteiro.
