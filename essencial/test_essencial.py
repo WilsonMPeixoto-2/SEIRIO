@@ -56,7 +56,9 @@ class TestAssembly(unittest.TestCase):
             self.assertNotIn('    changeBasePro();', init_db)
             self.assertNotIn('console.log({URL_API:', init_db)
             self.assertNotIn("localStorage.setItem('configBasePro_'+plataform", (ROOT / 'js/init.js').read_text(encoding='utf-8'))
-            self.assertNotIn('botpro_icon.svg', (ROOT / 'js/agente/painel.js').read_text(encoding='utf-8'))
+            painel = (ROOT / 'js/agente/painel.js').read_text(encoding='utf-8')
+            self.assertIn('icons/lab/icon-128.png', painel)
+            self.assertIsNone(re.search(r'iconUrl\s*:\s*[^,}]*\.svg', painel))
             self.assertNotIn('$.isArray(', (ROOT / 'js/modules/editor/citacao.js').read_text(encoding='utf-8'))
             self.assertNotIn('validation: $.isNumeric', (ROOT / 'js/sei-pro-atividades.js').read_text(encoding='utf-8'))
             bg = (ROOT / 'background.js').read_text(encoding='utf-8')
@@ -573,13 +575,19 @@ class TestBrowser(unittest.TestCase):
 
     @unittest.skipUnless(ATUALIZADO, 'MaskedPassword tardio após document_idle')
     def test_login_late_masked_password_converts_after_idle(self):
-        self.load('<form id="frmLogin"><input id="txtUsuario" name="txtUsuario"><div id="slot"></div></form>', 'login.css', 'login.js')
-        self.page.evaluate('''() => {
-            document.getElementById('slot').innerHTML =
-                '<span class="input-group"><input type="password" style="display:none" name="pwdSenha" value="Tardia99">' +
-                '<input id="pwdSenha" type="text" class="form-control masked" value="••••••••"></span>';
-        }''')
+        self.load(
+            '<form id="frmLogin"><input id="txtUsuario" name="txtUsuario">'
+            '<div id="divSenha"><span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha"></span></div>'
+            '</form>',
+            'login.css', 'login.js',
+        )
         self.page.wait_for_selector('[data-seirio-toggle]')
+        self.page.evaluate('''() => {
+            document.querySelector('#divSenha .input-group').innerHTML =
+                '<input type="password" style="display:none" name="pwdSenha" value="Tardia99">' +
+                '<input id="pwdSenha" type="text" class="form-control masked" value="••••••••">';
+        }''')
+        self.page.wait_for_function("document.querySelector('#pwdSenha')?.type === 'password'")
         self.assertEqual(self.page.locator('#frmLogin input[name="pwdSenha"]').count(), 1)
         self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'password')
         self.assertEqual(self.page.locator('#pwdSenha').input_value(), 'Tardia99')
