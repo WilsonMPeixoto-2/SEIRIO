@@ -1,10 +1,13 @@
-# SEI.RIO Essencial 1.4.7
+# SEI.RIO Essencial 1.4.8
 
 Extensão completa para o SEI.Rio da Prefeitura, baseada no SEI Pro Lab. Inclui o login municipal, a Grade de Processos, as operações em lote, o editor, a árvore de documentos, as ferramentas de PDF e o Assistente de IA.
 
 ## O que mudou
 
-- Versão 1.4.7: os módulos de processo, operações em lote, link permanente e comparação passam a usar as saídas recompiladas. O tema dos painéis volta ao estado anterior ao encerrar o acompanhamento. O painel do agente recupera o canal de aviso de rotinas ao retornar por navegação. A [manutenção estrutural](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#item-2--manutenção-estrutural-ext-01-a-ext-03) registra os testes desta candidata.
+- **Assistente de IA.** Em **Configuração → Serviço de IA**, informe a chave do provedor, atualize o catálogo e escolha o modelo. O painel identifica um modelo principal ou auxiliar que saiu da lista e mantém a preferência até você confirmar uma nova escolha. Ao trocar de provedor, informe a chave correspondente.
+- O Gemini exibe os modelos retornados para o projeto. Confira o plano e os limites no [Google AI Studio](https://aistudio.google.com/rate-limit). O catálogo pode incluir modelos pagos. A extensão não ativa faturamento nem escolhe um substituto quando a cota acaba.
+
+- Versão 1.4.7: os módulos de processo, operações em lote, link permanente e comparação passam a usar as saídas recompiladas. O tema dos painéis volta ao estado anterior ao encerrar o acompanhamento. O painel do agente recupera o canal de aviso de rotinas ao retornar por navegação. A [manutenção estrutural](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#item-2--manutenção-estrutural-ext-01-a-ext-03) registra os testes e a publicação da 1.4.7.
 
 - A [versão 1.4.6 publicada](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.6) corrigiu a visibilidade da barra de ações em lote, a espera pela árvore e a codificação do Nome na Árvore. A [continuidade da 1.4.6](../docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md) registra a CI e os hashes verificados.
 
@@ -48,7 +51,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_7.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_8.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado

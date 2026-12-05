@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.9' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.10' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -96,6 +96,90 @@ class InstalledExtension(unittest.TestCase):
                 self.page.goto(self.origin + relative_path)
                 expect(self.page.locator(control).first).to_be_visible()
         self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Catálogo do instalador municipal')
+    def test_agent_catalog_and_explicit_model_choice(self):
+        page = self.page
+        # Catálogos e autorização de origem simulados. A preferência usa o
+        # chrome.storage do perfil descartável; nenhuma consulta sai do navegador.
+        page.add_init_script("""(() => {
+          const real = window.fetch;
+          window.ids = ['gemini-teste-a', 'gemini-teste-b'];
+          window.httpCatalogo = 200;
+          window.pedidosIA = [];
+          chrome.permissions.contains = async () => true;
+          window.fetch = async (url, init = {}) => {
+            const host = new URL(url, location.href).hostname;
+            if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com'].includes(host)) return real(url, init);
+            const path = new URL(url).pathname;
+            window.pedidosIA.push([host, path, init.method || 'GET', !!init.headers?.Authorization]);
+            if (!path.endsWith('/models')) throw Error('Chamada inesperada no teste');
+            const resposta = Response.json({data: host === 'openrouter.ai' ? [] : window.ids.map(id => ({id}))}, {status:window.httpCatalogo});
+            if (window.atrasar) {
+              window.atrasar = false;
+              await new Promise(resolve => window.liberar = resolve);
+            }
+            return resposta;
+          };
+        })()""")
+        page.goto(self.origin + '/html/agente.html')
+        dlg = page.get_by_role('dialog', name='Configuração')
+        service = dlg.get_by_label('Serviço de IA', exact=True)
+        key = dlg.get_by_label('Chave do serviço', exact=True)
+        main = dlg.locator('select[aria-label="Modelo"]')
+        aux = dlg.locator('select[aria-label="Modelo das tarefas auxiliares"]')
+        refresh = dlg.get_by_role('button', name='Atualizar', exact=True)
+        save = dlg.get_by_role('button', name=re.compile('^Salvar'))
+        service.select_option('gemini')
+        expect(key).to_have_value('')
+        key.fill('chave-ficticia')
+        refresh.click()
+        expect(main.locator('option')).to_have_count(3)
+        expect(main).to_have_value('')
+        save.click()
+        expect(dlg.get_by_role('status')).to_contain_text('Escolha o modelo')
+        main.select_option('gemini-teste-b')
+        aux.select_option('gemini-teste-a')
+        refresh.click()
+        expect(aux).to_have_value('gemini-teste-a')
+        save.click()
+        expect(dlg).to_have_count(0)
+        def escolhas():
+            return page.evaluate("""async () => {
+                const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
+                return [c.servico, c.modelo, c.modeloAuxiliar];
+            }""")
+        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a'])
+        page.evaluate("window.ids = ['gemini-teste-c']")
+        page.get_by_role('button', name='Configuração', exact=True).click()
+        group = dlg.locator('details.grupo:has(select[aria-label="Serviço de IA"])')
+        if not group.evaluate('el => el.open'):
+            group.locator(':scope > summary').click()
+        expect(main.locator('option:checked')).to_contain_text('ausente do catálogo')
+        expect(aux.locator('option:checked')).to_contain_text('ausente do catálogo')
+        save.click()
+        expect(dlg.get_by_role('status')).to_contain_text('disponível')
+        self.assertEqual(escolhas()[1:], ['gemini-teste-b', 'gemini-teste-a'])
+        page.evaluate('window.ids = []')
+        refresh.click()
+        expect(dlg.get_by_text('O catálogo não retornou modelos compatíveis.')).to_be_visible()
+        page.evaluate('window.httpCatalogo = 429')
+        refresh.click()
+        expect(dlg.get_by_role('status')).to_contain_text('cota')
+        page.evaluate('window.httpCatalogo = 200; window.atrasar = true')
+        refresh.click()
+        page.wait_for_function('typeof window.liberar === "function"')
+        service.select_option('openai')
+        expect(key).to_have_value('')
+        page.evaluate('window.liberar()')
+        expect(main).to_have_value('')
+        expect(main.locator('option')).to_have_count(1)
+        self.assertEqual(escolhas()[0], 'gemini')
+        self.assertTrue(page.evaluate("""pedidosIA.every(([host,path,method,auth]) =>
+          path.endsWith('/models') && method === 'GET' && host !== 'api.openai.com' &&
+          (host === 'openrouter.ai' ? !auth : auth))"""))
+        self.assertEqual(self.errors, [])
+        page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
 
     @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')
     def test_agent_ports_follow_navigation_lifecycle(self):
@@ -229,7 +313,7 @@ class InstalledExtension(unittest.TestCase):
         self.assertIn(b'6.5.438', (pdf_assets / 'pdf.worker.min.mjs').read_bytes())
         self.assertFalse(any((pdf_assets / 'wasm').glob('quickjs-eval.*')))
 
-    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.7')
+    @unittest.skipUnless(ATUALIZADO, 'Estilo Avançado e contraste na versão 1.4.8')
     def test_estilo_avancado_options_and_menu_contrast_in_mv3(self):
         self.page.goto(self.origin + '/html/options.html')
         aparencia = self.page.locator('#secao-aparencia')

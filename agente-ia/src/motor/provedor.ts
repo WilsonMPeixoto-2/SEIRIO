@@ -158,8 +158,6 @@ export interface ServicoInfo {
   painelChave?: { texto: string; url: string };
   /** Âncora do passo a passo na documentação do SEI Pro. */
   ancoraDoc?: string;
-  /** Sugestão inicial de modelo (o painel confirma pela lista do serviço). */
-  modeloPadrao?: string;
   /** Cabeçalhos que o serviço exige além do Authorization. */
   cabecalhos?: Record<string, string>;
 }
@@ -182,7 +180,6 @@ export const SERVICOS: Record<Servico, ServicoInfo> = {
     ajuda: "Cat\u00E1logo com pre\u00E7os de v\u00E1rios fabricantes e a \u00FAnica op\u00E7\u00E3o em que o agente exige provedor que n\u00E3o guarde os dados.",
     painelChave: { texto: "openrouter.ai/keys", url: "https://openrouter.ai/keys" },
     ancoraDoc: "openrouter",
-    modeloPadrao: MODELO_PADRAO,
   },
   openai: {
     nome: "OpenAI",
@@ -191,16 +188,14 @@ export const SERVICOS: Record<Servico, ServicoInfo> = {
     ajuda: "Conta direto com a OpenAI (ChatGPT). A cobran\u00E7a \u00E9 por uso da API, separada da assinatura do ChatGPT.",
     painelChave: { texto: "platform.openai.com/api-keys", url: "https://platform.openai.com/api-keys" },
     ancoraDoc: "openai",
-    modeloPadrao: "gpt-5",
   },
   gemini: {
     nome: "Google Gemini",
     url: "https://generativelanguage.googleapis.com/v1beta/openai",
     exemploChave: "AIza...",
-    ajuda: "Conta direto com o Google, pela camada compat\u00EDvel com OpenAI do Gemini.",
+    ajuda: "Escolha um modelo disponível para a sua chave. O catálogo não informa se o projeto será cobrado. Consulte o plano e os limites no AI Studio. Na modalidade gratuita, o Google pode usar os dados enviados para melhorar seus produtos.",
     painelChave: { texto: "aistudio.google.com/apikey", url: "https://aistudio.google.com/apikey" },
     ancoraDoc: "gemini",
-    modeloPadrao: "gemini-4-hydrogen",
   },
   anthropic: {
     nome: "Anthropic",
@@ -209,7 +204,6 @@ export const SERVICOS: Record<Servico, ServicoInfo> = {
     ajuda: "Conta direto com a Anthropic (Claude), pela camada compat\u00EDvel com OpenAI.",
     painelChave: { texto: "console.anthropic.com", url: "https://console.anthropic.com/settings/keys" },
     ancoraDoc: "anthropic",
-    modeloPadrao: "claude-sonnet-5",
     cabecalhos: { "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
   },
   compativel: {
@@ -464,12 +458,18 @@ export function mensagemDeErro(status: number, corpo: string, servico: Servico =
     );
   }
   if (status === 401 || status === 403) return `A chave do ${onde} foi recusada. Confira a chave nas configura\u00E7\u00F5es do agente.`;
+  if (servico === "gemini" && (status === 402 || status === 429)) {
+    return `O Gemini atingiu um limite ou uma restrição de cota do projeto (${status}). Confira os limites no AI Studio antes de tentar novamente.`;
+  }
   if (status === 402) return `Sem cr\u00E9dito no ${onde} para este modelo. Adicione cr\u00E9ditos ou escolha um modelo mais barato.`;
   // O agente depende de ferramentas: é com elas que ele lê o processo e
   // escreve no SEI. Um modelo que não as aceita não serve aqui, por melhor que
   // seja — então a mensagem manda trocar de modelo, e não "tente de novo".
   if (status === 400 && precisaDesligarRaciocinio(corpo)) {
     return `O modelo escolhido n\u00E3o aceita, neste servi\u00E7o, combinar racioc\u00EDnio com as ferramentas que o agente usa para ler o processo e escrever no SEI. O agente j\u00E1 tentou desligar o racioc\u00EDnio e o ${onde} recusou. Escolha outro modelo nas configura\u00E7\u00F5es do agente \u2014 os da gera\u00E7\u00E3o anterior e as vers\u00F5es "mini" costumam aceitar.`;
+  }
+  if ([400, 422].includes(status) && /(?:tools?|function calling).{0,45}(?:not supported|unsupported|not available)|(?:does not support|unsupported).{0,25}(?:tools?|function calling)/i.test(msg)) {
+    return "O modelo escolhido não aceita as ferramentas do agente. Escolha outro modelo nas configurações.";
   }
   if (status === 404 && servico !== "openrouter") return `O ${onde} respondeu 404. Confira o endere\u00E7o (costuma terminar em /v1) e o nome do modelo.`;
   if (status === 429) {
@@ -674,22 +674,43 @@ export interface ModeloDisponivel {
  * mostrar preço. Num serviço compatível, `/models` costuma devolver só os ids:
  * o painel lista todos e avisa que nem todo modelo sabe usar ferramentas.
  */
+async function consultarMetadados<T>(f: typeof fetch, endereco: string, servico: Servico, chave?: string): Promise<T> {
+  const sinal = AbortSignal.timeout(15000);
+  try {
+    const r = await f(endereco, { headers: chave ? cabecalhos(servico, chave) : {}, signal: sinal, redirect: "error" });
+    if (!r.ok) {
+      if (r.status === 429) throw new Error("Limite de uso ou cota atingida (429). Consulte os limites do seu projeto e tente mais tarde.");
+      if (r.status === 404) throw new Error("O endereço do catálogo não foi encontrado (404). Confira o serviço configurado.");
+      if (r.status === 401 || r.status === 403) {
+        if (r.status === 403 && servico === "compativel" && enderecoLocal(endereco)) {
+          throw new Error(mensagemDeErro(403, "", servico, null, new URL(endereco).origin));
+        }
+        throw new Error(r.status === 401 ? "Chave recusada (401). Confira a chave deste serviço." : "Acesso negado (403). Confira as permissões do projeto.");
+      }
+      throw new Error(`O serviço não conseguiu atender ao pedido (HTTP ${r.status}).`);
+    }
+    return await r.json() as T;
+  } catch (erro) {
+    if (sinal.aborted || (erro instanceof Error && erro.name === "TimeoutError")) throw new Error("O serviço demorou a responder. Tente atualizar novamente.");
+    if (erro instanceof TypeError) throw new Error("Não foi possível conectar ao serviço. Confira a conexão e o endereço.");
+    if (erro instanceof SyntaxError) throw new Error("O serviço devolveu uma resposta inválida.");
+    throw erro;
+  }
+}
+
 export async function listarModelos(o: { servico?: Servico; url?: string; chave?: string; fetch?: typeof fetch } = {}): Promise<ModeloDisponivel[]> {
   const f = o.fetch ?? fetch;
   const servico = o.servico ?? "openrouter";
   const endereco = `${base({ servico, url: o.url })}/models`;
   if (servico !== "openrouter") {
-    const r = await f(endereco, { headers: o.chave ? cabecalhos(servico, o.chave) : {} });
-    if (!r.ok) throw new Error(mensagemDeErro(r.status, await r.text(), servico, null, endereco));
-    const j = (await r.json()) as { data?: Array<{ id: string; display_name?: string }> };
+    const j = await consultarMetadados<{ data?: Array<{ id: string; display_name?: string; supported_parameters?: string[] }> }>(f, endereco, servico, o.chave);
     return (j.data ?? [])
-      // O Gemini devolve "models/gemini-2.5-flash"; o pedido quer o id sem o prefixo.
+      .filter(m => typeof m.id === "string" && (!Array.isArray(m.supported_parameters) || m.supported_parameters.includes("tools")))
       .map((m) => ({ id: m.id.replace(/^models\//, ""), nome: m.display_name ?? m.id.replace(/^models\//, ""), contexto: 0, precoEntrada: 0, precoSaida: 0, imagem: null }))
       .filter((m) => serveParaConversar(servico, m.id))
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }
-  const r = await f(endereco);
-  const j = (await r.json()) as { data: ModeloDoOpenRouter[] };
+  const j = await consultarMetadados<{ data: ModeloDoOpenRouter[] }>(f, endereco, servico);
   return j.data
     .filter((m) => m.supported_parameters?.includes("tools") && !m.id.endsWith(":batch"))
     .map((m) => ({
@@ -759,11 +780,9 @@ export async function conferirChave(o: { chave: string; servico?: Servico; url?:
   const f = o.fetch ?? fetch;
   const servico = o.servico ?? "openrouter";
   if (servico !== "openrouter") {
-    const r = await f(`${base({ servico, url: o.url })}/models`, { headers: cabecalhos(servico, o.chave) });
-    return { ok: r.ok };
+    await consultarMetadados(f, `${base({ servico, url: o.url })}/models`, servico, o.chave);
+    return { ok: true };
   }
-  const r = await f(`${URL_OPENROUTER}/key`, { headers: { Authorization: `Bearer ${o.chave}` } });
-  if (!r.ok) return { ok: false };
-  const j = (await r.json()) as { data?: { limit?: number | null; usage?: number } };
+  const j = await consultarMetadados<{ data?: { limit?: number | null; usage?: number } }>(f, `${URL_OPENROUTER}/key`, servico, o.chave);
   return { ok: true, limite: j.data?.limit ?? null, usado: j.data?.usage };
 }
