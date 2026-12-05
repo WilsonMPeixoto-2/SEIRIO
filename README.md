@@ -28,6 +28,11 @@ Escolha uma das edições. O Plus já inclui os recursos de login. [Central púb
 
 Para submissão à Chrome Web Store, consulte [CHROMEWEBSTORE.md](./CHROMEWEBSTORE.md). [Ajuda oficial do Chrome sobre instalação local](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
+## Validação automatizada
+
+- **SEIRIO Plus 1.4.9 (`3.9.5.11`):** **27 regressões Playwright**, **11 testes com a extensão instalada em Chromium MV3** (incluindo isolamento estrito ao host municipal), **351 combinações de contraste WCAG** e **28 suítes TypeScript**. [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47502500062)
+- **SEIRIO Login 1.3.1:** **11 testes Playwright MV3 no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA `#hdnInfraCaptcha` e `MaskedPassword` tardio). [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47500957705)
+
 ## Documentação e contribuição
 
 - [Estado atual e continuidade](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
