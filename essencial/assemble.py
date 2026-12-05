@@ -982,6 +982,38 @@ def install_updates(out, manifest):
     )
     background = out / 'background.js'
     write(background, 'importScripts("js/aviso-atribuicao-bg.js");\n' + background.read_text(encoding='utf-8'))
+    # Garantir que o short_name "SEIRIO Plus" preserve os recursos Lab nos scripts legados e links de manual.
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "        if (NAMESPACE_SPRO == 'SEI Pro Lab') {",
+        "        if (NAMESPACE_SPRO == 'SEI Pro Lab' || NAMESPACE_SPRO == 'SEIRIO Plus') {",
+    )
+    patch(
+        out, 'js/sei-pro-all.js',
+        "    if (typeof NAMESPACE_SPRO !== 'undefined' && NAMESPACE_SPRO != 'SEI Pro Lab') {",
+        "    if (typeof NAMESPACE_SPRO !== 'undefined' && NAMESPACE_SPRO != 'SEI Pro Lab' && NAMESPACE_SPRO != 'SEIRIO Plus') {",
+    )
+    patch(
+        out, 'js/sei-pro.js',
+        "        if (NAMESPACE_SPRO == 'SEI Pro Lab') initTrancadoPro();",
+        "        if (NAMESPACE_SPRO == 'SEI Pro Lab' || NAMESPACE_SPRO == 'SEIRIO Plus') initTrancadoPro();",
+    )
+    arvore_js = out / 'js/sei-pro-arvore.js'
+    arvore_txt = arvore_js.read_text(encoding='utf-8')
+    if arvore_txt.count("parent.NAMESPACE_SPRO == 'SEI Pro Lab'") != 4:
+        raise ValueError('Ocorrências esperadas de NAMESPACE_SPRO em js/sei-pro-arvore.js não encontradas')
+    write(
+        arvore_js,
+        arvore_txt.replace(
+            "parent.NAMESPACE_SPRO == 'SEI Pro Lab'",
+            "(parent.NAMESPACE_SPRO == 'SEI Pro Lab' || parent.NAMESPACE_SPRO == 'SEIRIO Plus')",
+        ),
+    )
+    patch(
+        out, 'js/sei-pro-editor.js',
+        "window.open((typeof URLPAGES_SPRO !== 'undefined' && URLPAGES_SPRO ? URLPAGES_SPRO : 'https://seipro.app')+'/pages/LEGISTICA.html', '_blank');",
+        "window.open((typeof URLPAGES_SPRO !== 'undefined' && URLPAGES_SPRO && URLPAGES_SPRO.indexOf('sei-rio-extensoes.vercel.app') === -1 ? URLPAGES_SPRO : 'https://seipro.app')+'/pages/LEGISTICA.html', '_blank');",
+    )
     add_municipal_features(manifest)
     replace_fontawesome_pro_with_free(out, manifest)
     prune_dead_assets(out, manifest)

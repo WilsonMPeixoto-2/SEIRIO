@@ -9,6 +9,12 @@ const opcao = (nome: string) => todasAsOpcoes().find((o) => o.nome === nome) as 
 export function verificarRender(): void {
   secao("render: contexto do manifesto");
   checar("Lab", contextoDoManifesto({ short_name: "SEI Pro Lab" }).lab === true);
+  checar("SEIRIO Plus herda modo Lab", contextoDoManifesto({ short_name: "SEIRIO Plus" }).lab === true);
+  checar(
+    "portal Vercel do SEIRIO mantem manuais no seipro.app",
+    contextoDoManifesto({ short_name: "SEIRIO Plus", homepage_url: "https://sei-rio-extensoes.vercel.app/" }).homepage ===
+      "https://seipro.app",
+  );
   checar(
     "SEI Pro oficial: sem Lab, fora do ANTAQ",
     (() => {
