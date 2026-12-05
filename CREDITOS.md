@@ -21,8 +21,7 @@ O Plus também incorpora a correção da quebra de rótulos do menu, de **adrian
 As contribuições abaixo foram desenvolvidas por **Bruno Albuquerque**, do **IPPLAM, Instituto de Pesquisa e
 Planejamento Urbano de Maringá**, autarquia municipal vinculada ao Poder Executivo do **Município de
 Maringá (PMM, Prefeitura do Município de Maringá)**. Elas foram feitas para o uso diário do SEI 5.0.5 do
-município e são oferecidas ao projeto original, para serem incorporadas às versões oficiais se o
-mantenedor quiser.
+município e foram incorporadas ao projeto original. [Integração no SEI Pro](https://github.com/SEI-Pro/sei-pro/commit/87249b4520afcd72e87b44ab0765e9c037df02e7)
 
 | Função | Manual | Código |
 | ------ | ------ | ------ |
