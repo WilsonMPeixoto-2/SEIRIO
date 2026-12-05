@@ -2,7 +2,7 @@
 
 ## Estado vigente
 
-A 1.4.7 é a versão estável no GitHub. O roteiro retoma no EXT-04, revisão da disponibilidade e da seleção de modelos do Assistente de IA. [Release 1.4.7](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.7) · [Verificação da publicação](#publicação-estável-da-147)
+A 1.4.8 é a versão estável no GitHub. O EXT-04 está concluído e o foco deste ciclo é contraste, legibilidade e configuração inicial do Assistente de IA. [Release 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [Verificação da publicação](#publicação-estável-da-148) · [Escopo do ciclo](#escopo-do-ciclo-14)
 
 ## Decisão registrada em 04/12/2026
 
@@ -131,7 +131,7 @@ Priorizar DOCX local e fiel (tabelas/mesclagem, listas/numeração, estilos, ima
 ## C. Ordem executiva e dependências
 
 1. **Base 1.4.6 publicada e verificada.** O fechamento da PR #8 e os hashes estão no [registro da 1.4.6](SEI_RIO_EVOLUCAO_SELETIVA_3_9_6_LOTE_2.md#fechamento-da-publicação--04122026).
-2. **Manutenção estrutural 1.4.7 publicada e verificada.** EXT-01, EXT-02 e EXT-03 estão no [registro da manutenção](#publicação-estável-da-147). A próxima frente é EXT-04, em PR própria, reaproveitando o catálogo de modelos existente.
+2. **Manutenção estrutural 1.4.7 publicada e verificada.** EXT-01, EXT-02 e EXT-03 estão no [registro da manutenção](#publicação-estável-da-147). O EXT-04 foi concluído na [1.4.8](#publicação-estável-da-148).
 3. **P1 — trilha Login paralela:** obter código local sanitizado e realizar EXT-05; produzir candidato que preserve login nativo e minimize acesso. Comparar também com o módulo incluído no Plus, sem mudar simultaneamente os dois instaladores sem testes.
 4. **P0 antes de distribuição ampla — perfil de publicação e privacidade:** EXT-06/07/08; manter compatibilidade, comprovar permissões e preparar páginas. Atualizar site para a versão já publicada e verificada escolhida como referência de teste, sem anunciar homologação que não ocorreu. Verificar HTTP, ZIP e hash, navegação/responsividade, documentação e rollback; não confundir deploy READY com teste de download. Separar versão disponível de recomendação institucional.
 5. **P2 — melhorias seletivas:** EXT-09 em lotes independentes e com critérios acima. Testar no navegador institucional autorizado a versão escolhida para homologação; leitura/navegação e visualização não devem gravar dados. Operações de escrita somente em processos de teste explicitamente autorizados; não usar produção para ensaios destrutivos. Não exigir conclusão de homologação para investigar e desenvolver em branches candidatas; exigir aceite apropriado antes da divulgação ampla.
@@ -175,7 +175,7 @@ Os dois ZIPs públicos passaram na conferência de SHA-256 e de integridade dos 
 
 A reconexão foi validada com duas portas reais e eventos de retorno controlados. A confirmação em navegação real com BFCache e a homologação em sessão no SEI.Rio permanecem pendentes.
 
-**Retomada do EXT-04.** O seletor já consulta `listarModelos` e mantém a opção salva com o rótulo “(atual)” quando ela está ausente do catálogo. Conferir a escolha inicial, a indicação de indisponibilidade e a persistência da opção escolhida com os cenários previstos no roteiro. [Seletor no commit publicado](https://github.com/WilsonMPeixoto-2/sei-pro/blob/b4ed75ada7365332e6288d9c59977a9b44d0ef5e/agente-ia/src/painel/main.ts#L1224).
+**Estado da 1.4.7 antes do EXT-04.** O seletor já consulta `listarModelos` e mantém a opção salva com o rótulo “(atual)” quando ela está ausente do catálogo. Conferir a escolha inicial, a indicação de indisponibilidade e a persistência da opção escolhida com os cenários previstos no roteiro. [Seletor no commit publicado](https://github.com/WilsonMPeixoto-2/sei-pro/blob/b4ed75ada7365332e6288d9c59977a9b44d0ef5e/agente-ia/src/painel/main.ts#L1224).
 
 ### Matriz de homologação de campo (registro por cenário)
 
@@ -204,3 +204,28 @@ O Google documenta o identificador `gemini-4-hydrogen`, as chamadas de ferrament
 - As 175 saídas recompiladas foram verificadas na montagem. As 25 regressões passaram sobre o ZIP extraído. O cenário do painel em Chromium Headless Shell, com APIs do navegador e do fornecedor simuladas, confirmou seleção inicial vazia, persistência da escolha principal e auxiliar, catálogo alterado, bloqueio de substituição implícita, cota e resposta tardia após troca de provedor.
 - O cenário também integra a suíte de instalação Manifest V3 da CI. O Chromium completo local encontrou bloqueio de socket na inicialização. A homologação no perfil da Prefeitura e a disponibilidade de um modelo para uma chave real continuam em aberto. Os ensaios usaram dados fictícios.
 - [Painel renderizado com modelo ausente](evidencias-1-4-8/catalogo.png). A seção EXT-05 mantém o roteiro para comparar o Login publicado com os arquivos sanitizados da implementação local 1.0.1.
+
+### Publicação estável da 1.4.8
+
+O [PR #10](https://github.com/WilsonMPeixoto-2/sei-pro/pull/10) integrou a configuração do Assistente no commit `2e73b52804f6b7a30e9b62b54235b59e3871c3a7`. O cenário do catálogo passou na [primeira execução estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47464808140). A publicação ficou bloqueada porque o contraste do botão Remover em Projetos caiu abaixo de 4,5:1 ao desativar o Estilo Avançado e alternar o tema.
+
+A reprodução no Chromium mediu cerca de 1,33:1 durante a transição. O [PR #11](https://github.com/WilsonMPeixoto-2/sei-pro/pull/11) aplicou as cores de texto e fundo juntas no botão e reforçou o teste existente. O contraste na reprodução teve mínimo arredondado de 4,94:1. As execuções [da branch candidata](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468389665) e [da PR](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468402026) aprovaram a mesma árvore integrada no commit `9ce9df7d2ee95249ee7b7a427635b1ac338b9718`.
+
+A [execução estável](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028) aprovou e publicou a [1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) em 04/12/2026 às 23h46 (Brasília), com a tag no commit integrado.
+
+| Verificação do instalador | Resultado |
+| --- | ---: |
+| Testes de regressão | 25/25 |
+| Testes com a extensão instalada no Chromium | 10/10 |
+| Suítes dos módulos e verificação de tipos | 28/28 |
+| Verificações do Assistente | 1.883 aprovadas |
+| Combinações de contraste | 351/351 |
+| Saídas recompiladas com paridade no ZIP | 175/175 |
+
+Os dois ZIPs públicos foram baixados e conferidos por SHA-256 e integridade. O SHA-256 do instalador é `77613977c8afe30cb28ae2dbba2e4e7ed49e47e025ca90faae65e84ebc2dece5`. O SHA-256 do ZIP de código-fonte e testes é `ba3580189cf4f7571bb09a0fa1d14531e9269eeb6a3d7ca44ee35f0978e4fc84`. O manifesto do instalador identifica a extensão como 3.9.5.10. A homologação no perfil da Prefeitura e a consulta do catálogo com uma chave real seguem pendentes.
+
+### Escopo do ciclo 1.4
+
+O objetivo imediato é concluir as correções de contraste e legibilidade e a configuração inicial do Assistente para uso futuro. A paridade de compilação já resolveu divergências entre as fontes e o que era entregue no ZIP. Menu, impressão e correções de lote foram incorporados em versões anteriores.
+
+O comparativo do Login, a distribuição em lojas e as novas funcionalidades seguem como frentes próprias do roteiro. Para novas correções visuais, testar o cenário afetado durante a edição e aplicar a validação completa já existente quando houver um pacote para distribuir.
