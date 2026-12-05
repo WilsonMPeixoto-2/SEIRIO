@@ -1,9 +1,24 @@
-# Central pública de extensões SEI.RIO — 04/12/2026
+# Central pública de extensões SEI.RIO
 
-Site: https://sei-rio-extensoes.vercel.app
-Código: site/index.html, commit cab4e8e4f61d0d47cdb8068651fb9bdfa8d46dd1 (branch publicacao-sei-rio).
-Vercel: projeto sei-rio-extensoes, deployment dpl_3oGQ5AQccgcKudwcBobNLatA9LWG, produção READY, alias confirmado pela API.
+A central apresenta **SEI.RIO Plus** (Essencial) e **SEI.RIO Login** (Acesso Legível), com instalação no Chrome de computador, downloads e referências técnicas. [Abrir a central pública](https://sei-rio-extensoes.vercel.app/)
 
-Escopo: página responsiva de divulgação, com identidade visual inspirada nas referências do usuário (recriação SVG, não os vetores originais), duas opções de download, instruções e área técnica separada. Nenhum instalador, manifesto ou branch de desenvolvimento foi modificado. Nomes comerciais Login e Plus; nomes internos permanecem Acesso Legível 1.3.0 e Essencial 1.4.3.
+## Versões apresentadas
 
-Releases: acesso-legivel-v1.3.0 (pré-release) e v3.9.5-rio.essencial-1.4.3 (estável). Jobs de publicação 145118216634 e 145017122841 confirmados; links de ZIP derivados dos logs de publicação. Verificações estáticas: IDs SVG únicos, viewport, links, quatro detalhes nativos, ausência de JS. HTML relido após commit (25093 caracteres) e enviado diretamente à Vercel. Não há vínculo Git automático configurado para o site; futuras mudanças exigem novo deploy do HTML versionado. A ferramenta de leitura web não conseguiu acessar a URL; inspeção visual real e teste externo de navegação/download ainda pendentes. Homologação institucional e lojas oficiais permanecem pendentes.
+| Edição | Versão e estado | Código e arquivos |
+| --- | --- | --- |
+| Plus | Essencial 1.4.8, estável no GitHub e pronta para homologação em campo | [Release 1.4.8](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/v3.9.5-rio.essencial-1.4.8) · [CI](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47468957028) |
+| Login | Acesso Legível 1.3.0, pré-lançamento para homologação | [Release 1.3.0](https://github.com/WilsonMPeixoto-2/sei-pro/releases/tag/acesso-legivel-v1.3.0) · [CI](https://github.com/WilsonMPeixoto-2/sei-pro/actions/runs/47355159634) |
+
+[Estado atual e roteiro do projeto](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/README.md) · [Privacidade e permissões](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md)
+
+## Atualizar a central
+
+O arquivo publicado é `site/index.html` da branch `publicacao-sei-rio`. Ele é um HTML estático. O projeto existente `sei-rio-extensoes` na Vercel recebe o arquivo versionado como `index.html` em um deploy de produção. A branch e o projeto da Vercel têm publicação manual.
+
+1. Confirme a release, o ZIP e o SHA-256 no GitHub antes de trocar o download.
+2. Atualize a versão, a descrição do estágio de validação e os links de código, notas e testes. Confira as duas edições, os atalhos da página e a apresentação em celular e computador.
+3. Versione o HTML, publique o arquivo desse commit e verifique o endereço público. Confira a versão servida e faça uma requisição aos downloads. Registre o commit e o deploy servido no [estado atual do projeto](https://github.com/WilsonMPeixoto-2/sei-pro/blob/sei-rio-essencial-1-4/docs/continuity/README.md#publicação-e-verificação).
+
+## Origem da página
+
+A central foi criada no commit `cab4e8e4f61d0d47cdb8068651fb9bdfa8d46dd1` e começou a ser servida em 04/12/2026. A versão inicial apresentava Login 1.3.0 e Plus 1.4.3. O commit `7af8cfd0a2951cd1c38a0531c49b2ba111266ea8` atualizou o download do Plus para 1.4.4.
