@@ -17,7 +17,7 @@ A extensão atua na página `https://prefeitura.sei.rio/sip/login.php`, inclusiv
 
 ## Código e montagem
 
-O módulo de login é compartilhado com o [SEI.RIO Essencial](https://github.com/WilsonMPeixoto-2/sei-pro/tree/sei-rio-essencial-1-4/essencial/overlay). Os termos da AGPL-3.0 e o aviso ISC dos ícones Lucide acompanham o instalador. [Código-fonte do Acesso Legível](https://github.com/WilsonMPeixoto-2/sei-pro/tree/acesso-legivel-1-3/acesso-legivel)
+O módulo de login é compartilhado com o [SEI.RIO Essencial](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/sei-rio-essencial-1-4/essencial/overlay). Os termos da AGPL-3.0 e o aviso ISC dos ícones Lucide acompanham o instalador. [Código-fonte do Acesso Legível](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-1-3/acesso-legivel)
 
 Na raiz do repositório, use Python 3.14.10.
 
