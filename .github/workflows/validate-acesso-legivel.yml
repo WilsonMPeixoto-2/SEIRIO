@@ -58,7 +58,7 @@ jobs:
   publicar-login:
     needs: validar-login
     if: >-
-      github.repository == 'WilsonMPeixoto-2/sei-pro' &&
+      github.repository_id == '1469452592' &&
       github.ref == 'refs/heads/acesso-legivel-1-3' &&
       github.event_name == 'push'
     runs-on: ubuntu-24.04
