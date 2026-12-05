@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Política de Privacidade das extensões SEIRIO Plus (SEI.RIO Essencial) e SEIRIO Login (Acesso Legível) para o SEI.Rio da Prefeitura do Rio de Janeiro."><meta name="theme-color" content="#101b2e"><title>Política de Privacidade | SEIRIO Plus e Login</title><link rel="canonical" href="https://sei-rio-extensoes.vercel.app/privacidade.html"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%2312377a'/%3E%3Ctext%20x='32'%20y='40'%20text-anchor='middle'%20font-family='Arial,sans-serif'%20font-size='22'%20font-weight='800'%20fill='%23ffffff'%3ESEI%3C/text%3E%3C/svg%3E"><style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121f32;--line:#546f8c;--white:#f3f8ff;--muted:#c5d4e4;--cyan:#45d6ef;--r:18px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px/1.68 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}a{color:var(--cyan);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}a:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:4px}.wrap{width:min(880px,calc(100% - 40px));margin:auto}.top{border-bottom:1px solid var(--line);background:#0e1828}.nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;flex-wrap:wrap}.brand{color:var(--white);text-decoration:none;font-size:20px;font-weight:750;letter-spacing:-.02em}.nav a.back{font-size:14px;font-weight:650}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,3vw,34px);margin:28px 0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;line-height:1.15;margin:0 0 10px}h2{font-size:clamp(20px,2.5vw,25px);letter-spacing:-.02em;margin:30px 0 10px;padding-top:18px;border-top:1px solid var(--line)}h3{font-size:17px;margin:18px 0 6px}.meta{color:var(--muted);font-size:14px;margin:0 0 18px}p{margin:10px 0;color:var(--muted)}p strong,li strong{color:var(--white)}ul{padding-left:22px;margin:10px 0;color:var(--muted)}li{margin:7px 0}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}th{background:#182b44;color:var(--white);font-weight:700}td{color:var(--muted)}code{color:#e6f6ff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}.foot{border-top:1px solid var(--line);margin-top:42px;padding:24px 0;color:var(--muted);font-size:13.5px}.foot a{font-weight:650}
+</style></head><body>
+<header class="top"><div class="wrap nav"><a class="brand" href="./">SEIRIO</a><a class="back" href="./">← Voltar para a central de downloads</a></div></header>
+<main class="wrap"><article class="card">
+<h1>Política de Privacidade — SEIRIO</h1>
+<p class="meta"><strong>Vigência e última atualização:</strong> <time datetime="2026-12-05">05/12/2026</time> (Brasília) · <strong>Edições cobertas:</strong> SEIRIO Plus (SEI.RIO Essencial 1.4.9 / manifesto 3.9.5.11) e SEIRIO Login (Acesso Legível 1.3.1)</p>
+<p>O projeto <strong>SEIRIO</strong> distribui extensões independentes, gratuitas e de código aberto (<strong>GNU AGPL-3.0</strong>) para o uso exclusivo do sistema <strong>SEI.Rio</strong> da Prefeitura da Cidade do Rio de Janeiro (<code>https://prefeitura.sei.rio</code>). Esta política segue a Lei nº 13.709/2018 (LGPD) e os requisitos de transparência da Chrome Web Store.</p>
+
+<h2>1. Compromisso de coleta zero</h2>
+<ul>
+<li><strong>Sem servidor de telemetria ou coleta:</strong> as extensões SEIRIO não possuem servidor próprio de rastreamento, banco de dados de usuários, estatísticas de uso, publicidade ou perfilamento.</li>
+<li><strong>Escopo restrito ao SEI.Rio:</strong> os scripts de conteúdo atuam exclusivamente em <code>https://prefeitura.sei.rio/*</code> e não leem nem modificam outros sites.</li>
+<li><strong>Sem acesso de terceiros às credenciais do SEI:</strong> senhas de login ou assinatura nunca são armazenadas pela extensão nem enviadas a terceiros; vão exclusivamente ao próprio SEI.Rio.</li>
+<li><strong>Código 100% auditável e empacotado:</strong> nenhum script remoto é baixado ou executado dinamicamente.</li>
+</ul>
+
+<h2>2. SEIRIO Login (Acesso Legível 1.3.1)</h2>
+<p>Atua apenas em <code>https://prefeitura.sei.rio/sip/login.php</code> (com ou sem parâmetros de consulta). Declara <strong>zero permissões</strong> no manifesto (<code>permissions: []</code>, sem acesso a armazenamento, cookies ou abas).</p>
+<ul>
+<li>Converte o campo mascarado de senha do SIP em <code>&lt;input type="password"&gt;</code> nativo para compatibilidade com o gerenciador de senhas do Chrome.</li>
+<li>Adiciona botão mostrar/ocultar senha, alerta de Caps Lock e ampliação visual opcional do CAPTCHA (sem leitura automática nem envio).</li>
+<li>Não coleta, não armazena e não transmite nenhum dado.</li>
+</ul>
+
+<h2>3. SEIRIO Plus (SEI.RIO Essencial 1.4.9)</h2>
+<p>Atua exclusivamente em <code>https://prefeitura.sei.rio/*</code> e declara apenas as permissões estritamente necessárias aos recursos ativados pelo servidor público:</p>
+<table>
+<thead><tr><th>Permissão no manifesto</th><th>Tipo</th><th>Finalidade técnica exata</th></tr></thead>
+<tbody>
+<tr><td><code>storage</code></td><td>Obrigatória</td><td>Salvar preferências de aparência (temas claro/escuro), módulos ativos, favoritos, histórico local, projetos, demandas e — caso configurado — a chave de API do Assistente de IA apenas em <code>chrome.storage.local</code>.</td></tr>
+<tr><td><code>sidePanel</code></td><td>Obrigatória</td><td>Exibir o painel lateral nativo do Chrome (Favoritos, Histórico, Projetos, Demandas e Assistente de IA).</td></tr>
+<tr><td><code>alarms</code></td><td>Obrigatória</td><td>Agendar verificações locais periódicas e rotinas configuradas pelo usuário no painel lateral.</td></tr>
+<tr><td><code>notifications</code></td><td>Opcional (sob clique)</td><td>Notificar localmente quando um processo é atribuído ao usuário (Aviso de Atribuição) ou quando uma rotina agendada termina.</td></tr>
+<tr><td><code>idle</code></td><td>Opcional (sob clique)</td><td>Usada exclusivamente pelo <strong>Aviso de Atribuição</strong> (<code>aviso-atribuicao</code>) para verificar se o computador está ativo antes de recarregar a lista de processos.</td></tr>
+<tr><td><code>downloads</code></td><td>Opcional (sob clique)</td><td>Gravar na pasta Downloads PDFs editados/exportados localmente ou anexos baixados por solicitação expressa do usuário.</td></tr>
+<tr><td>Origens opcionais (<code>https://*/*</code>, <code>localhost</code>)</td><td>Opcional (sob clique)</td><td>Permitir que o navegador consulte diretamente um provedor de IA (Gemini, OpenAI, serviço compatível) ou conector MCP/Ollama local escolhido pelo usuário.</td></tr>
+</tbody>
+</table>
+
+<h3>Armazenamento local e processamento de documentos</h3>
+<ul>
+<li><strong>Chaves de API de IA:</strong> gravadas exclusivamente em <code>chrome.storage.local</code> (nunca em <code>localStorage</code> da página do SEI, nunca em <code>chrome.storage.sync</code> e nunca no console).</li>
+<li><strong>Ferramentas de PDF e OCR:</strong> executam <strong>100% localmente</strong> no navegador via PDF.js, pdf-lib e Tesseract.js empacotados em WebAssembly — nenhum documento PDF é enviado a servidores externos.</li>
+<li><strong>Serviços externos opcionais (desligados por padrão):</strong> o Assistente de IA envia apenas o texto solicitado explicitamente pelo usuário ao provedor escolhido (OpenRouter, Gemini, OpenAI ou servidor local/compatível). As funções opcionais Legística / Link Legis (herdadas do SEI Pro) consultam <code>legis.seipro.app</code> apenas com tipo/número/ano ou termos de normas públicas, sem enviar texto de processos. <strong>Atenção institucional:</strong> antes de enviar conteúdos de processos a provedores externos de IA, observe as normas de sigilo e LGPD da Prefeitura do Rio de Janeiro.</li>
+</ul>
+
+<h2>4. Declarações da Chrome Web Store</h2>
+<ul>
+<li>Não vendemos nem transferimos dados de usuários a terceiros.</li>
+<li>Não utilizamos dados para publicidade, perfilamento, comercialização ou determinação de capacidade de crédito.</li>
+</ul>
+
+<h2>5. Contato, suporte e código-fonte</h2>
+<p>Dúvidas sobre privacidade, relatos de falhas ou pedidos de auditoria podem ser registrados em:</p>
+<ul>
+<li><strong>Suporte e issues (GitHub):</strong> <a href="https://github.com/WilsonMPeixoto-2/SEIRIO/issues">github.com/WilsonMPeixoto-2/SEIRIO/issues</a></li>
+<li><strong>Repositório e código-fonte (AGPL-3.0):</strong> <a href="https://github.com/WilsonMPeixoto-2/SEIRIO">github.com/WilsonMPeixoto-2/SEIRIO</a></li>
+<li><strong>Política técnica no repositório:</strong> <a href="https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md">docs/PRIVACIDADE_SEI_RIO.md</a></li>
+<li><strong>Política de referência do projeto original (SEI Pro):</strong> <a href="https://github.com/SEI-Pro/sei-pro/blob/v3.9.6/PRIVACY_POLICY.md">SEI-Pro/sei-pro/PRIVACY_POLICY.md</a></li>
+</ul>
+<p>Ao abrir relatos, utilize sempre dados fictícios ou capturas com informações pessoais e processuais ocultadas.</p>
+</article></main>
+<footer class="wrap foot">SEIRIO — Adaptação independente do SEI Pro Lab (Pedro Soares e colaboradores) sob GNU AGPL-3.0 · <a href="./">Central pública</a> · <a href="https://github.com/WilsonMPeixoto-2/SEIRIO">GitHub</a></footer>
+</body></html>
