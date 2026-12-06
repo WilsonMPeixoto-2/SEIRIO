@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SEIRIO Login — Acesso Legível",
   "short_name": "SEIRIO Login",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Facilita o login no SEI.Rio com botão de exibir senha, suporte ao preenchimento do Chrome, aviso de Caps Lock e zoom no CAPTCHA.",
   "homepage_url": "https://sei-rio-extensoes.vercel.app/",
   "icons": {

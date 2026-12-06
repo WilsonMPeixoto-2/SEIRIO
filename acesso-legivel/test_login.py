@@ -54,7 +54,7 @@ class TestPacote(unittest.TestCase):
             "manifest_version", "name", "short_name", "version", "description", "homepage_url", "icons", "content_scripts",
         })
         self.assertEqual(manifest["manifest_version"], 3)
-        self.assertEqual(manifest["version"], "1.3.1")
+        self.assertEqual(manifest["version"], "1.3.2")
         self.assertLessEqual(len(manifest["description"]), 132)
         self.assertNotIn("LEIA-ME.md", SOURCES)
         self.assertEqual(manifest["icons"], {"16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"})
@@ -282,6 +282,22 @@ class TestLogin(unittest.TestCase):
         expect(self.field).to_have_attribute("type", "password")
         expect(self.field).to_have_value("Tardia!471")
         expect(self.page.locator("[data-seirio-toggle]")).to_have_count(1)
+
+    def test_ciclo_de_vida_pagehide_pageshow_e_campo_substituido(self):
+        self.open_login()
+        self.field.fill(SENHA)
+        self.show.click()
+        expect(self.field).to_have_attribute("type", "text")
+        self.page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))")
+        expect(self.field).to_have_attribute("type", "password")
+        self.page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+        self.page.locator("#divSenha .input-group").evaluate("""group => {
+            group.innerHTML = '<input type="password" name="pwdSenha" id="pwdSenha" value="Substituida!471">';
+        }""")
+        expect(self.show).to_be_visible()
+        self.show.click()
+        expect(self.field).to_have_attribute("type", "text")
+        expect(self.field).to_have_value("Substituida!471")
 
     def test_execucao_repetida_conserva_um_botao(self):
         self.open_login()

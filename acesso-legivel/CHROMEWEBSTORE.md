@@ -1,4 +1,4 @@
-# Dossiê Chrome Web Store — SEIRIO Login (`1.3.1`)
+# Dossiê Chrome Web Store — SEIRIO Login (`1.3.2`)
 
 ## Ficha da loja (Store Listing)
 
