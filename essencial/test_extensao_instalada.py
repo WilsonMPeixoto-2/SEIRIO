@@ -572,6 +572,8 @@ class InstalledExtension(unittest.TestCase):
                         document.body.append(box);
                         try {{
                             const sup = getComputedStyle(document.documentElement).getPropertyValue('--superficie').trim();
+                            const sup2 = getComputedStyle(document.documentElement).getPropertyValue('--superficie-2').trim();
+                            const okColor = getComputedStyle(document.documentElement).getPropertyValue('--ok').trim();
                             const swOff = box.querySelector('#swOff');
                             const swOn = box.querySelector('#swOn');
                             const inpT = box.querySelector('#inpT');
@@ -582,17 +584,20 @@ class InstalledExtension(unittest.TestCase):
                             const inpBorder = getComputedStyle(inpT).borderTopColor;
                             return {{
                                 trOffVsSup: ratio(trOff, sup),
+                                trOffVsSup2: ratio(trOff, sup2),
                                 thOffVsTr: ratio(thOff, trOff),
                                 trOnVsSup: ratio(trOn, sup),
                                 thOnVsTr: ratio(thOn, trOn),
                                 inpBorderVsSup: ratio(inpBorder, sup),
+                                okVsSup2: ratio(okColor, sup2),
                             }};
                         }} finally {{
                             box.remove();
                         }}
                     }}''')
                     for k, v in ag_ratios.items():
-                        self.assertGreaterEqual(v, 3.0, f'{scheme} {k}: {ag_ratios}')
+                        min_ratio = 4.5 if k == 'okVsSup2' else 3.0
+                        self.assertGreaterEqual(v, min_ratio, f'{scheme} {k}: {ag_ratios}')
             self.assertEqual(self.errors, [])
         finally:
             self.page.emulate_media(color_scheme='light', reduced_motion='no-preference')
