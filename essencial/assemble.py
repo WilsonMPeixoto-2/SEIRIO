@@ -66,10 +66,6 @@ NOVAS_BIBLIOTECAS = {
     ),
 }
 UPSTREAM_3_9_7_LIBS = {
-    'upstream-3-9-7/moment.min.js': (
-        'js/lib/moment.min.js',
-        'f343aa319a17a3fc372ee6ad5af482b9bf6a298cb22652b4aa7502604821071f',
-    ),
     'upstream-3-9-7/jszip-utils.min.js': (
         'js/lib/jszip-utils.min.js',
         'e4686a0e93c1d5ba5196e0748664bb10990c1fe115caa50fd340af14492c4d5c',
@@ -125,6 +121,50 @@ UPSTREAM_3_9_7_LIBS = {
     'upstream-3-9-7/jquery-preservar-plugins-pro.js': (
         'js/lib/jquery-preservar-plugins-pro.js',
         'f96c99024c4c8a43c5ff4fcd840c3a2d84fdefba5b1f6f1454caf72ef5e2a9ba',
+    ),
+}
+ATUALIZADAS_1_5_1 = {
+    'moment-2.31.0.min.js': (
+        'js/lib/moment.min.js',
+        'c111ad2e4447c253765e679bb4a40ba91a3e23d80b4b69d603a0fd25164cb9de',
+    ),
+    'papaparse-5.7.1.min.js': (
+        'js/lib/papaparse.js',
+        'e032656b2c709e9a756d5be817da9885d58b2313c43d432c414eb8534a752685',
+    ),
+    'leaflet-1.9.4.js': (
+        'js/lib/leaflet.js',
+        'db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a',
+    ),
+    'mammoth-1.13.1.browser.min.js': (
+        'js/lib/mammoth.browser.min.js',
+        '766d130ab1feed41391ca340ac880f04452688d435d696859b9e2f5c8bbbc10e',
+    ),
+    'html-to-docx-1.24.0.browser.js': (
+        'js/lib/html-to-docx.browser.js',
+        'f3937db011b050ba7b4ffcb44efaf8dc000f6eb045ffe03ebc9eb847d16e0add',
+    ),
+}
+LEAFLET_1_9_4_CSS = (
+    'leaflet-1.9.4.css',
+    '337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303',
+)
+FA_5_15_4_CSS = (
+    'fontawesome-free-5.15.4/fontawesome-5.15.4.min.css',
+    '07ab8b67f86a4aa9eac63fc3ddce67dbc2500705b5091410d186c9f1a301ccc6',
+)
+FA_5_15_4_WEBFONTS = {
+    'fontawesome-free-5.15.4/fa-brands-400.woff2': (
+        'webfonts/fa-brands-400.woff2',
+        '8ea8791754915a898a3100e63e32978a6d1763be6df8e73a39d3a90d691cdeef',
+    ),
+    'fontawesome-free-5.15.4/fa-regular-400.woff2': (
+        'webfonts/fa-regular-400.woff2',
+        'e42a88444448ac3d60549cc7c1ff2c8a9cac721034c073d80a14a44e79730cca',
+    ),
+    'fontawesome-free-5.15.4/fa-solid-900.woff2': (
+        'webfonts/fa-solid-900.woff2',
+        '9834b82ad26e2a37583d22676a12dd2eb0fe7c80356a2114d0db1aa8b3899537',
     ),
 }
 DEAD_FILES_1_4_9 = (
@@ -425,12 +465,12 @@ def _fa_free_inline_css_js(path_expr):
 
 
 def replace_fontawesome_pro_with_free(out, manifest):
+    fa_src_name, fa_src_sha = FA_5_15_4_CSS
+    fa_src_bytes = (VENDOR_DIR / fa_src_name).read_bytes()
+    if hashlib.sha256(fa_src_bytes).hexdigest() != fa_src_sha:
+        raise ValueError(f'Hash divergente na biblioteca {fa_src_name}')
     fa_css = out / 'css/fontawesome.min.css'
-    txt = fa_css.read_text(encoding='utf-8')
-    marker = '@supports (-webkit-appearance:none)'
-    if txt.count(marker) != 1:
-        raise ValueError('Marcador @supports inesperado em css/fontawesome.min.css')
-    write(fa_css, txt[:txt.index(marker)] + FA_FREE_WOFF2_CSS)
+    write(fa_css, fa_src_bytes.decode('utf-8').rstrip() + '\n' + FA_FREE_WOFF2_CSS)
 
     for html_rel in ('html/options.html', 'html/ferramentas-pdf.html'):
         patch(out, html_rel, '../css/fontawesome.pro.min.css', '../css/fontawesome.min.css')
@@ -564,13 +604,14 @@ def replace_fontawesome_pro_with_free(out, manifest):
     )
     write(sfp, pat_sfp.sub(lambda _: sfp_rep, sfp_txt, count=1))
 
-    # Remove arquivos Font Awesome Pro e formatos de fonte obsoletos (mantém apenas .woff2 Free).
+    # Remove arquivos Font Awesome Pro e formatos de fonte obsoletos (mantém apenas .woff2 Free 5.15.4).
     (out / 'css/fontawesome.pro.min.css').unlink()
     if (out / 'webfonts/pro').is_dir():
         shutil.rmtree(out / 'webfonts/pro')
     for wf in list((out / 'webfonts').iterdir()):
         if wf.is_file() and wf.suffix != '.woff2':
             wf.unlink()
+    copy_checked_vendor(out, FA_5_15_4_WEBFONTS)
     shutil.copyfile(VENDOR_DIR / 'fontawesome-free-LICENSE.txt', out / 'licenses/essencial/fontawesome-free-LICENSE.txt')
 
     def _keep_fa_asset(path_str):
@@ -642,7 +683,20 @@ def narrow_manifest_to_host(manifest, host):
 def install_updates(out, manifest):
     copy_checked_vendor(out, NOVAS_BIBLIOTECAS)
     copy_checked_vendor(out, UPSTREAM_3_9_7_LIBS)
-    for project in ('jquery-migrate', 'lucide', 'tablesorter'):
+    copy_checked_vendor(out, ATUALIZADAS_1_5_1)
+    # Atualiza Leaflet CSS para 1.9.4 preservando os estilos concatenados do leaflet-control-geocoder.
+    lf_name, lf_sha = LEAFLET_1_9_4_CSS
+    lf_bytes = (VENDOR_DIR / lf_name).read_bytes()
+    if hashlib.sha256(lf_bytes).hexdigest() != lf_sha:
+        raise ValueError(f'Hash divergente na biblioteca {lf_name}')
+    lf_path = out / 'css/leaflet.css'
+    lf_old = lf_path.read_text(encoding='utf-8')
+    geo_marker = '\n.leaflet-control-geocoder {'
+    if geo_marker not in lf_old:
+        raise ValueError('Marcador .leaflet-control-geocoder ausente em css/leaflet.css')
+    geo_tail = lf_old[lf_old.index(geo_marker):].lstrip()
+    write(lf_path, lf_bytes.decode('utf-8').rstrip() + '\n\n' + geo_tail)
+    for project in ('jquery-migrate', 'lucide', 'tablesorter', 'moment', 'papaparse', 'leaflet', 'mammoth', 'html-to-docx'):
         filename = f'{project}-LICENSE.txt'
         shutil.copyfile(VENDOR_DIR / filename, out / 'licenses' / 'essencial' / filename)
     shutil.copyfile(VENDOR_DIR / 'jquery4-LICENSE.txt', out / 'licenses' / 'essencial' / 'jquery-LICENSE.txt')
@@ -1526,8 +1580,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.12'
-        m['version_name'] = '1.5.0 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.13'
+        m['version_name'] = '1.5.1 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -1557,15 +1611,15 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.0 — versão estável publicada em 06/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.1 — versão estável publicada em 06/12/2026 (Brasília)\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
-                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade + correções seletivas 3.9.6/3.9.7.\n'
+                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.0\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.1\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
-                'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.0, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Lucide, Tablesorter) em licenses/essencial.\n'
+                'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'
             )
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')

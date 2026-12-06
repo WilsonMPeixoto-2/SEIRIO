@@ -54,7 +54,7 @@ jobs:
           cp essencial/README.md "$RUNNER_TEMP/output/RELATORIO_RC2.md"
           (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_4_RC2_FONTE_TESTES.zip" .)
           (cd "$RUNNER_TEMP/output" && sha256sum *.zip > SHA256SUMS.txt && unzip -t SEI_RIO_ESSENCIAL_1_4_RC2.zip >/dev/null && unzip -t SEI_RIO_ESSENCIAL_1_4_RC2_FONTE_TESTES.zip >/dev/null)
-      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SEI-RIO-Essencial-1.4-RC2
           path: ${{ runner.temp }}/output/*

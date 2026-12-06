@@ -3250,7 +3250,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       const senha = h("input", { type: "password", placeholder: "Senha do SEI", autocomplete: "off", "aria-label": "Senha do SEI" });
       if (assinatura) {
         void chrome.storage.local.get("agenteIA_cargo").then((v) => {
-          if (v?.agenteIA_cargo && (!cargos.length || cargos.includes(v.agenteIA_cargo))) selCargo.value = v.agenteIA_cargo;
+          const cargoSalvo = typeof v?.agenteIA_cargo === "string" ? v.agenteIA_cargo : "";
+          if (cargoSalvo && (!cargos.length || cargos.includes(cargoSalvo))) selCargo.value = cargoSalvo;
           podeAprovar();
         });
       }

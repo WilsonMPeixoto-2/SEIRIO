@@ -102,7 +102,7 @@ async function iniciar(): Promise<void> {
 
   ligarPermissaoAviso(
     painel,
-    (p) => api.permissions.request({ permissions: p as chrome.runtime.ManifestPermissions[] }),
+    (p) => api.permissions.request({ permissions: p as chrome.runtime.ManifestPermission[] }),
     (msg) => void avisar("atencao", msg),
   );
 

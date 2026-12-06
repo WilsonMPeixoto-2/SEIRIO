@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.0`, manifesto `3.9.5.12`) e **SEIRIO Login** (`1.3.2`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.1`, manifesto `3.9.5.13`) e **SEIRIO Login** (`1.3.2`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.0` / `3.9.5.12`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.1` / `3.9.5.13`)
 
 ### Ficha da loja (Store Listing)
 
@@ -45,7 +45,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
   - `downloads`: salva na pasta Downloads do computador PDFs editados/exportados localmente ou anexos baixados a pedido do usuário.
 - **Permissões de host (`content_scripts` em `https://prefeitura.sei.rio/*`):** A extensão atua exclusivamente no sistema SEI.Rio da Prefeitura do Rio de Janeiro, injetando scripts de acessibilidade, tema e organização apenas nesse domínio.
 - **`optional_host_permissions` (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`):** Solicitada somente sob clique explícito do usuário quando ele configura um provedor de IA externo (Gemini, OpenAI, serviço compatível) ou conector MCP/Ollama local para consultar modelos e executar solicitações no Assistente de IA.
-- **Uso de código remoto (Remote Code):** **Não.** Todo o código JavaScript, CSS, WebAssembly (PDF.js e Tesseract.js) e fontes (Font Awesome Free 5.15.0 `.woff2`) é empacotado dentro do ZIP da extensão. Nenhum script remoto é carregado ou avaliado (`eval`/`new Function` removidos).
+- **Uso de código remoto (Remote Code):** **Não.** Todo o código JavaScript, CSS, WebAssembly (PDF.js e Tesseract.js) e fontes (Font Awesome Free 5.15.4 `.woff2`) é empacotado dentro do ZIP da extensão. Nenhum script remoto é carregado ou avaliado (`eval`/`new Function` removidos).
 
 ### Declaração de Uso de Dados (Data Usage)
 

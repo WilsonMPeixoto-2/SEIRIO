@@ -14,8 +14,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",
-    "@types/chrome": "^0.0.300",
-    "@types/node": "^22.20.4",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
     "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
     "tsx": "^4.19.2",

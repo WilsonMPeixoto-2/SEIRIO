@@ -1,10 +1,27 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.0
+# SEIRIO Plus — SEI.RIO Essencial 1.5.1
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-A versão **1.5.0** (manifesto `3.9.5.12`) conclui o endurecimento de segurança, privacidade, concorrência e ciclo de vida após a auditoria profunda do código-fonte e a triagem seletiva do SEI Pro `v3.9.7` — sem regressão de nenhuma evolução municipal (WCAG 2.1 AA, jQuery 4.1.0, Font Awesome Free 5.15.0, escopo estrito e login municipal). [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
+A versão **1.5.1** (manifesto `3.9.5.13`) mantém integralmente todo o endurecimento de segurança, privacidade e acessibilidade da `1.5.0` e atualiza todas as dependências compatíveis dos 28 módulos TypeScript, bibliotecas embutidas na extensão e pipeline de validação (zerando 100% dos alertas do `npm audit` no repositório). [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.1) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
 
-## O que mudou na 1.5.0
+## O que mudou na 1.5.1
+
+- **Dependências npm dos 28 módulos 100% atualizadas e `npm audit` zerado (0 vulnerabilidades):**
+  - `puppeteer-core` (`24.43.1` → `26.0.0` em `editor`): elimina todos os 9 alertas `high` em subdependências de desenvolvimento (`basic-ftp`, `extract-zip`, `zod`).
+  - `fractional-indexing` (`3.4.0` → `4.0.0` em `sei-comum`): mantém compatibilidade integral com as chaves clássicas (`a0`, `Zz`) e ganha busca O(1) por tabela de índices.
+  - `@types/chrome` (`0.0.300` → `0.3.10`, 27 módulos) e `@types/node` (`22.20.7` → `26.6.11`, 28 módulos), com tipagem estrita ajustada em `agente-ia` (guarda `typeof === "string"` ao ler cargo salvo do storage) e `opcoes-pagina` (`ManifestPermission`).
+- **Bibliotecas embutidas na extensão atualizadas (verificadas por SHA-256, sem quebra de compatibilidade):**
+  - **Font Awesome Free `5.15.0` → `5.15.4`** (CSS sem `@font-face` relativo + 3 fontes `.woff2` Free + 15 aliases Pro→Free preservados).
+  - **Moment.js `2.29.4` → `2.31.0`** (`js/lib/moment.min.js`).
+  - **Papa Parse `5.0.2` → `5.7.1`** (`js/lib/papaparse.js`).
+  - **Leaflet `1.7.1` → `1.9.4`** (`js/lib/leaflet.js` + `css/leaflet.css` preservando integralmente os estilos do `leaflet-control-geocoder`).
+  - **Mammoth `1.6.0` → `1.13.1`** (`js/lib/mammoth.browser.min.js`).
+  - **@turbodocx/html-to-docx → `1.24.0`** (`js/lib/html-to-docx.browser.js`).
+  - Licenças correspondentes incluídas em `licenses/essencial/`.
+- **Pipeline de validação e publicação (GitHub Actions):**
+  - Python atualizado para `3.15.2` (com Node `26.14.0` e Playwright `1.65.3`), `actions/upload-artifact` para `v7.0.2` e actions de GitHub Pages atualizadas (`configure-pages v6.0.0`, `upload-pages-artifact v5.0.0`, `deploy-pages v5.0.1`), todas fixadas por SHA completo.
+
+## Destaques preservados da 1.5.0
 
 - **Segurança de sincronização e privilégio mínimo no Assistente de IA (correção própria).**
   - `espelho.ts`: conectores MCP recebidos via `chrome.storage.sync` só mantêm token/consentimento local se a origem (`scheme://host:port`) for idêntica; conectores novos ou com origem alterada chegam desligados (`ativo: false`), sem `auth`/`consentido` e sem permissão `permitir`; conectores existentes só podem restringir permissões.
@@ -45,13 +62,13 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 
 ## Fonte, licença e validação
 
-O **SEIRIO Plus 1.5.0** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7` e o endurecimento próprio do SEIRIO. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus 1.5.1** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO e as dependências/bibliotecas atualizadas da `1.5.1`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
-[Baixar fonte e montagem da 1.5.0](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.0/SEI_RIO_ESSENCIAL_1_5_0_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.0) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
+[Baixar fonte e montagem da 1.5.1](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.1/SEI_RIO_ESSENCIAL_1_5_1_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.1) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
-Use Node.js 26.14.0 e Python 3.14.10 na raiz do ZIP técnico extraído:
+Use Node.js 26.14.0 e Python 3.15.2 na raiz do ZIP técnico extraído:
 
 ```sh
 for definition in */package.json; do
@@ -61,7 +78,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_0.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_1.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
