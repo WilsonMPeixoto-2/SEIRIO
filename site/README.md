@@ -9,10 +9,10 @@ A central apresenta **SEIRIO Plus** (Essencial) e **SEIRIO Login** (Acesso Legí
 
 | Edição | Versão e estado | Código e arquivos |
 | --- | --- | --- |
-| **SEIRIO Plus** | Essencial 1.4.9 (`3.9.5.11`), estável no GitHub, pronta para homologação em campo e submissão CWS | [Release 1.4.9](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.9) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.9/SEI_RIO_ESSENCIAL_1_4_9_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47502500062) |
-| **SEIRIO Login** | Acesso Legível 1.3.1, estável no GitHub, zero permissões, pronta para CWS | [Release 1.3.1](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.1) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.1.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47500957705) |
+| **SEIRIO Plus** | Essencial 1.5.0 (`3.9.5.12`), estável no GitHub, pronta para homologação em campo e submissão CWS | [Release 1.5.0](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.0/SEI_RIO_ESSENCIAL_1_5_0_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608847953) |
+| **SEIRIO Login** | Acesso Legível 1.3.2, estável no GitHub, zero permissões, pronta para CWS | [Release 1.3.2](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.2.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951) |
 
-[Estado atual e roteiro do projeto](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md) · [Privacidade e permissões](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.4.9/docs/PRIVACIDADE_SEI_RIO.md) · [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.4.9/CHROMEWEBSTORE.md)
+[Estado atual e roteiro do projeto](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md) · [Privacidade e permissões](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.5.0/docs/PRIVACIDADE_SEI_RIO.md) · [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.5.0/CHROMEWEBSTORE.md)
 
 ## Arquivos publicados e cabeçalhos de segurança
 
@@ -37,3 +37,4 @@ O SEIRIO deriva do SEI Pro Lab de Pedro Soares e colaboradores. Agradecemos a Pe
 - `cab4e8e4`: criação da central pública (04/12/2026) com Login 1.3.0 e Plus 1.4.3.
 - `7af8cfd0` → `a3cb8842` → `704e9bd0` → `0622c15e` → `33285108`: atualizações para Plus 1.4.4 / 1.4.8, adoção da identidade SEIRIO, migração para `WilsonMPeixoto-2/SEIRIO` e revisão de autoria/licença.
 - **05/12/2026 (Plus 1.4.9 + Login 1.3.1):** inclusão de `vercel.json` (CSP/HSTS/DENY/nosniff), página dedicada `/privacidade.html`, favicon SVG, contraste `--line: #546f8c` (≥ 3:1) e hashes SHA-256 inline.
+- **06/12/2026 (Plus 1.5.0 + Login 1.3.2):** atualização dos downloads, hashes SHA-256, execuções CI e política de privacidade refletindo o isolamento de credenciais de Bases de Dados em `chrome.storage.local`, endurecimento de sincronização e adoção seletiva da v3.9.7.
