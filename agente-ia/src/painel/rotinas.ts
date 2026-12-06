@@ -311,3 +311,35 @@ export function estourouTeto(r: Rotina, gastoDolares: number, cotacao: number): 
   if (!r.teto || r.teto <= 0) return false;
   return gastoDolares * cotacao > r.teto;
 }
+
+let travaLocalRotinas = false;
+
+/**
+ * Executa `tarefa` com exclusividade entre abas/painéis da extensão.
+ * Usa Web Locks (`navigator.locks`, `ifAvailable: true`) quando disponível e
+ * mantém uma trava síncrona local contra reentrância na mesma página.
+ * Retorna `false` se outra execução já estiver em andamento.
+ */
+export async function comExclusividadeDeRotina(
+  tarefa: () => Promise<void>,
+  locks?: { request: (nome: string, opcoes: { ifAvailable: true }, fn: (lock: unknown) => Promise<void> | void) => Promise<unknown> },
+): Promise<boolean> {
+  if (travaLocalRotinas) return false;
+  travaLocalRotinas = true;
+  try {
+    const apiLocks = locks ?? (typeof navigator !== "undefined" ? (navigator as unknown as { locks?: typeof locks }).locks : undefined);
+    if (apiLocks?.request) {
+      let executou = false;
+      await apiLocks.request("seirio-agente-rotinas", { ifAvailable: true }, async (lock) => {
+        if (!lock) return;
+        executou = true;
+        await tarefa();
+      });
+      return executou;
+    }
+    await tarefa();
+    return true;
+  } finally {
+    travaLocalRotinas = false;
+  }
+}

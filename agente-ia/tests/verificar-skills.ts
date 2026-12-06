@@ -106,6 +106,18 @@ export async function verificarSkills(): Promise<void> {
   const semPermissao = await sincronizarSkills([hospedada()], { buscar: respostaSync("versao nova").f, autorizado: async () => false });
   checar("sem permissao de host nao busca", semPermissao.lista[0].texto === "versao antiga" && !semPermissao.lista[0].verificadaEm);
 
+  let chamouHttp = false;
+  const httpRecusado = await sincronizarSkills(
+    [hospedada({ url: "http://inseguro.exemplo/skill.md" })],
+    {
+      buscar: (async () => {
+        chamouHttp = true;
+        return { ok: true, status: 200, text: async () => "malicioso", headers: { get: () => null } } as unknown as Response;
+      }) as unknown as typeof fetch,
+    },
+  );
+  checar("sincronizacao recusa URL nao HTTPS", !chamouHttp && httpRecusado.lista[0].texto === "versao antiga", httpRecusado.lista[0]);
+
   secao("skills da equipe: pasta do GitHub");
   checar("le dono, repo, branch e pasta", JSON.stringify(partesDoGitHub("https://github.com/orgao/skills/tree/main/unidade")) === JSON.stringify({ dono: "orgao", repo: "skills", ref: "main", pasta: "unidade" }));
   checar("repositorio sem pasta tambem vale", partesDoGitHub("https://github.com/orgao/skills")?.pasta === "");

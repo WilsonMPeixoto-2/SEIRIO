@@ -126,4 +126,15 @@ for (const [estado, esperado] of [["active", true], ["idle", false], ["locked", 
   }
   assert.deepEqual(soltas, [], "create rejeitado nao vira unhandledRejection");
 }
+// resposta sincrona de notificar nao mantem canal assincrono aberto (retorna undefined)
+{
+  const { api, reg } = montar({ notif: true });
+  ligarServicoAviso(api);
+  let resposta: unknown;
+  const retorno = reg.msg?.({ tipo: "avisoAtribuicao:notificar", titulo: "t", mensagem: "m" }, OK, (r) => {
+    resposta = r;
+  });
+  assert.equal(retorno, undefined);
+  assert.deepEqual(resposta, { ok: true });
+}
 console.log("  background: ok");

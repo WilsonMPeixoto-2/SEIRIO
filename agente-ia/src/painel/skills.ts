@@ -203,7 +203,9 @@ export async function sincronizarSkills(
     if (!o.forcar && sk.verificadaEm && agora - sk.verificadaEm < intervalo) continue;
     let origem: string;
     try {
-      origem = new URL(urlCrua(sk.url)).origin;
+      const parsed = new URL(urlCrua(sk.url));
+      if (parsed.protocol !== "https:") continue;
+      origem = parsed.origin;
     } catch {
       continue;
     }

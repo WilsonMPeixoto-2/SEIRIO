@@ -5,13 +5,17 @@
 
 import { OPCOES_AVISO } from "@comum/opcoes/avisoAtribuicao";
 import {
+  type ApiLocalSegredos,
   type ApiSync,
+  armazemSegredosLocal,
   armazemSync,
   baixarTexto,
   interpretar,
   medirEspaco,
   mensagemEstouro,
-  normalizarArquivo,
+  prepararImportacao,
+  reidratarSegredos,
+  separarSegredos,
   serializar,
 } from "./armazenamento";
 import { conferirFaixaAviso, ligarPermissaoAviso, limparDadosAviso } from "./avisoAtribuicao";
@@ -128,7 +132,23 @@ async function iniciar(): Promise<void> {
   });
 
   const armazem = armazemSync(api as unknown as ApiSync);
-  const dados = interpretar(await armazem.obter());
+  const armazemSegredos = armazemSegredosLocal(api as unknown as ApiLocalSegredos);
+  const dadosSync = interpretar(await armazem.obter());
+  const segredosLocais = await armazemSegredos.obter();
+  const migracao = separarSegredos(dadosSync);
+  if (migracao.tinhaSegredos) {
+    // Migra segredos legados do storage.sync para o storage.local da maquina e limpa a nuvem.
+    for (const [chave, vals] of Object.entries(migracao.segredos)) {
+      segredosLocais[chave] = { ...vals, ...(segredosLocais[chave] ?? {}) };
+    }
+    try {
+      await armazemSegredos.gravar(segredosLocais);
+      await armazem.gravar(serializar(migracao.publico));
+    } catch (e) {
+      console.warn("SEIRIO Plus: falha ao migrar credenciais legadas para armazenamento local.", e);
+    }
+  }
+  const dados = reidratarSegredos(migracao.publico, segredosLocais);
   // Hipoteses legais lidas do SEI quando o usuario abriu um processo; antes de aplicar o gravado, para ele achar a opcao na lista.
   definirEscolhasDinamicas(painel, "newdocsigilo", await lerHipoteses(api as unknown as ApiLocal), AVISO_SEM_HIPOTESES);
   // Dado gravado fora do formato nao pode deixar a pagina sem botoes: sem Salvar/Carregar o usuario nao teria como se recuperar.
@@ -140,7 +160,15 @@ async function iniciar(): Promise<void> {
   }
   atualizar();
 
-  /** Grava o que a tela mostra. Devolve o texto gravado, ou null se nao coube/falhou (o aviso ja foi dado). */
+  // Pre-carrega o ID da janela atual para abrir o Side Panel de forma sincrona dentro do gesto do usuario.
+  let janelaAtualId: number | undefined;
+  try {
+    api.windows?.getCurrent?.((w) => {
+      if (typeof w?.id === "number") janelaAtualId = w.id;
+    });
+  } catch {}
+
+  /** Grava o que a tela mostra. Devolve o texto publico (sem credenciais), ou null se nao coube/falhou. */
   async function gravar(): Promise<string | null> {
     const { perfis, descartados } = coletarPerfis(lista);
     const config = coletarConfigGeral(painel);
@@ -149,7 +177,8 @@ async function iniciar(): Promise<void> {
       await avisar("erro", erroFaixa);
       return null;
     }
-    const texto = serializar({ perfis, config });
+    const { publico, segredos } = separarSegredos({ perfis, config });
+    const texto = serializar(publico);
     const espaco = medirEspaco(texto);
     if (espaco.estado === "estoura") {
       await avisar("erro", mensagemEstouro(espaco.tamanho));
@@ -158,6 +187,7 @@ async function iniciar(): Promise<void> {
     if (espaco.estado === "perto")
       console.warn(`SEI Pro: as configuracoes ocupam ${espaco.tamanho} de 8192 bytes do espaco de sincronizacao.`);
     try {
+      await armazemSegredos.gravar(segredos);
       await armazem.gravar(texto);
     } catch (e) {
       await avisar("erro", `Não foi possível salvar as configurações: ${(e as Error).message}`);
@@ -168,7 +198,7 @@ async function iniciar(): Promise<void> {
     if (descartados > 0) {
       await avisar(
         "atencao",
-        `As opções foram salvas, mas ${descartados} base(s) de dados ficaram de fora porque há campo obrigatório em branco (marcado em vermelho).`,
+        `As opções foram salvas, mas ${descartados} base(s) de dados ficaram de fora porque há campo obrigatório em branco ou URL inválida (marcado em vermelho).`,
       );
       return null;
     }
@@ -186,20 +216,24 @@ async function iniciar(): Promise<void> {
   $<HTMLInputElement>("#selectFiles").addEventListener("change", async (ev) => {
     const arquivo = (ev.target as HTMLInputElement).files?.[0];
     if (!arquivo) return;
-    let texto: string;
+    let importado: { publicoTexto: string; segredos: Record<string, Partial<Record<"KEY_USER" | "API_KEY", string>>> };
     try {
-      texto = normalizarArquivo(await arquivo.text());
+      importado = prepararImportacao(await arquivo.text());
     } catch {
-      await avisar("erro", "O arquivo escolhido não é uma configuração do SEI Pro (JSON inválido).");
+      await avisar("erro", "O arquivo escolhido não é uma configuração válida do SEIRIO Plus (JSON ou esquema inválido).");
       return;
     }
-    const espaco = medirEspaco(texto);
+    const espaco = medirEspaco(importado.publicoTexto);
     if (espaco.estado === "estoura") {
       await avisar("erro", mensagemEstouro(espaco.tamanho));
       return;
     }
     try {
-      await armazem.gravar(texto);
+      if (Object.keys(importado.segredos).length > 0) {
+        const existentes = await armazemSegredos.obter();
+        await armazemSegredos.gravar({ ...existentes, ...importado.segredos });
+      }
+      await armazem.gravar(importado.publicoTexto);
     } catch (e) {
       await avisar("erro", `Não foi possível salvar as configurações: ${(e as Error).message}`);
       return;
@@ -209,6 +243,20 @@ async function iniciar(): Promise<void> {
   });
   // Quarto caminho para as Ferramentas de PDF. Abre em ABA, nunca no popup: o popup e destruido ao perder o foco e levaria junto o processamento em curso.
   $("#abrirFerramentasPdf").addEventListener("click", () => window.open(api.runtime.getURL("html/ferramentas-pdf.html"), "_blank"));
+  // Abertura direta do Painel Lateral (Side Panel) em resposta ao gesto do usuario.
+  const btnPainel = document.querySelector<HTMLButtonElement>("#abrirPainelLateral");
+  if (btnPainel) {
+    btnPainel.addEventListener("click", () => {
+      const sidePanel = (api as unknown as { sidePanel?: { open?: (opts: { windowId: number }) => Promise<void> } }).sidePanel;
+      if (sidePanel?.open && typeof janelaAtualId === "number") {
+        void sidePanel.open({ windowId: janelaAtualId }).catch(() => {
+          window.open(api.runtime.getURL("html/painel.html"), "_blank");
+        });
+      } else {
+        window.open(api.runtime.getURL("html/painel.html"), "_blank");
+      }
+    });
+  }
 }
 
 void iniciar();

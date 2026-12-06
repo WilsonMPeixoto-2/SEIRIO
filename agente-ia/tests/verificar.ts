@@ -75,7 +75,7 @@ verificarCusto();
 verificarUsoDaConversa();
 await verificarFiguras();
 await verificarImagemTool();
-verificarRotinas();
+await verificarRotinas();
 await verificarRotinasUi();
 await verificarArquivoUi();
 await verificarBackground();

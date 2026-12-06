@@ -93,7 +93,7 @@ export function ligarServicoAviso(api: ApiBg): void {
         }
       }
       sendResponse({ ok: true });
-      return true;
+      return undefined;
     }
     return undefined;
   });

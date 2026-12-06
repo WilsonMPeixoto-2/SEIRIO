@@ -73,6 +73,12 @@ export function verificarPerfis(): void {
   preencher(perfis(l)[1], "baseName", "Agora");
   coletarPerfis(l);
   checar("marca some quando corrigido", !campo(perfis(l)[1], "baseName").classList.contains("campo-invalido"));
+  preencher(perfis(l)[1], "URL_API", "javascript:alert(1)");
+  const urlInvalida = coletarPerfis(l);
+  checar("rejeita perfil com URL_API invalida e marca campo", urlInvalida.descartados === 1 && campo(perfis(l)[1], "URL_API").classList.contains("campo-invalido"));
+  preencher(perfis(l)[1], "URL_API", "https://x/ok");
+  const urlCorrigida = coletarPerfis(l);
+  checar("aceita perfil apos corrigir URL_API", urlCorrigida.descartados === 0 && !campo(perfis(l)[1], "URL_API").classList.contains("campo-invalido"));
 
   secao("perfis: acoes");
   l = lista();

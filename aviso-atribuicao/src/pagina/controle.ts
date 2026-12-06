@@ -52,18 +52,29 @@ export async function aoCarregar(d: DepsAviso): Promise<string[]> {
   return r.novos;
 }
 
+const emRecarga = new WeakSet<Document>();
+
 /** Recarrega a aba oculta do Controle se tudo permitir. Devolve se recarregou. */
 export async function tentarRecarga(d: DepsAviso): Promise<boolean> {
-  const cfg = await d.config();
-  if (!cfg.ligado || !d.oculto() || telaOcupada(d.doc)) return false;
-  const chave = chaveUltimaCarga(new URL(d.url).host);
-  const ultima = (await d.local.get(chave)) as number | undefined;
-  if (!podeRecarregarAgora(cfg, new Date(d.agora()), ultima)) return false;
-  const resp = (await d.enviar({ tipo: "avisoAtribuicao:podeRecarregar" })) as { ok?: boolean } | undefined;
-  if (resp?.ok !== true) return false;
-  await d.esperar(d.sorteio() * 15_000);
-  if ((await d.local.get(chave)) !== ultima) return false;
-  await d.local.set(chave, d.agora());
-  d.recarregar();
-  return true;
+  if (emRecarga.has(d.doc)) return false;
+  emRecarga.add(d.doc);
+  try {
+    const cfg = await d.config();
+    if (!cfg.ligado || !d.oculto() || telaOcupada(d.doc)) return false;
+    const chave = chaveUltimaCarga(new URL(d.url).host);
+    const ultima = (await d.local.get(chave)) as number | undefined;
+    if (!podeRecarregarAgora(cfg, new Date(d.agora()), ultima)) return false;
+    const resp = (await d.enviar({ tipo: "avisoAtribuicao:podeRecarregar" })) as { ok?: boolean } | undefined;
+    if (resp?.ok !== true) return false;
+    await d.esperar(d.sorteio() * 15_000);
+    // Revalida apos a espera: o usuario pode ter voltado a aba, aberto um modal/edicao ou desligado o aviso.
+    const cfgDepois = await d.config();
+    if (!cfgDepois.ligado || !d.oculto() || telaOcupada(d.doc)) return false;
+    if ((await d.local.get(chave)) !== ultima) return false;
+    await d.local.set(chave, d.agora());
+    d.recarregar();
+    return true;
+  } finally {
+    emRecarga.delete(d.doc);
+  }
 }

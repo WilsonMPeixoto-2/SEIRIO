@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.11' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.12' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -265,6 +265,39 @@ class InstalledExtension(unittest.TestCase):
             expect(option).not_to_be_checked()
         self.assertIn('idle', self.manifest['optional_permissions'])
         self.assertNotIn('idle', self.manifest['permissions'])
+        expect(self.page.locator('#abrirPainelLateral')).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Isolamento de credenciais de bases fora do storage.sync na 1.5.0')
+    def test_options_isolates_profile_secrets_from_sync(self):
+        self.page.goto(self.origin + '/html/options.html')
+        self.page.get_by_role('tab', name='Base de Dados').click()
+        self.page.locator('[data-campo="baseName"]').first.fill('Base Municipal')
+        self.page.locator('[data-campo="URL_API"]').first.fill('https://api.exemplo.rio/v1')
+        self.page.locator('[data-campo="KEY_USER"]').first.fill('SEGREDO-LOCAL-EXCLUSIVO')
+        self.page.locator('.save').click()
+        dlg = self.page.locator('dialog.aviso-ok')
+        expect(dlg).to_be_visible()
+        dlg.get_by_role('button').click()
+        estado = self.page.evaluate('''async () => {
+            const sync = await chrome.storage.sync.get('dataValues');
+            const local = await chrome.storage.local.get('seirio_perfis_segredos_v1');
+            return { sync: String(sync.dataValues || ''), local: local.seirio_perfis_segredos_v1 || {} };
+        }''')
+        self.assertNotIn('SEGREDO-LOCAL-EXCLUSIVO', estado['sync'])
+        self.assertIn('Base Municipal', estado['sync'])
+        self.assertIn('SEGREDO-LOCAL-EXCLUSIVO', json.dumps(estado['local']))
+        self.page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Zero rede externa no painel IA sem chave configurada na 1.5.0')
+    def test_agent_no_external_currency_fetch_without_key(self):
+        requisicoes = []
+        self.page.on('request', lambda req: requisicoes.append(req.url) if req.url.startswith('http') else None)
+        self.page.goto(self.origin + '/html/agente.html')
+        self.page.wait_for_timeout(400)
+        externas_cambio = [u for u in requisicoes if 'bcb.gov.br' in u or 'awesomeapi' in u]
+        self.assertEqual(externas_cambio, [])
         self.assertEqual(self.errors, [])
 
     def test_pdf_attachment_opens_in_process_viewer(self):

@@ -133,6 +133,64 @@ function criar(doc: Document, over: Partial<DepsAviso> = {}, cfg: Partial<Config
   assert.equal(await tentarRecarga(outra.deps), false);
   assert.equal(outra.estado.recargas, 0);
 
+  // Usuario volta para a aba durante a espera: nao recarrega
+  let abaOculta = true;
+  const voltouAba = criar(abrir(), {
+    oculto: () => abaOculta,
+    esperar: async () => {
+      abaOculta = false;
+    },
+  });
+  assert.equal(await tentarRecarga(voltouAba.deps), false);
+  assert.equal(voltouAba.estado.recargas, 0);
+
+  // Usuario abre um modal ou marca processo durante a espera: nao recarrega
+  const docDurante = abrir();
+  const abriuDurante = criar(docDurante, {
+    esperar: async () => {
+      const dl = docDurante.createElement("dialog");
+      dl.setAttribute("open", "");
+      docDurante.body.append(dl);
+    },
+  });
+  assert.equal(await tentarRecarga(abriuDurante.deps), false);
+  assert.equal(abriuDurante.estado.recargas, 0);
+
+  // Usuario desliga o aviso durante a espera: nao recarrega
+  let ligado = true;
+  const desligouDurante = criar(abrir(), {
+    config: async () => ({ ...CFG, ligado }),
+    esperar: async () => {
+      ligado = false;
+    },
+  });
+  assert.equal(await tentarRecarga(desligouDurante.deps), false);
+  assert.equal(desligouDurante.estado.recargas, 0);
+
+  // Reentrancia: segunda chamada simultanea no mesmo documento e ignorada
+  const docConc = abrir();
+  let liberar!: () => void;
+  let sinalEntrou!: () => void;
+  const entrou = new Promise<void>((r) => {
+    sinalEntrou = r;
+  });
+  const conc = criar(docConc, {
+    esperar: () => {
+      sinalEntrou();
+      return new Promise<void>((r) => {
+        liberar = r;
+      });
+    },
+  });
+  const p1 = tentarRecarga(conc.deps);
+  await entrou;
+  const p2 = tentarRecarga(conc.deps);
+  liberar();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1, true);
+  assert.equal(r2, false);
+  assert.equal(conc.estado.recargas, 1);
+
   // Checkbox marcado: nao recarrega
   const doc = abrir();
   const chk = doc.querySelector<HTMLInputElement>("#tblProcessosRecebidos input[type=checkbox]");
@@ -210,6 +268,27 @@ function criar(doc: Document, over: Partial<DepsAviso> = {}, cfg: Partial<Config
         t.append(cb);
         doc.body.append(t);
         cb.checked = true;
+      },
+    ],
+    [
+      "textarea visivel com texto nao salvo",
+      (doc) => {
+        const ta = doc.createElement("textarea");
+        ta.value = "rascunho de anotacao";
+        doc.body.append(ta);
+      },
+    ],
+    [
+      "editor post-it aberto na Grade (shadow root)",
+      (doc) => {
+        const host = doc.createElement("div");
+        host.id = "spro-grade";
+        doc.body.append(host);
+        const sombra = host.attachShadow({ mode: "open" });
+        const ed = doc.createElement("div");
+        ed.className = "spro-pi-editor";
+        ed.setAttribute("contenteditable", "true");
+        sombra.append(ed);
       },
     ],
   ];
