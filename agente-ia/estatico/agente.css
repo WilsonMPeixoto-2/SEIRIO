@@ -20,10 +20,13 @@
   --superficie-2: #eef0f5;
   --linha: #e2e5ec;
   --linha-forte: #ccd2dd;
+  --borda-controle: #768092;
+  --trilho: #6e7787;
+  --trilho-polegar: #fff;
   --ink: #1a1e27;
   --ink-2: #596072;
   --ink-3: #576071;
-  --ok: #1a7f46;
+  --ok: #177540;
   --ok-bg: #e8f6ed;
   --erro: #c0392b;
   --erro-bg: #fdecea;
@@ -56,6 +59,9 @@
     --superficie-2: #262a31;
     --linha: #2e333b;
     --linha-forte: #3d434d;
+    --borda-controle: #6e7889;
+    --trilho: #687589;
+    --trilho-polegar: #fff;
     --ink: #e6e9ef;
     --ink-2: #a2aab8;
     --ink-3: #9ca5b4;
@@ -97,7 +103,7 @@ button {
   justify-content: center;
   gap: 6px;
   border-radius: var(--r1);
-  border: 1px solid var(--linha-forte);
+  border: 1px solid var(--borda-controle);
   background: var(--superficie);
   color: var(--ink);
   padding: 7px 13px;
@@ -130,7 +136,7 @@ input, select, textarea {
   font: inherit;
   color: var(--ink);
   background: var(--superficie);
-  border: 1px solid var(--linha-forte);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--r1);
   padding: 8px 10px;
   width: 100%;
@@ -149,11 +155,11 @@ input.switch {
   height: 21px;
   padding: 0;
   border-radius: var(--pilula);
-  background: var(--superficie-2);
-  border: 1px solid var(--linha-forte);
+  background: var(--trilho);
+  border: 1px solid var(--trilho);
   position: relative;
   cursor: pointer;
-  transition: background .18s, border-color .18s;
+  transition: border-color .18s, box-shadow .18s;
 }
 input.switch::after {
   content: "";
@@ -163,12 +169,15 @@ input.switch::after {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--superficie);
+  background: var(--trilho-polegar);
   box-shadow: var(--sombra-1);
   transition: transform .18s;
 }
 input.switch:checked { background: var(--acento); border-color: transparent; }
 input.switch:checked::after { transform: translateX(15px); background: var(--acento-txt); }
+@media (prefers-reduced-motion: reduce) {
+  button, input.switch, input.switch::after { transition: none; }
+}
 
 /* Rolagem discreta. */
 .conversa, .modal-corpo, .menu { scrollbar-width: thin; scrollbar-color: var(--linha-forte) transparent; overscroll-behavior: contain; }

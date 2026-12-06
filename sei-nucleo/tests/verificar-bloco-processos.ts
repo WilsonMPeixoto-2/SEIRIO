@@ -14,7 +14,8 @@ import type { Pagina } from "../src/sessao/http";
 import { checar, lanca, secao } from "./util";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const ler = (n: string) => readFileSync(join(AQUI, "fixtures", "sei5", n), "utf8").replace(/^<!-- url: .*? -->\n/, "");
+const ler = (n: string) =>
+  readFileSync(join(AQUI, "fixtures", "sei5", n), "utf8").replace(/\r\n/g, "\n").replace(/^<!-- url: .*? -->\n/, "");
 const urlDe = (n: string) => /^<!-- url: (.*?) -->/.exec(readFileSync(join(AQUI, "fixtures", "sei5", n), "utf8"))?.[1] ?? "";
 const RAIZ = "https://sei.exemplo.gov.br/sei/";
 const HASH_LISTA_INTERNOS = "f".repeat(64);

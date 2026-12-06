@@ -6,8 +6,8 @@ Projeto independente de código aberto com duas extensões para usar o SEI.Rio d
 
 | Edição | Para quem | Versão disponível |
 | --- | --- | --- |
-| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência (WCAG AA) e melhorar a tela de login. | **1.5.0 estável no GitHub.** Endurecimento completo de segurança/privacidade/concorrência + correções seletivas 3.9.7 sem regressões (WCAG AA, jQuery 4.1.0, Font Awesome Free 5.15.0). [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.0/SEI_RIO_ESSENCIAL_1_5_0.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.0/SEI_RIO_ESSENCIAL_1_5_0_FONTE_TESTES.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) |
-| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso (zero permissões). O Chrome continua responsável por sugerir credenciais salvas. | **1.3.2 estável no GitHub.** Ciclo de vida `pagehide`/`pageshow` (bfcache), reconexão de campo substituído, ícones 16/48/128 PNG e pacote pronto para a Chrome Web Store. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.2/SEI_RIO_ACESSO_LEGIVEL_1_3_2.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.2.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) |
+| **SEIRIO Plus** | Para trabalhar com processos e documentos, ajustar a aparência (WCAG AA) e melhorar a tela de login. | **1.5.2 estável no GitHub.** Auditoria profunda de contraste WCAG 2.1 AA/1.4.11, ciclo de vida MV3 (bfcache/invalidação), gesto de permissão MCP, higiene de ativos e dependências atualizadas (jQuery 4.1.0, Font Awesome Free 5.15.4, 0 alertas `npm audit`). [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.2/SEI_RIO_ESSENCIAL_1_5_2.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.2/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.2) |
+| **SEIRIO Login** | Para quem quer apenas melhorar a tela de acesso (zero permissões). O Chrome continua responsável por sugerir credenciais salvas. | **1.3.3 estável no GitHub.** Troca dinâmica do `<img>` de CAPTCHA, reanexação do botão com senha visível, ciclo de vida `pagehide`/`pageshow` (bfcache), ícones 16/48/128 PNG e pacote pronto para a Chrome Web Store. [Baixar ZIP](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.3/SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip) · [Baixar fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.3.zip) · [Notas e SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.3) |
 
 Escolha uma das edições. O Plus já inclui os recursos de login. [Central pública de downloads](https://sei-rio-extensoes.vercel.app/) · [Política de privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
@@ -30,8 +30,8 @@ Para submissão à Chrome Web Store, consulte [CHROMEWEBSTORE.md](./CHROMEWEBSTO
 
 ## Validação automatizada
 
-- **SEIRIO Plus 1.5.0 (`3.9.5.12`):** **30 regressões Playwright**, **13 testes com a extensão instalada em Chromium MV3** (incluindo isolamento de segredos fora do `sync`, zero rede externa sem chave e isolamento estrito ao host municipal), **351 combinações de contraste WCAG** e **28 suítes TypeScript**. [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608847953)
-- **SEIRIO Login 1.3.2:** **12 testes Playwright MV3 no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA `#hdnInfraCaptcha`, `MaskedPassword` tardio e ciclo de vida `pagehide`/`pageshow`). [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951)
+- **SEIRIO Plus 1.5.2 (`3.9.5.14`):** **31 regressões Playwright**, **15 testes com a extensão instalada em Chromium MV3** (incluindo contraste WCAG 1.4.11/1.4.3 em `options.html` e `agente.html`, tokens claro/escuro do `base.css`, limpeza de `localStorage` ao desligar `gerenciaratividades`, encadeamento `chosen`→`chosenImage`, ciclo bfcache `pagehide`/`pageshow`, isolamento de segredos fora do `sync`, zero rede externa sem chave e isolamento estrito ao host municipal), **351 combinações de contraste WCAG** (incluindo cabeçalhos `tablesorter`, filtros ativos, `.linkDialog`/`.bLink`, `.txt_cinza`, `.tableFollow`, `.iconFavoritePro`, `.dateboxDisplay` e chips/contornos Chosen múltiplos) e **28 suítes TypeScript** (0 vulnerabilidades no `npm audit`). [Histórico de execuções (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions)
+- **SEIRIO Login 1.3.3:** **13 testes Playwright MV3 no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA `#hdnInfraCaptcha`, troca dinâmica de imagem de CAPTCHA, reanexação do botão com senha visível, `MaskedPassword` tardio e ciclo de vida `pagehide`/`pageshow`). [Histórico de execuções (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions)
 
 ## Documentação e contribuição
 
@@ -39,14 +39,14 @@ Para submissão à Chrome Web Store, consulte [CHROMEWEBSTORE.md](./CHROMEWEBSTO
 - [Homologação no SEI.Rio](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/SEI_RIO_EVOLUCAO_SELETIVA_3_9_6.md#matriz-de-homologação-de-campo-registro-por-cenário)
 - [Privacidade e permissões das edições municipais](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/PRIVACIDADE_SEI_RIO.md) · [Página pública de privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 - [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CHROMEWEBSTORE.md)
-- [Código-fonte da edição Plus 1.5.0](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.0) e [instruções para reproduzir a montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/essencial/README.md#reproduzir-o-instalador-a-partir-do-zip-técnico)
-- [Código-fonte da edição Login 1.3.2](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.2/acesso-legivel)
+- [Código-fonte da edição Plus 1.5.2](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.2) e [instruções para reproduzir a montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/essencial/README.md#reproduzir-o-instalador-a-partir-do-zip-técnico)
+- [Código-fonte da edição Login 1.3.3](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.3/acesso-legivel)
 
 Ao registrar uma falha na homologação, inclua a versão da extensão, o Chrome, a tela, o tema e os passos para reproduzir (com dados fictícios ou ocultados). Use [Issues](https://github.com/WilsonMPeixoto-2/SEIRIO/issues) ou [Pull Requests](https://github.com/WilsonMPeixoto-2/SEIRIO/pulls).
 
 ## Autoria e licença
 
-O SEIRIO é uma adaptação independente do **SEI Pro Lab**, criado por **Pedro Soares** e colaboradores. As versões modificadas **Plus 1.5.0** e **Login 1.3.2** foram publicadas em **06/12/2026** (Brasília), sob a **GNU AGPL-3.0**, utilizando exclusivamente fontes abertas (incluindo Font Awesome Free 5.15.0 e ícones Lucide sob ISC).
+O SEIRIO é uma adaptação independente do **SEI Pro Lab**, criado por **Pedro Soares** e colaboradores. As versões modificadas **Plus 1.5.2** e **Login 1.3.3** foram publicadas em **06/12/2026** (Brasília), sob a **GNU AGPL-3.0**, utilizando exclusivamente fontes abertas (incluindo Font Awesome Free 5.15.4 e ícones Lucide sob ISC).
 
 Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trabalho que serviu de base a esta adaptação.
 

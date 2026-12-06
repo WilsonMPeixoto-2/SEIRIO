@@ -22,6 +22,52 @@ import { CANAL, CHAVE_ABERTURA, ehDoCanal } from "@/ponte/protocolo";
 const MARCA_INTERNA = "seipro-fpdf-interno";
 
 let porta: chrome.runtime.Port | null = null;
+let intervalo: ReturnType<typeof setInterval> | null = null;
+let ouvinteStorage: ((mudancas: Record<string, chrome.storage.StorageChange>, area: string) => void) | null = null;
+
+function contextoAtivo(): boolean {
+  try {
+    return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+  } catch {
+    return false;
+  }
+}
+
+function encerrarConexao(): void {
+  if (!porta) return;
+  try {
+    porta.disconnect();
+  } catch {
+    /* já estava morta */
+  }
+  porta = null;
+}
+
+function pararManutencao(): void {
+  if (intervalo !== null) {
+    clearInterval(intervalo);
+    intervalo = null;
+  }
+}
+
+function desativarPorInvalidacao(): void {
+  pararManutencao();
+  encerrarConexao();
+  if (ouvinteStorage) {
+    try {
+      chrome.storage.onChanged.removeListener(ouvinteStorage);
+    } catch {
+      /* contexto já encerrado */
+    }
+    ouvinteStorage = null;
+  }
+  window.removeEventListener("message", aoReceberMensagem);
+  window.removeEventListener("hashchange", apresentar);
+  window.removeEventListener("focus", apresentar);
+  document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+  window.removeEventListener("pagehide", aoOcultarPagina);
+  window.removeEventListener("pageshow", aoMostrarPagina);
+}
 
 /**
  * Abre a porta para a página da ferramenta.
@@ -33,15 +79,12 @@ let porta: chrome.runtime.Port | null = null;
  * estava respondendo, quando o SEI estava ali o tempo todo.
  */
 function conectar(trocar = false): void {
-  if (porta && !trocar) return;
-  if (porta && trocar) {
-    try {
-      porta.disconnect();
-    } catch {
-      /* já estava morta */
-    }
-    porta = null;
+  if (!contextoAtivo()) {
+    desativarPorInvalidacao();
+    return;
   }
+  if (porta && !trocar) return;
+  if (porta && trocar) encerrarConexao();
   try {
     const p = chrome.runtime.connect({ name: CANAL });
     porta = p;
@@ -49,8 +92,12 @@ function conectar(trocar = false): void {
     p.onDisconnect.addListener(() => {
       // Ler `lastError` evita o aviso de erro não tratado quando não há
       // nenhuma página da ferramenta aberta — que é o caso normal.
-      void chrome.runtime.lastError;
-      porta = null;
+      try {
+        void chrome.runtime.lastError;
+      } catch {
+        /* contexto invalidado */
+      }
+      if (porta === p) porta = null;
     });
 
     // Pedido vindo da página: repassa ao mundo da página e devolve a resposta.
@@ -68,11 +115,16 @@ function conectar(trocar = false): void {
 
 /** Pede ao mundo da página o contexto atual e o envia pela porta. */
 function apresentar(): void {
+  if (!contextoAtivo()) {
+    desativarPorInvalidacao();
+    return;
+  }
+  if (!porta) return;
   window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, location.origin !== "null" ? location.origin : "*");
 }
 
 // Respostas e apresentações vindas do mundo da página.
-window.addEventListener("message", (ev: MessageEvent) => {
+function aoReceberMensagem(ev: MessageEvent): void {
   // Só mensagens deste próprio documento: `postMessage` entre mundos tem a
   // mesma origem, então qualquer outra origem aqui é de terceiro.
   if (ev.source !== window) return;
@@ -95,34 +147,37 @@ window.addEventListener("message", (ev: MessageEvent) => {
       porta = null;
     }
   }
-});
+}
+window.addEventListener("message", aoReceberMensagem);
 
 // A página avisa que abriu gravando no storage; é o gatilho para conectar.
 try {
-  chrome.storage.onChanged.addListener((mudancas, area) => {
-    // Uma página NOVA abriu: trocar a porta, não manter a antiga.
-    if (area === "local" && mudancas[CHAVE_ABERTURA]) conectar(true);
-  });
+  if (contextoAtivo()) {
+    ouvinteStorage = (mudancas, area) => {
+      if (!contextoAtivo()) {
+        desativarPorInvalidacao();
+        return;
+      }
+      // Uma página NOVA abriu: trocar a porta, não manter a antiga.
+      if (area === "local" && mudancas[CHAVE_ABERTURA]) conectar(true);
+    };
+    chrome.storage.onChanged.addListener(ouvinteStorage);
+  }
 } catch {
   // Sem storage, resta a tentativa inicial abaixo.
 }
 
 // Se a ferramenta já estava aberta quando esta aba do SEI carregou, conecta
 // agora: o aviso de abertura veio antes de existir quem o escutasse.
-try {
-  void chrome.storage.local.get(CHAVE_ABERTURA).then((v) => {
-    if (v && v[CHAVE_ABERTURA]) conectar();
-  }).catch(() => {});
-} catch {
-  /* sem storage */
-}
+void tentarConectarSeHaPagina();
 
 // O contexto muda quando o usuário abre um processo sem trocar de aba ou alterna entre abas do SEI.
+function aoMudarVisibilidade(): void {
+  if (!document.hidden) apresentar();
+}
 window.addEventListener("hashchange", apresentar);
 window.addEventListener("focus", apresentar);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) apresentar();
-});
+document.addEventListener("visibilitychange", aoMudarVisibilidade);
 
 /**
  * Batida de manutenção.
@@ -132,17 +187,48 @@ document.addEventListener("visibilitychange", () => {
  * pode ter chegado antes desta aba do SEI terminar de carregar, e sem esta
  * tentativa a conexão nunca aconteceria.
  */
-setInterval(() => {
+function iniciarManutencao(): void {
+  if (intervalo !== null || !contextoAtivo()) return;
+  intervalo = setInterval(() => {
+    if (!contextoAtivo()) {
+      desativarPorInvalidacao();
+      return;
+    }
+    if (porta) apresentar();
+    else void tentarConectarSeHaPagina();
+  }, 5_000);
+}
+
+function aoOcultarPagina(): void {
+  pararManutencao();
+  encerrarConexao();
+}
+
+function aoMostrarPagina(ev: PageTransitionEvent): void {
+  if (!contextoAtivo()) {
+    desativarPorInvalidacao();
+    return;
+  }
+  if (!ev.persisted && intervalo !== null) return;
+  iniciarManutencao();
   if (porta) apresentar();
   else void tentarConectarSeHaPagina();
-}, 5_000);
+}
+
+iniciarManutencao();
+window.addEventListener("pagehide", aoOcultarPagina);
+window.addEventListener("pageshow", aoMostrarPagina);
 
 /** Só tenta conectar se alguma página da ferramenta tiver se anunciado. */
 async function tentarConectarSeHaPagina(): Promise<void> {
+  if (!contextoAtivo()) {
+    desativarPorInvalidacao();
+    return;
+  }
   try {
     const v = await chrome.storage.local.get(CHAVE_ABERTURA);
-    if (v && v[CHAVE_ABERTURA]) conectar();
+    if (v?.[CHAVE_ABERTURA]) conectar();
   } catch {
-    /* sem storage */
+    if (!contextoAtivo()) desativarPorInvalidacao();
   }
 }

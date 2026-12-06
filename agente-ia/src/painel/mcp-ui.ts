@@ -83,7 +83,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
   };
 
   /** Conversa com o servidor e guarda o catálogo. */
-  const testar = async (c: Conector, status?: HTMLElement): Promise<void> => {
+  const testar = async (c: Conector, status?: HTMLElement, preAutorizado?: Promise<boolean>): Promise<void> => {
     const diga = (texto: string, classe = "status") => {
       if (status) {
         status.className = classe;
@@ -93,7 +93,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
     const endereco = conferirEndereco(c.url);
     if (!endereco.ok) return diga(endereco.motivo, "status erro");
     diga("Conversando com o servidor...");
-    const depois = await (o.verificar ?? ((x) => verificarConector(x, { autorizado: () => autorizarOrigem(endereco.permissao) })))(c);
+    const depois = await (o.verificar ?? ((x) => verificarConector(x, { autorizado: () => preAutorizado ?? autorizarOrigem(endereco.permissao) })))(c);
     await salvar(depois);
     if (depois.erro) diga(depois.erro, "status erro");
     else diga(`${depois.servidor?.nome ?? depois.nome}: ${depois.tools?.length ?? 0} ferramenta(s).`, "status ok");
@@ -217,6 +217,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
     });
 
     confirmar.addEventListener("click", async () => {
+      if (confirmar.disabled) return;
       const n = nome.value.trim();
       const endereco = conferirEndereco(url.value);
       if (!n) {
@@ -234,6 +235,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
         status.textContent = `O limite é de ${MAX_CONECTORES} conectores.`;
         return;
       }
+      confirmar.disabled = true;
       const valor = token.value.trim();
       const novoConector: Conector = {
         id: c?.id ?? crypto.randomUUID(),
@@ -247,10 +249,21 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
         ...(c?.servidor ? { servidor: c.servidor } : {}),
         ...(c?.consentido ? { consentido: true } : {}),
       };
-      await salvar(novoConector);
+      // Pede a permissão de host sincronamente no gesto de clique, antes do await de storage.
+      const preAutorizado = o.verificar ? undefined : autorizarOrigem(endereco.permissao);
+      try {
+        await salvar(novoConector);
+      } catch (e) {
+        confirmar.disabled = false;
+        status.className = "status erro";
+        status.textContent = (e as Error)?.message || "Não foi possível salvar o conector.";
+        return;
+      }
       dlg.close();
       // Endereço ou token novos: o catálogo antigo não vale mais.
-      void testar(novoConector).then(() => o.aviso(`Conector "${n}" salvo.`));
+      void testar(novoConector, undefined, preAutorizado)
+        .then(() => o.aviso(`Conector "${n}" salvo.`))
+        .catch(() => o.aviso(`Conector "${n}" salvo.`));
     });
   };
 

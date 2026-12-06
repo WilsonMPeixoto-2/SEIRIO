@@ -43,6 +43,14 @@ function contextoDaTela(): string {
   }
 }
 
+function contextoAtivo(): boolean {
+  try {
+    return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+  } catch {
+    return false;
+  }
+}
+
 /** Canal com o painel: porta, apresentação, reconexão e foco. Comum às telas do SEI e à janela do editor. */
 function abrirCanal(
   papel: "sei" | "editor",
@@ -52,9 +60,47 @@ function abrirCanal(
 ): void {
   const emCurso = new Map<string, AbortController>();
   let porta: chrome.runtime.Port | null = null;
+  let intervalo: ReturnType<typeof setInterval> | null = null;
+  let pararStorage: (() => void) | null = null;
   let ultimoFoco = document.hasFocus() ? Date.now() : 0;
 
+  const desconectar = () => {
+    if (!porta) return;
+    const antiga = porta;
+    porta = null;
+    try {
+      antiga.disconnect();
+    } catch {
+      /* já morta */
+    }
+  };
+
+  const pararIntervalo = () => {
+    if (intervalo !== null) {
+      clearInterval(intervalo);
+      intervalo = null;
+    }
+  };
+
+  const desativar = () => {
+    pararIntervalo();
+    desconectar();
+    for (const c of emCurso.values()) c.abort();
+    emCurso.clear();
+    pararStorage?.();
+    pararStorage = null;
+    window.removeEventListener("focus", marcarFoco);
+    document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+    window.removeEventListener("hashchange", apresentar);
+    window.removeEventListener("pagehide", aoOcultarPagina);
+    window.removeEventListener("pageshow", aoMostrarPagina);
+  };
+
   const apresentar = () => {
+    if (!contextoAtivo()) {
+      desativar();
+      return;
+    }
     if (!porta) return;
     const ola: Apresentacao = {
       canal: CANAL,
@@ -100,20 +146,22 @@ function abrirCanal(
   }
 
   function conectar(trocar = false): void {
-    if (porta && !trocar) return;
-    if (porta) {
-      try {
-        porta.disconnect();
-      } catch {
-        /* já morta */
-      }
-      porta = null;
+    if (!contextoAtivo()) {
+      desativar();
+      return;
     }
+    if (porta && !trocar) return;
+    if (porta) desconectar();
     try {
       const p = chrome.runtime.connect({ name: CANAL });
       porta = p;
       p.onDisconnect.addListener(() => {
-        void chrome.runtime.lastError;
+        try {
+          void chrome.runtime.lastError;
+        } catch {
+          /* contexto invalidado */
+        }
+        if (porta !== p) return;
         porta = null;
         for (const c of emCurso.values()) c.abort();
         aoCairAPorta?.();
@@ -124,6 +172,7 @@ function abrirCanal(
       apresentar();
     } catch {
       porta = null;
+      if (!contextoAtivo()) desativar();
     }
   }
 
@@ -134,13 +183,22 @@ function abrirCanal(
     if (quem) servidos.add(quem);
   };
   const avisoAberto = async () => {
+    if (!contextoAtivo()) {
+      desativar();
+      return undefined;
+    }
     try {
       return (await chrome.storage.local.get(CHAVE_ABERTURA))?.[CHAVE_ABERTURA];
     } catch {
+      if (!contextoAtivo()) desativar();
       return undefined;
     }
   };
   const atenderAviso = (valor: unknown) => {
+    if (!contextoAtivo()) {
+      desativar();
+      return;
+    }
     if (!precisaConectar(valor, Boolean(porta), servidos)) return;
     // Trocar a porta no meio de uma operação a mataria com "a aba foi
     // recarregada": quem chegou agora espera o fim do que está em curso.
@@ -152,25 +210,57 @@ function abrirCanal(
   // O painel e o Estúdio reescrevem a chave de tempos em tempos, para alcançar
   // abas que carregaram depois deles.
   try {
-    ouvirMudancasDoChrome((mud, area) => {
+    pararStorage = ouvirMudancasDoChrome((mud, area) => {
+      if (!contextoAtivo()) {
+        desativar();
+        return;
+      }
       if (area === "local" && mud[CHAVE_ABERTURA]) atenderAviso(mud[CHAVE_ABERTURA].newValue);
     });
   } catch {
     /* contexto invalidado */
   }
-  void avisoAberto().then(atenderAviso);
-  setInterval(() => {
-    if (porta) apresentar();
-    void avisoAberto().then(atenderAviso);
-  }, 5000);
+  const iniciarIntervalo = () => {
+    if (intervalo !== null || !contextoAtivo()) return;
+    intervalo = setInterval(() => {
+      if (!contextoAtivo()) {
+        desativar();
+        return;
+      }
+      if (porta) apresentar();
+      void avisoAberto().then(atenderAviso);
+    }, 5000);
+  };
 
   const marcarFoco = () => {
     ultimoFoco = Date.now();
     apresentar();
   };
+  const aoMudarVisibilidade = () => {
+    if (document.visibilityState === "visible") marcarFoco();
+  };
+  const aoOcultarPagina = () => {
+    pararIntervalo();
+    desconectar();
+  };
+  const aoMostrarPagina = (ev: PageTransitionEvent) => {
+    if (!contextoAtivo()) {
+      desativar();
+      return;
+    }
+    if (!ev.persisted && intervalo !== null) return;
+    iniciarIntervalo();
+    if (porta) apresentar();
+    else void avisoAberto().then(atenderAviso);
+  };
+
+  void avisoAberto().then(atenderAviso);
+  iniciarIntervalo();
   window.addEventListener("focus", marcarFoco);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && marcarFoco());
+  document.addEventListener("visibilitychange", aoMudarVisibilidade);
   window.addEventListener("hashchange", apresentar);
+  window.addEventListener("pagehide", aoOcultarPagina);
+  window.addEventListener("pageshow", aoMostrarPagina);
 }
 
 /**
@@ -368,16 +458,48 @@ function vigiarFluxo(sei: Sei): void {
   let protocoloAtual = "";
   let etapaAtual = "";
 
+  let timerPintar: ReturnType<typeof setInterval> | null = null;
+  let timerConferir: ReturnType<typeof setInterval> | null = null;
+  let pararStorageFluxo: (() => void) | null = null;
+
+  const pararFluxo = () => {
+    if (timerPintar !== null) {
+      clearInterval(timerPintar);
+      timerPintar = null;
+    }
+    if (timerConferir !== null) {
+      clearInterval(timerConferir);
+      timerConferir = null;
+    }
+  };
+
+  const desativarFluxo = () => {
+    pararFluxo();
+    pararStorageFluxo?.();
+    pararStorageFluxo = null;
+    window.removeEventListener("pagehide", pararFluxo);
+    window.removeEventListener("pageshow", aoVoltarFluxo);
+  };
+
   const ler = async <T,>(chave: string, vazio: T): Promise<T> => {
+    if (!contextoAtivo()) {
+      desativarFluxo();
+      return vazio;
+    }
     try {
       return ((await chrome.storage.local.get(chave))?.[chave] as T) ?? vazio;
     } catch {
+      if (!contextoAtivo()) desativarFluxo();
       return vazio;
     }
   };
 
   /** Repõe o que o legado apaga ao redesenhar a capa e a barra (a cada 1,5 s). */
   const pintar = () => {
+    if (!contextoAtivo()) {
+      desativarFluxo();
+      return;
+    }
     marcarAvisoDeFluxo(document, cartao !== null);
     // Duas telas, o mesmo cartão: a capa só existe quando o processo abre nela,
     // e abrir pelo número cai num documento — aí quem fala é a faixa da barra.
@@ -398,10 +520,13 @@ function vigiarFluxo(sei: Sei): void {
     const naCapa = mostrarCartaoNaCapa(document, cartao, acoesDoCartao);
     mostrarFaixaNaBarra(document, naCapa ? null : cartao, acoesDoCartao);
   };
-  setInterval(pintar, 2000);
 
   const conferir = async () => {
     if (emCurso) return;
+    if (!contextoAtivo()) {
+      desativarFluxo();
+      return;
+    }
     const tela = lerTela(document, location.href);
     const protocolo = tela.processo?.protocolo ?? "";
     const fluxos = await ler<Fluxo[]>(CHAVE_FLUXOS, []);
@@ -448,10 +573,32 @@ function vigiarFluxo(sei: Sei): void {
     }
   };
 
+  const iniciarFluxo = () => {
+    if (!contextoAtivo()) return;
+    if (timerPintar === null) timerPintar = setInterval(pintar, 2000);
+    if (timerConferir === null) timerConferir = setInterval(() => void conferir(), 5000);
+  };
+
+  const aoVoltarFluxo = (ev: PageTransitionEvent) => {
+    if (!contextoAtivo()) {
+      desativarFluxo();
+      return;
+    }
+    if (!ev.persisted && timerConferir !== null) return;
+    iniciarFluxo();
+    void conferir();
+  };
+
   void conferir();
-  setInterval(() => void conferir(), 5000);
+  iniciarFluxo();
+  window.addEventListener("pagehide", pararFluxo);
+  window.addEventListener("pageshow", aoVoltarFluxo);
   try {
-    ouvirMudancasDoChrome((mud, area) => {
+    pararStorageFluxo = ouvirMudancasDoChrome((mud, area) => {
+      if (!contextoAtivo()) {
+        desativarFluxo();
+        return;
+      }
       if (area === "local" && (mud[CHAVE_FLUXOS] || mud[CHAVE_IGNORADOS])) {
         ultimo = "";
         void conferir();

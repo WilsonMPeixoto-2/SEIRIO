@@ -1,10 +1,30 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.1
+# SEIRIO Plus — SEI.RIO Essencial 1.5.2
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-A versão **1.5.1** (manifesto `3.9.5.13`) mantém integralmente todo o endurecimento de segurança, privacidade e acessibilidade da `1.5.0` e atualiza todas as dependências compatíveis dos 28 módulos TypeScript, bibliotecas embutidas na extensão e pipeline de validação (zerando 100% dos alertas do `npm audit` no repositório). [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.1) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
+A versão **1.5.2** (manifesto `3.9.5.14`) aprofunda a auditoria completa de acessibilidade WCAG 2.1 AA/1.4.11, ciclo de vida MV3 (bfcache e invalidação de contexto), segurança/privacidade e limpeza de artefatos sobre a base atualizada da `1.5.1`. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.2) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
 
-## O que mudou na 1.5.1
+## O que mudou na 1.5.2
+
+- **Contraste WCAG 2.1 AA e 1.4.11 (correções em 5 camadas):**
+  - `sei-comum/src/ui/base.css` e `sei-comum/src/tema/tokens.ts`: corrige `--spro-fraco` em `@media (prefers-color-scheme: dark)` (`#767e87` → `#a8b0b9`, `6,07–7,71:1`) e ajusta `--spro-aviso` (`#b45c0a` → `#9c4e04`) e `--spro-ok` (`#12805c` → `#0e7452`) no tema claro para `>= 5,00:1` em todas as 4 superfícies base.
+  - `html/page.css`, `css/seipro-ui.css` e `agente-ia/estatico/agente.css`: corrige o botão de alternância ligado no modo escuro em `html/options.html` (`background: var(--sobre-azul)`, `7,40:1`), ícone de sucesso (`var(--verde-texto)`), `--cinza-icone` (`#6E695E`/`#8D9AA8`), `--cinza-trilho` (`#8C867A`/`#5D6E82`) e os interruptores desligados (`input.switch`) e contornos de campos em `html/agente.html` (`--trilho`, `--trilho-polegar`, `--borda-controle`, elevando de `1,13–1,64:1` para `>= 3,15:1` nos dois temas, com suporte a `prefers-reduced-motion: reduce`).
+  - `css/sei-pro.css` + `estilo-avancado/estatico/{base,controles}.css`: blinda com `html:not([data-spro-tema-ativo])` as regras `!important` remanescentes que venciam o Estilo Avançado em cabeçalhos `tablesorter` ordenados (`headerAsc`/`headerDesc`), ícones de filtros ativos (`newLink_active i`), links `.linkDialog`/`.bLink`, `.txt_cinza`, `.tableFollow` (`th.tituloControle`/`caption.infraCaption`), `.iconFavoritePro`, `.stickDadosArvore .dateboxDisplay`, `.chosen-results li.disabled-result`, contornos `.chosen-choices` e chips Chosen múltiplos (`.chosen-container-multi li.search-choice`), validadas nas 351 combinações de paleta/fundo no Playwright.
+  - `anotacoes-controle/src/style.css`: remove transição simultânea de `background` e `color` em `.spro-anotacao-seta`, preservando a invariante de troca atômica de tema.
+- **Tela de login municipal (`login.js` `1.3.3`, em paridade byte a byte com o SEIRIO Login 1.3.3):**
+  - Consulta dinamicamente o `<img>` atual do CAPTCHA ao clicar em **Ampliar desafio**, resincroniza posição/estado se o SIP substituir a imagem sem recriar o botão e remove o botão órfão caso a imagem de CAPTCHA saia do DOM.
+  - Permite que `bindPasswordField(false)` reanexe o botão de olho se uma mutação remover o botão enquanto a senha está visível (`type="text"`), e reanexa a faixa de Caps Lock caso seja desconectada.
+  - Verifica `#pwdSenha.masked` também no retorno via `pageshow` (bfcache).
+- **Ciclo de vida Chrome MV3, gesto de permissão e segurança/privacidade:**
+  - `ferramentas-pdf/src/ponte/init-ferramentaspdf.ts` e `agente-ia/src/ponte/aba.ts`: guardam `contextoAtivo()`, protegem `onDisconnect` contra corrida de porta substituída (`porta === p`), removem listeners de storage e janela/documento em invalidação de contexto e pausam/retomam timers e porta em `pagehide`/`pageshow` (bfcache).
+  - `aviso-atribuicao/src/pagina/main.ts`: pausa o polling em `pagehide` e reinicia corretamente em `pageshow` (`event.persisted`) sem quebrar o retorno via bfcache.
+  - `agente-ia/src/painel/mcp-ui.ts` e `rotinas-ui.ts`: inicia `chrome.permissions.request()` sincronamente no clique de **Adicionar/Salvar** conector MCP (e ao escolher alcance autônomo em rotinas), evita duplicação por clique duplo rápido e trata erros de gravação sem rejeições não tratadas.
+  - `js/init.js`, `js/init_all.js`, `js/init_db.js` e `background.js`: condiciona o espelhamento da base `atividades` no `localStorage.configBasePro` à opção `gerenciaratividades` ativa (limpando também `configBasePro_atividades` quando desativada e sem nunca copiar `API_KEY`); protege `JSON.parse`/`checkConfigValue` em `loadDataBaseProStorage` e `ouvirListasSeiPro` contra contexto invalidado; verifica `runtime.lastError` em `loadConfigPro`/`ouvirConfigSyncPro`/`background.js`; corrige `data-style="seipro-style"` em `loadStylePro`; encadeia `chosenImage.jquery.js` após `chosen.jquery.min.js` sem corrida nem reinjeção (`window.chosenPedidoPaginaPro`); valida `sender.id === browser.runtime.id` também em `abrirAgente`/`abrirPainel`.
+- **Higiene do pacote e portabilidade de testes:**
+  - Remove 4 ativos mortos remanescentes do instalador (`js/ponte-firefox.js`, `js/lib/ckeditor/tableselection.js`, `js/lib/ckeditor/tableselection.css`, `css/tableselection.css`).
+  - Normaliza quebras `\r\n` nos testes de `demandas` e `sei-nucleo` para execução limpa em Windows e Linux.
+
+## Destaques preservados da 1.5.1
 
 - **Dependências npm dos 28 módulos 100% atualizadas e `npm audit` zerado (0 vulnerabilidades):**
   - `puppeteer-core` (`24.43.1` → `26.0.0` em `editor`): elimina todos os 9 alertas `high` em subdependências de desenvolvimento (`basic-ftp`, `extract-zip`, `zod`).
@@ -62,9 +82,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 
 ## Fonte, licença e validação
 
-O **SEIRIO Plus 1.5.1** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO e as dependências/bibliotecas atualizadas da `1.5.1`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus 1.5.2** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1` e as correções de auditoria da `1.5.2`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
-[Baixar fonte e montagem da 1.5.1](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.1/SEI_RIO_ESSENCIAL_1_5_1_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.1) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
+[Baixar fonte e montagem da 1.5.2](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.2/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.2) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
@@ -78,7 +98,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_1.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_2.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado

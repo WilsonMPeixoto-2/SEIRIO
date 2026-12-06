@@ -64,18 +64,24 @@ const ESCRITAS = [
   { nome: "documento_assinar", efeito: "assinatura" as const },
 ];
 
-function montar(lista: Rotina[], o: { permitirAviso?: boolean } = {}) {
+function montar(lista: Rotina[], o: { permitirAviso?: boolean; aoPedirAviso?: () => void; atrasoSalvarMs?: number } = {}) {
   let guardadas = lista;
   const rodadas: string[] = [];
   const { abrirModal, ultimo } = fabricarModal();
   const ui = secaoRotinas({
     rotinas: () => guardadas,
-    definir: async (l) => void (guardadas = l),
+    definir: async (l) => {
+      if (o.atrasoSalvarMs) await new Promise((r) => setTimeout(r, o.atrasoSalvarMs));
+      guardadas = l;
+    },
     skills: () => [{ id: "s1", nome: "Despacho padrão" }],
     escritasDisponiveis: () => ESCRITAS,
     abrirModal,
     rodarAgora: (r) => void rodadas.push(r.id),
-    pedirPermissaoDeAviso: async () => o.permitirAviso ?? true,
+    pedirPermissaoDeAviso: async () => {
+      o.aoPedirAviso?.();
+      return o.permitirAviso ?? true;
+    },
   });
   return { ui, ultimo, rodadas, guardadas: () => guardadas };
 }
@@ -120,13 +126,15 @@ export async function verificarRotinasUi(): Promise<void> {
 
   secao("rotinas/ui: alcance autonomo");
   {
-    const { ui, ultimo, guardadas } = montar([]);
+    let pedidosAviso = 0;
+    const { ui, ultimo, guardadas } = montar([], { aoPedirAviso: () => (pedidosAviso += 1) });
     botao(ui.elemento, "Nova rotina")!.click();
     const dlg = ultimo();
     const alcance = porRotulo(dlg, "Alcance") as HTMLSelectElement;
     const ferramentas = porRotulo(dlg, "Ferramentas autorizadas") as HTMLSelectElement;
     checar("a lista de ferramentas comeca escondida", ferramentas.hidden === true);
     escolher(alcance, "autonoma");
+    checar("alcance autonomo pede permissao de notificacao no gesto de troca", pedidosAviso === 1, pedidosAviso);
     checar("alcance autonomo revela as ferramentas", ferramentas.hidden === false);
     const oferecidas = [...ferramentas.options].map((o) => o.value);
     checar("irreversivel nao entra na lista", !oferecidas.includes("documento_excluir"), oferecidas);
@@ -181,5 +189,19 @@ export async function verificarRotinasUi(): Promise<void> {
     botao(dlg, "Adicionar")!.click();
     await new Promise((r) => setTimeout(r, 10));
     checar("salva so com skill, sem texto", guardadas()[0]?.skills?.join() === "s1", guardadas()[0]);
+  }
+
+  secao("rotinas/ui: clique duplo nao duplica rotina");
+  {
+    const { ui, ultimo, guardadas } = montar([], { atrasoSalvarMs: 10 });
+    botao(ui.elemento, "Nova rotina")!.click();
+    const dlg = ultimo();
+    (porRotulo(dlg, "Nome da rotina") as HTMLInputElement).value = "Sem duplicata";
+    (porRotulo(dlg, "Instruções") as HTMLTextAreaElement).value = "listar";
+    const btn = botao(dlg, "Adicionar")!;
+    btn.click();
+    btn.click();
+    await new Promise((r) => setTimeout(r, 25));
+    checar("clique duplo cria apenas uma rotina", guardadas().length === 1, guardadas());
   }
 }
