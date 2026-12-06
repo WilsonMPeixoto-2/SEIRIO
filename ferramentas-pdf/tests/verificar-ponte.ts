@@ -437,7 +437,10 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
   const docEventos = new Map<string, Set<Ouvinte>>();
   const addEv = (mapa: Map<string, Set<Ouvinte>>) => (tipo: string, fn: Ouvinte) => {
     let s = mapa.get(tipo);
-    if (!s) mapa.set(tipo, (s = new Set()));
+    if (!s) {
+      s = new Set();
+      mapa.set(tipo, s);
+    }
     s.add(fn);
   };
   const rmEv = (mapa: Map<string, Set<Ouvinte>>) => (tipo: string, fn: Ouvinte) => {
@@ -456,7 +459,7 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
   const portas: PortaSimulada[] = [];
   const postadas: unknown[] = [];
   const storageOuvintes = new Set<(m: Record<string, unknown>, a: string) => void>();
-  let intervalosAtivos = new Map<number, Ouvinte>();
+  const intervalosAtivos = new Map<number, Ouvinte>();
   let proxIntervalo = 1;
   let leiturasStorage = 0;
   let contextoId: string | undefined = "ext-teste-id";
@@ -524,7 +527,7 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
   // Troca de porta + onDisconnect tardio da porta 1 NAO pode derrubar a porta 2.
   for (const fn of [...storageOuvintes]) fn({ [CHAVE_ABERTURA]: { newValue: 2 } }, "local");
   checar("novo aviso abre porta 2 e desconecta porta 1", portas.length === 2 && portas[0].desconectada);
-  portas[0].onDisconnect.forEach((fn) => fn());
+  for (const fn of portas[0].onDisconnect) fn();
   disparar(winEventos, "message", { source: mockWindow, data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
   checar("onDisconnect tardio da porta 1 nao invalida a porta 2", portas[1]?.enviadas.length === 1);
 

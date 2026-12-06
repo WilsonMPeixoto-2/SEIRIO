@@ -10,7 +10,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ## 1. SEIRIO Login (Acesso Legível 1.3.3)
 
-- **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
+- **Escopo único:** `https://prefeitura.sei.rio/sip/login.php` e `https://prefeitura.sei.rio/sip/login.php?*`.
 - **Permissões declaradas:** **nenhuma** (`permissions: []`, sem `host_permissions`, sem `storage`, sem `background`).
 - **O que faz:** converte o campo mascarado de senha do SIP em `<input type="password">` nativo, adiciona o botão de mostrar/ocultar senha, aviso de Caps Lock e botão opcional de ampliação visual do CAPTCHA.
 - **Dados:** não lê, não armazena e não transmite credenciais, cookies ou dados pessoais para lugar algum. O gerenciador de senhas do Chrome continua responsável por salvar/preencher credenciais, e o envio ocorre exclusivamente pelo formulário nativo do SEI.Rio.

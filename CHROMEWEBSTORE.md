@@ -36,7 +36,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ### Justificativa de cada permissão (aba Privacy)
 
-- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e chaves de Base de Dados isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync`).
+- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e credenciais de Base de Dados `KEY_USER`/`API_KEY` isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync` nem incluídas em backups `config.json` exportados). Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado e entradas residuais são limpas.
 - **`sidePanel`:** Exibe o painel lateral nativo do Chrome com as abas Favoritos, Histórico, Projetos, Demandas e Assistente de IA ao lado da tela do SEI.Rio.
 - **`alarms`:** Dispara periodicamente verificações locais e rotinas agendadas pelo próprio usuário no painel lateral, de forma compatível com o ciclo de vida efêmero do Service Worker MV3.
 - **Permissões opcionais (`notifications`, `downloads`, `idle`):** Solicitadas somente mediante clique explícito do usuário:
@@ -59,7 +59,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
   > 1. Clique no ícone da extensão (ou acesse *Opções*) para abrir `html/options.html` e testar a seção **Estilo Avançado** (temas claro/escuro e paletas) e toggles de módulos.
   > 2. Na página de opções, clique em **Ferramentas de PDF** (`html/ferramentas-pdf.html`), selecione **Organizar PDF** e carregue qualquer PDF de exemplo para visualizar miniaturas, reordenar páginas e baixar o PDF resultante 100% offline.
   > 3. Abra o painel lateral (`html/painel.html` / `html/agente.html`) para inspecionar a interface do Assistente de IA (desativado até o usuário inserir sua própria chave de API) e das abas Favoritos/Histórico/Projetos/Demandas.
-  > 4. O código-fonte integral, scripts de build reproduzível e 45+ testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
+  > 4. O código-fonte integral, scripts de build reproduzível, 28 suítes TypeScript e 46 testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
 
 ---
 
@@ -69,6 +69,6 @@ Consulte o dossiê específico em [`acesso-legivel/CHROMEWEBSTORE.md`](https://g
 
 Resumo rápido:
 - **Permissões:** **zero** (`permissions: []`).
-- **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
+- **Escopo único:** `https://prefeitura.sei.rio/sip/login.php` e `https://prefeitura.sei.rio/sip/login.php?*`.
 - **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
 - **Política de Privacidade:** `https://sei-rio-extensoes.vercel.app/privacidade.html`.

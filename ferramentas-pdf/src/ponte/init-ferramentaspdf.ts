@@ -227,7 +227,7 @@ async function tentarConectarSeHaPagina(): Promise<void> {
   }
   try {
     const v = await chrome.storage.local.get(CHAVE_ABERTURA);
-    if (v && v[CHAVE_ABERTURA]) conectar();
+    if (v?.[CHAVE_ABERTURA]) conectar();
   } catch {
     if (!contextoAtivo()) desativarPorInvalidacao();
   }
