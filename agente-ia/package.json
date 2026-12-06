@@ -12,8 +12,8 @@
     "evals": "tsx evals/rodar.ts"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.300",
-    "@types/node": "^22.20.2",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
     "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
     "pdfjs-dist": "6.5.438",

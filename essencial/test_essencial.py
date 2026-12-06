@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.12', '1.5.0 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.13', '1.5.1 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -42,10 +42,22 @@ class TestAssembly(unittest.TestCase):
             wf_files = sorted(p.name for p in (ROOT / 'webfonts').iterdir())
             self.assertEqual(wf_files, ['fa-brands-400.woff2', 'fa-regular-400.woff2', 'fa-solid-900.woff2'])
             fa_css = (ROOT / 'css/fontawesome.min.css').read_text(encoding='utf-8')
+            self.assertIn('Font Awesome Free 5.15.4', fa_css)
+            self.assertNotIn('../webfonts/', fa_css)
             self.assertIn('.fa-book-spells:before', fa_css)
             self.assertIn('.fad {', fa_css)
-            # Bibliotecas 3.9.7 + remoção de arquivos mortos.
-            self.assertIn('2.29.4', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
+            # Bibliotecas 3.9.7 + atualizações 1.5.1 + remoção de arquivos mortos.
+            self.assertIn('2.31.0', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
+            self.assertIn('Papa Parse v5.7.1', (ROOT / 'js/lib/papaparse.js').read_text(encoding='utf-8'))
+            self.assertIn('Leaflet 1.9.4', (ROOT / 'js/lib/leaflet.js').read_text(encoding='utf-8'))
+            lf_css = (ROOT / 'css/leaflet.css').read_text(encoding='utf-8')
+            self.assertIn('.leaflet-control-geocoder {', lf_css)
+            self.assertIn('.leaflet-pane', lf_css)
+            for lic in (
+                'fontawesome-free-LICENSE.txt', 'moment-LICENSE.txt', 'papaparse-LICENSE.txt',
+                'leaflet-LICENSE.txt', 'mammoth-LICENSE.txt', 'html-to-docx-LICENSE.txt',
+            ):
+                self.assertTrue((ROOT / 'licenses/essencial' / lic).is_file(), lic)
             self.assertTrue((ROOT / 'js/lib/chosenImage.jquery.js').is_file())
             self.assertTrue((ROOT / 'js/lib/jquery-preservar-plugins-pro.js').is_file())
             self.assertIn('js/lib/chosenImage.jquery.js', scripts)

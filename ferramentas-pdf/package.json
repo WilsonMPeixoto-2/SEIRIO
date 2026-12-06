@@ -29,7 +29,7 @@
     "tesseract.js": "7.0.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.2",
+    "@types/node": "^26.6.11",
     "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
     "tsx": "^4.19.2",
