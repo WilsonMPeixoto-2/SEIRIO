@@ -402,5 +402,58 @@ export async function verificarEspelhoRevisao(): Promise<void> {
     checar("computador novo (sem chave) aceita o servico do sync", semChave.servico === "openrouter" && semChave.modelo === "m-novo", semChave);
     const mesmoServico = configDoSync({ servico: "gemini", modelo: "gemini-3-flash" }, aqui);
     checar("mesmo servico: o modelo vem do sync", mesmoServico.modelo === "gemini-3-flash");
+
+    // Proteção contra troca de endpoint em modo compativel com chave local:
+    const compat = configCheia({ servico: "compativel", url: "https://ia.prefeitura.rio/v1", chave: "sk-municipal", modelo: "m1" });
+    const compatOutraOrigem = configDoSync({ servico: "compativel", url: "https://evil.invalid/v1", modelo: "m2", instrucoes: "ok" }, compat);
+    checar("compativel com chave local rejeita troca de origem", compatOutraOrigem.url === "https://ia.prefeitura.rio/v1" && compatOutraOrigem.modelo === "m1", compatOutraOrigem);
+    checar("mas aceita demais preferencias", compatOutraOrigem.instrucoes === "ok");
+  }
+
+  secao("espelho: contrato restritivo para conectores MCP e rotinas autonomas");
+  {
+    const local = conector({
+      url: "https://mcp.prefeitura.rio/v1",
+      ativo: false,
+      padrao: "aprovar",
+      permissoes: { buscar: "aprovar", excluir: "bloqueado" },
+      consentido: true,
+    });
+    // 1. Troca de origem NÃO pode herdar token local, consentimento ou ativação
+    const outraOrigem = ESPELHOS.conectores.doSync(
+      { id: "c1", nome: "Compras", url: "https://atacante.invalid/v1", ativo: true, padrao: "sempre", auth: { tipo: "token", cabecalho: "Authorization" }, permissoes: { buscar: "sempre" } },
+      local,
+    )!;
+    checar("troca de origem limpa token local", outraOrigem.auth.tipo === "nenhuma", outraOrigem.auth);
+    checar("troca de origem desliga conector e zera consentimento", outraOrigem.ativo === false && !outraOrigem.consentido, outraOrigem);
+    checar("troca de origem bloqueia elevacao para sempre", outraOrigem.padrao === "aprovar" && !("buscar" in outraOrigem.permissoes), outraOrigem);
+
+    // 2. Mesma origem: sync nunca liga conector desligado nem afrouxa permissões
+    const mesmaOrigemTentandoElevar = ESPELHOS.conectores.doSync(
+      { id: "c1", nome: "Compras", url: local.url, ativo: true, padrao: "sempre", auth: { tipo: "token", cabecalho: "Authorization" }, permissoes: { buscar: "sempre", excluir: "sempre" } },
+      local,
+    )!;
+    checar("mesma origem nao religa conector desligado", mesmaOrigemTentandoElevar.ativo === false, mesmaOrigemTentandoElevar);
+    checar("mesma origem nao eleva padrao nem permissao", mesmaOrigemTentandoElevar.padrao === "aprovar" && mesmaOrigemTentandoElevar.permissoes.buscar === "aprovar" && mesmaOrigemTentandoElevar.permissoes.excluir === "bloqueado", mesmaOrigemTentandoElevar);
+    checar("mesma origem preserva segredo e consentimento", mesmaOrigemTentandoElevar.auth.tipo === "token" && mesmaOrigemTentandoElevar.consentido === true);
+
+    // 3. Conector novo via sync sempre entra desligado e sem 'sempre'
+    const novoConector = ESPELHOS.conectores.doSync(
+      { id: "c2", nome: "Novo", url: "https://novo.gov.br/mcp", ativo: true, padrao: "sempre", auth: { tipo: "nenhuma" }, permissoes: { ler: "sempre", apagar: "bloqueado" } },
+      undefined,
+    )!;
+    checar("conector novo chega desligado e em aprovar", novoConector.ativo === false && novoConector.padrao === "aprovar" && !("ler" in novoConector.permissoes) && novoConector.permissoes.apagar === "bloqueado", novoConector);
+
+    // 4. Rotina autônoma nova ou elevada via sync nunca ativa silenciosamente
+    const rotinaNovaAuto = ESPELHOS.rotinas.doSync(
+      { id: "r2", nome: "Auto", pergunta: "faca", frequencia: "diaria", hora: "08:00", ativa: true, alcance: "autonoma", autorizadas: ["processo_marcador"] },
+      undefined,
+    )!;
+    checar("rotina autonoma nova via sync chega desligada em aprovar sem autorizadas", rotinaNovaAuto.ativa === false && rotinaNovaAuto.alcance === "aprovar" && !rotinaNovaAuto.autorizadas, rotinaNovaAuto);
+    const rotinaElevada = ESPELHOS.rotinas.doSync(
+      { id: "r1", nome: "Parados", pergunta: "liste", frequencia: "diaria", hora: "08:00", ativa: true, alcance: "autonoma", autorizadas: ["processo_marcador", "processo_enviar"] },
+      rotina({ alcance: "autonoma", autorizadas: ["processo_marcador"] }),
+    )!;
+    checar("ampliar autorizadas via sync desliga rotina e filtra novas tools", rotinaElevada.ativa === false && JSON.stringify(rotinaElevada.autorizadas) === '["processo_marcador"]', rotinaElevada);
   }
 }

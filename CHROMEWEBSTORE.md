@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.4.9`, manifesto `3.9.5.11`) e **SEIRIO Login** (`1.3.1`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.0`, manifesto `3.9.5.12`) e **SEIRIO Login** (`1.3.2`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.4.9` / `3.9.5.11`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.0` / `3.9.5.12`)
 
 ### Ficha da loja (Store Listing)
 
@@ -36,7 +36,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ### Justificativa de cada permissão (aba Privacy)
 
-- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e, caso opte pelo Assistente de IA, a chave de API exclusivamente em `chrome.storage.local`.
+- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e chaves de Base de Dados isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync`).
 - **`sidePanel`:** Exibe o painel lateral nativo do Chrome com as abas Favoritos, Histórico, Projetos, Demandas e Assistente de IA ao lado da tela do SEI.Rio.
 - **`alarms`:** Dispara periodicamente verificações locais e rotinas agendadas pelo próprio usuário no painel lateral, de forma compatível com o ciclo de vida efêmero do Service Worker MV3.
 - **Permissões opcionais (`notifications`, `downloads`, `idle`):** Solicitadas somente mediante clique explícito do usuário:
@@ -63,12 +63,12 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ---
 
-## 2. SEIRIO Login — Acesso Legível (`1.3.1`)
+## 2. SEIRIO Login — Acesso Legível (`1.3.2`)
 
 Consulte o dossiê específico em [`acesso-legivel/CHROMEWEBSTORE.md`](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-1-3/acesso-legivel/CHROMEWEBSTORE.md).
 
 Resumo rápido:
 - **Permissões:** **zero** (`permissions: []`).
 - **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
-- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_1.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
+- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_2.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
 - **Política de Privacidade:** `https://sei-rio-extensoes.vercel.app/privacidade.html`.

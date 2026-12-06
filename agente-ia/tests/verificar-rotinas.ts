@@ -9,6 +9,7 @@ import {
   alarmesDe,
   estourouTeto,
   avaliarPassos,
+  comExclusividadeDeRotina,
   descreverFrequencia,
   MAX_EXECUCOES,
   normalizarRotina,
@@ -35,7 +36,7 @@ const rotina = (r: Partial<Rotina> = {}): Rotina => ({
 const quarta10h = new Date(2026, 8, 23, 10, 0);
 const quarta7h = new Date(2026, 8, 23, 7, 0);
 
-export function verificarRotinas(): void {
+export async function verificarRotinas(): Promise<void> {
   secao("rotinas: diaria");
   checar("antes da hora, nao vence", vencidas([rotina()], quarta7h).length === 0);
   checar("depois da hora, vence", vencidas([rotina()], quarta10h).length === 1);
@@ -189,4 +190,38 @@ export function verificarRotinas(): void {
   checar("sem teto, nunca para", !estourouTeto(rotina(), 999, 5.5));
   checar("teto zero e o mesmo que sem teto", !estourouTeto(rotina({ teto: 0 }), 999, 5.5));
   checar("cotacao maior estoura mais cedo", estourouTeto(rotina({ teto: 1 }), 0.19, 6));
+
+  secao("rotinas: exclusividade entre paineis e reentrancia");
+  {
+    let ocupada = false;
+    const lockFalso = {
+      request: async (_nome: string, _opcoes: { ifAvailable: true }, fn: (lock: unknown) => Promise<void> | void) => {
+        if (ocupada) return fn(null);
+        ocupada = true;
+        try {
+          return await fn({ name: _nome });
+        } finally {
+          ocupada = false;
+        }
+      },
+    };
+    let liberacao!: () => void;
+    let rodou = 0;
+    const primeira = comExclusividadeDeRotina(async () => {
+      rodou += 1;
+      await new Promise<void>((r) => {
+        liberacao = r;
+      });
+    }, lockFalso);
+    const segunda = comExclusividadeDeRotina(async () => {
+      rodou += 1;
+    }, lockFalso);
+    liberacao();
+    const [ok1, ok2] = await Promise.all([primeira, segunda]);
+    checar("primeira rotina obtem exclusividade e segunda e ignorada", ok1 === true && ok2 === false && rodou === 1, { ok1, ok2, rodou });
+    const terceira = await comExclusividadeDeRotina(async () => {
+      rodou += 1;
+    }, lockFalso);
+    checar("apos liberacao, proxima rotina executa normalmente", terceira === true && rodou === 2, { terceira, rodou });
+  }
 }

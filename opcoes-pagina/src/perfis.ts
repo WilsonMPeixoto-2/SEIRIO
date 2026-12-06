@@ -5,7 +5,7 @@
  * existirem, sao preservados em data-legado e devolvidos na coleta.
  */
 import { h } from "@comum/ui/dom";
-import type { Perfil } from "./armazenamento";
+import { type Perfil, urlApiValida } from "./armazenamento";
 
 interface Campo {
   nome: string;
@@ -110,10 +110,14 @@ export function coletarPerfis(lista: HTMLElement): { perfis: Perfil[]; descartad
     const valores: Perfil = { ...(JSON.parse(p.getAttribute("data-legado") || "{}") as Perfil) };
     for (const c of campos) {
       c.classList.remove("campo-invalido");
+      const nomeCampo = c.getAttribute("data-campo") as string;
       if (c.hasAttribute("required") && c.value === "") {
         c.classList.add("campo-invalido");
         faltando += 1;
-      } else valores[c.getAttribute("data-campo") as string] = c.value;
+      } else if (nomeCampo === "URL_API" && !urlApiValida(c.value)) {
+        c.classList.add("campo-invalido");
+        faltando += 1;
+      } else valores[nomeCampo] = c.value;
     }
     if (faltando > 0) descartados += 1;
     else perfis.push(Object.fromEntries(ORDEM_GRAVADA.map((k) => [k, valores[k] ?? ""])));

@@ -6,7 +6,7 @@
 
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { s, validar } from "../src/motor/esquema";
-import { Motor, resolverReferencias } from "../src/motor/motor";
+import { cortarSemPartir, finalSemPartir, Motor, resolverReferencias } from "../src/motor/motor";
 import { promptSistema } from "../src/motor/prompt";
 import { Acumulador } from "../src/motor/provedor";
 import { definirTool, RegistroTools } from "../src/motor/tools";
@@ -478,6 +478,15 @@ export async function verificarMotor(): Promise<void> {
         escritas2.get("escreve_sem_passada") === puro("escreve_sem_passada"),
       [...escritas2],
     );
+  }
+
+  secao("surrogates utf-16: cortarSemPartir e finalSemPartir");
+  {
+    const comEmoji = "ab😀cd";
+    checar("cortarSemPartir nao parte par substituto no limite", cortarSemPartir(comEmoji, 3) === "ab", cortarSemPartir(comEmoji, 3));
+    checar("cortarSemPartir inclui emoji inteiro quando cabe", cortarSemPartir(comEmoji, 4) === "ab😀", cortarSemPartir(comEmoji, 4));
+    checar("finalSemPartir nao inicia pela metade baixa do emoji", finalSemPartir(comEmoji, 3) === "cd", finalSemPartir(comEmoji, 3));
+    checar("finalSemPartir mantem emoji inteiro quando cabe", finalSemPartir(comEmoji, 4) === "😀cd", finalSemPartir(comEmoji, 4));
   }
 
   secao("tools: contrato");

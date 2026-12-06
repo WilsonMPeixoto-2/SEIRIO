@@ -1,4 +1,4 @@
-/* SEIRIO Login / Acesso Legível 1.3.1. Sem armazenamento ou rede. */
+/* SEIRIO Login / Acesso Legível 1.3.2. Sem armazenamento ou rede. */
 (() => {
   'use strict';
   const form = document.querySelector('form#frmLogin');
@@ -123,6 +123,7 @@
       toggle.addEventListener('click', () => {
         if (!passwordField) return;
         if (passwordField.type === 'text') { hide(); return; }
+        clearTimeout(timer);
         passwordField.type = 'text';
         render(true);
         timer = setTimeout(hide, 20000);
@@ -189,12 +190,28 @@
     image.insertAdjacentElement('afterend', button);
   }
   enhanceCaptcha();
-  // O SEI pode inicializar MaskedPassword após document_idle e injetar CAPTCHA após tentativas.
+  // O SEI pode inicializar MaskedPassword após document_idle, substituir o campo ou injetar CAPTCHA após tentativas.
   const observer = new MutationObserver((mutationList) => {
-    if (!mutationList.some((m) => m.addedNodes.length > 0)) return;
+    if (!mutationList.some((m) => m.addedNodes.length > 0 || m.removedNodes.length > 0)) return;
     const lateMasked = form.querySelector('#pwdSenha.masked');
-    if (lateMasked && lateMasked.type === 'text') bindPasswordField(false);
+    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected;
+    if ((lateMasked && lateMasked.type === 'text') || detached) bindPasswordField(false);
     enhanceCaptcha();
   });
   observer.observe(form, { childList: true, subtree: true });
+
+  window.addEventListener('pagehide', () => {
+    hide();
+    if (caps) caps.hidden = true;
+    observer.disconnect();
+  });
+  window.addEventListener('pageshow', () => {
+    hide();
+    if (caps) caps.hidden = true;
+    observer.observe(form, { childList: true, subtree: true });
+    if (!passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected) {
+      bindPasswordField(false);
+    }
+    enhanceCaptcha();
+  });
 })();

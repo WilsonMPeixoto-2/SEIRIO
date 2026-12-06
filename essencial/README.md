@@ -1,26 +1,34 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.4.9
+# SEIRIO Plus — SEI.RIO Essencial 1.5.0
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-A versão **1.4.9** (manifesto `3.9.5.11`) consolida as correções de segurança, conformidade Manifest V3 / Chrome Web Store, licenciamento (troca de Font Awesome Pro por Font Awesome Free 5.15.0) e contraste WCAG 2.1 AA. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.4.9) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
+A versão **1.5.0** (manifesto `3.9.5.12`) conclui o endurecimento de segurança, privacidade, concorrência e ciclo de vida após a auditoria profunda do código-fonte e a triagem seletiva do SEI Pro `v3.9.7` — sem regressão de nenhuma evolução municipal (WCAG 2.1 AA, jQuery 4.1.0, Font Awesome Free 5.15.0, escopo estrito e login municipal). [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
 
-## O que mudou na 1.4.9
+## O que mudou na 1.5.0
 
-- **Login municipal sem travamento no CAPTCHA.** Corrigido o loop infinito do `MutationObserver` em `login.js` quando existe um campo oculto `#hdnInfraCaptcha` antes do container visual do desafio, e adicionada reconversão caso o `MaskedPassword` inicialize após `document_idle`.
-- **Licenciamento AGPL-3.0 limpo e pacote ~17 MB menor.** Removidos todos os arquivos proprietários do Font Awesome Pro 5.14.0 (`css/fontawesome.pro.min.css` e `webfonts/pro/*`) e formatos legados (`.svg`, `.eot`, `.ttf`, `.woff`), substituídos por Font Awesome Free 5.15.0 (`.woff2` apenas) com aliases de compatibilidade para os 15 glifos usados pelo código legado. Removidos ativos mortos de outros órgãos e vídeos não referenciados.
-- **Escopo estrito ao SEI.Rio (`https://prefeitura.sei.rio/*`).** Todos os `content_scripts` e `web_accessible_resources` do manifesto foram recortados exclusivamente para `https://prefeitura.sei.rio/*`, removendo padrões genéricos `*://*.br/*`, `*://*.org/*` e `*://*.rio/*`. A entrada `tree.js`/`tree.css` passa a atuar apenas nas ações de árvore.
-- **Segurança e Manifest V3 (pronta para Chrome Web Store).**
-  - Removido `new Function()` em `forceOnLoadBody` / `forceOnLoadBodyPage` (com proteção contra reabertura duplicada do aviso de novidades após login, upstream `d163b408`).
-  - Chaves de IA nunca são gravadas no `localStorage` da página nem registradas no `console.log`.
-  - Desativadas `observeAcaoPro()` e `changeBasePro()` em `init_db.js` (bloqueando escrita de storage via DOM ou parâmetros de URL).
-  - Atualizadas 11 bibliotecas de terceiros para versões oficiais do SEI Pro 3.9.7 (incluindo `moment.js 2.29.4`, `crypto-js`, `dropzone`, `jkanban`, `jmespath`, `jszip-utils`).
-  - Corrigidos ícone de notificação do Agente/Aviso de Atribuição (`icons/lab/icon-128.png`), preservação do gesto do usuário em `chrome.permissions.request()`, reconexão da porta do Agente após timeout do service worker, detecção `isChrome` compatível com Chrome 152+, validação de `sender.id` no `background.js`, listener `chrome.storage.onChanged` resiliente à invalidação de contexto em todos os módulos recompilados e origem explícita em `window.postMessage`.
-  - Removida a abertura forçada de aba externa a cada atualização (abre apenas na primeira instalação).
-- **Contraste WCAG 2.1 AA na raiz e melhorias seletivas.**
-  - Ajustados os tokens `--spro-fraco` e `--spro-perigo` em `sei-comum/src/ui/base.css`, botão destrutivo primário no modo escuro, `--ink-3` e switch do Agente de IA, switch e sincronia ao vivo do modal Aparência, notas Post-it da Grade e colisão de `!important` em `css/sei-pro.css` sobre prazos e ícones legados.
-  - Remapeamento de documentos no modo escuro passa a usar o fundo escuro efetivo do tema e o fundo adaptado de ancestrais.
-  - Processos sigilosos na Grade passam a exibir marcadores e prazo nativos com edição bloqueada (upstream `60c6836c`), preservando a etiqueta municipal com quebra de linha.
-  - `CSSJSON.init` deixa de sobrescrever `String.prototype.trim`/`repeat` (upstream `d455deb5`).
+- **Segurança de sincronização e privilégio mínimo no Assistente de IA (correção própria).**
+  - `espelho.ts`: conectores MCP recebidos via `chrome.storage.sync` só mantêm token/consentimento local se a origem (`scheme://host:port`) for idêntica; conectores novos ou com origem alterada chegam desligados (`ativo: false`), sem `auth`/`consentido` e sem permissão `permitir`; conectores existentes só podem restringir permissões.
+  - Rotinas autônomas novas vindas do `sync` são rebaixadas para `aprovar` e `ativa: false`; rotinas autônomas existentes com ampliação de `autorizadas` são desativadas e intersectadas com as permissões locais.
+  - Se `servico === "compativel"` com chave local salva, uma alteração remota de origem de `url` via `sync` é ignorada, impedindo redirecionamento silencioso de credencial.
+  - Sincronização de skills exige exclusivamente URL `https:`.
+  - Consulta de cotação do dólar (PTAX/AwesomeAPI) deixa de ocorrer automaticamente sem chave de IA configurada pelo usuário.
+  - Exclusividade de rotinas via Web Locks (`navigator.locks`) + trava síncrona in-page elimina corridas entre múltiplos painéis abertos.
+- **Isolamento de credenciais, validação de importação/exportação e acesso ao Painel Lateral em `options.html` (correção própria).**
+  - Credenciais de Base de Dados (`KEY_USER`, `API_KEY`) agora ficam exclusivamente em `chrome.storage.local` (`seirio_perfis_segredos_v1`), nunca mais trafegando no `chrome.storage.sync` nem vazando em `config.json` exportado (com migração automática de dados legados do `sync` para `local` e reidratação transparente em `init.js`).
+  - Importação (`#import`) valida estritamente o esquema de `dataValues` e o protocolo das URLs de API (`https:` ou `http://localhost`/`127.0.0.1`), rejeitando JSON arbitrário ou `javascript:`.
+  - Adicionado botão **Painel Lateral** na barra de configurações para abrir o `chrome.sidePanel` diretamente sob gesto do usuário.
+- **Proteção contra recarga indevida no Aviso de Atribuição e ciclo de vida do Login (correção própria).**
+  - `aviso-atribuicao`: revalida `cfg.ligado`, `document.hidden` e `telaOcupada(doc)` **após** o atraso aleatório de até 15 s (com guarda contra reentrância); `telaOcupada()` passa a detectar rascunhos em `<textarea>`, campos editáveis focados e editor de post-it da Grade (`.spro-pi-editor`); `setInterval` encerra ao invalidar contexto/sair da página; `servico.ts` retorna `undefined` após `sendResponse` síncrono.
+  - `login.js` (`1.3.2`): limpa o temporizador de 20 s antes de reagendar, reconecta o botão se `#pwdSenha` for substituído no DOM (mesmo sem `.masked`) e limpa/reconecta `MutationObserver` nos eventos `pagehide`/`pageshow` (bfcache).
+- **Adoção seletiva de correções oficiais do SEI Pro 3.9.6 / 3.9.7 (sem regressões):**
+  - **Filerobot 4.2.0 oficial + `useBackendTranslations: false` + `scriptCharset: 'UTF-8'`** (`a1f1a7ae`): biblioteca oficial sem telemetria Scaleflex (`i18n.ultrafast.io`/`neo.wordplex.io`) e sem mojibake em páginas ISO-8859-1.
+  - **Chosen + `chosenImage.jquery.js` oficiais** (`a1f1a7ae`) e remoção do pré-carregamento desnecessário de `jquery-table-edit.min.js`.
+  - **Compressão única de imagens (`qualityImages` + `data-cke-spro-comprimir`)** (`89dcb2f0`, `#95`): codificação única até 2× a largura exibida, mantendo a imagem original se não reduzir tamanho e sem recomprimir imagens já salvas.
+  - **Remoção do `modalLink.js` redundante no SEI 5** (`b50a76bd`) e proteção contra `TypeError` em `setOnClickExcluirProcBloco` (`584095bb`).
+  - **Aviso de filtro paginado (`#91`) adaptado com contraste WCAG AA sólido** (`e5e2e2ee`) e restauração da caixa `#filterTableHome` após troca de página (`cd6608b6`).
+  - **Preservação de plugins do jQuery da página (`jquery-preservar-plugins-pro.js`)** (`331df0d0`) integrada ao nosso jQuery `4.1.0` + `jquery-migrate-4.0.2` (sem rebaixar para jQuery 3.7.1).
+  - **Corte seguro de pares substitutos UTF-16 (`cortarSemPartir`/`finalSemPartir`)** no motor do Assistente (`e4585a38`).
+  - **Explicitamente rejeitados:** módulo servidor PHP, estilo de login upstream, downgrade de jQuery para 3.7.1 e exportação Google Docs.
 
 ## Instalar no Chrome
 
@@ -37,9 +45,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 
 ## Fonte, licença e validação
 
-O **SEIRIO Plus 1.4.9** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **05/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7` e as personalizações do SEIRIO. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus 1.5.0** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7` e o endurecimento próprio do SEIRIO. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
-[Baixar fonte e montagem da 1.4.9](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.4.9/SEI_RIO_ESSENCIAL_1_4_9_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4.9) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
+[Baixar fonte e montagem da 1.5.0](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.0/SEI_RIO_ESSENCIAL_1_5_0_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.0) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
@@ -53,7 +61,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_4_9.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_0.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado

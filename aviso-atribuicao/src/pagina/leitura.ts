@@ -20,21 +20,48 @@ function marcado(raiz: ParentNode | null | undefined, seletor: string): boolean 
   return !!raiz && [...raiz.querySelectorAll<HTMLInputElement>(seletor)].some((c) => c.checked);
 }
 
+const TIPOS_TEXTO = new Set(["", "text", "search", "email", "url", "tel", "number", "password"]);
+
+function elementoEditavel(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  const tag = el.tagName.toUpperCase();
+  if (tag === "TEXTAREA") return true;
+  if (tag === "INPUT") {
+    const tipo = (el.getAttribute("type") ?? "").trim().toLowerCase();
+    return TIPOS_TEXTO.has(tipo);
+  }
+  const ce = el.getAttribute("contenteditable");
+  return (el as HTMLElement).isContentEditable === true || ce === "" || ce === "true";
+}
+
+function temEdicaoAberta(raiz: ParentNode | null | undefined): boolean {
+  if (!raiz) return false;
+  if (raiz.querySelector("dialog[open], .spro-pi-editor")) return true;
+  for (const ta of raiz.querySelectorAll<HTMLTextAreaElement>("textarea")) {
+    if (!ta.hidden && ta.style.display !== "none" && ta.value.trim() !== "") return true;
+  }
+  return false;
+}
+
 /**
  * Ha trabalho em curso na tela do Controle? Modal de um modulo do SEI Pro (inclusive minimizado
  * na pastilha: os resultados do lote ainda nao confirmados nao sao gravados), `<dialog>` aberto,
- * dialogo do jQuery UI visivel ou processo marcado (tabela nativa ou Grade). Com algo assim, a
- * recarga tiraria o usuario do que esta fazendo.
+ * dialogo do jQuery UI visivel, editor/rascunho aberto, campo editavel focado ou processo marcado
+ * (tabela nativa ou Grade). Com algo assim, a recarga tiraria o usuario do que esta fazendo.
  */
 export function telaOcupada(doc: Document): boolean {
   for (const f of doc.querySelectorAll("iframe")) if ([...f.attributes].some((a) => MARCA_MODAL.test(a.name))) return true;
-  if (doc.querySelector("dialog[open]")) return true;
+  if (temEdicaoAberta(doc)) return true;
+  if (elementoEditavel(doc.activeElement)) return true;
   for (const d of doc.querySelectorAll<HTMLElement>(".ui-dialog")) {
     if (!d.hidden && d.style.display !== "none") return true;
   }
   if (marcado(doc, CHECKS_NATIVOS)) return true;
   // A Grade desenha num shadow root aberto; `.spro-cb` sao as caixas de selecao (as demais sao de configuracao).
-  return marcado(doc.querySelector("#spro-grade")?.shadowRoot, "input.spro-cb");
+  const sombra = doc.querySelector("#spro-grade")?.shadowRoot;
+  if (marcado(sombra, "input.spro-cb")) return true;
+  if (temEdicaoAberta(sombra)) return true;
+  return elementoEditavel((sombra as (ShadowRoot & { activeElement?: Element | null }) | undefined)?.activeElement);
 }
 
 /**

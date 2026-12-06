@@ -92,6 +92,27 @@ const memoria: Espelhada<Lembranca> = {
   doSync: (b) => b as unknown as Lembranca,
 };
 
+const RIGOR: Record<Permissao, number> = { sempre: 0, aprovar: 1, bloqueado: 2 };
+
+function maisRestrita(a: Permissao | undefined, b: Permissao | undefined): Permissao {
+  const pa: Permissao = a && a in RIGOR ? a : "aprovar";
+  const pb: Permissao = b && b in RIGOR ? b : "aprovar";
+  return RIGOR[pa] >= RIGOR[pb] ? pa : pb;
+}
+
+function origemDe(url: unknown): string | null {
+  try {
+    return typeof url === "string" && url.trim() ? new URL(url.trim()).origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function mesmaOrigem(a: unknown, b: unknown): boolean {
+  const oa = origemDe(a);
+  return oa !== null && oa === origemDe(b);
+}
+
 const rotinas: Espelhada<Rotina> = {
   prefixo: "spro_rotina_",
   id: (r) => r.id,
@@ -113,10 +134,29 @@ const rotinas: Espelhada<Rotina> = {
     }),
   doSync: (b, local) => {
     const vindo = b as unknown as Rotina;
+    // Rotina autônoma nova ou com elevação de escopo/ferramentas nunca ativa
+    // silenciosamente via storage.sync neste computador.
+    let alcance = vindo.alcance;
+    let ativa = Boolean(vindo.ativa);
+    let autorizadas = vindo.alcance === "autonoma" ? vindo.autorizadas : undefined;
+    if (alcance === "autonoma") {
+      if (!local || local.alcance !== "autonoma") {
+        alcance = "aprovar";
+        ativa = false;
+        autorizadas = undefined;
+      } else {
+        const locais = new Set(local.autorizadas ?? []);
+        const filtradas = (vindo.autorizadas ?? []).filter((t) => locais.has(t));
+        const ampliou = (vindo.autorizadas ?? []).some((t) => !locais.has(t));
+        autorizadas = filtradas.length ? filtradas : undefined;
+        if (ampliou) ativa = false;
+      }
+    }
     return {
       ...vindo,
-      // Alcance que deixou de ser autônomo não carrega autorização nenhuma.
-      ...(vindo.alcance === "autonoma" ? {} : { autorizadas: undefined }),
+      alcance,
+      ativa: local ? Boolean(local.ativa && ativa) : ativa && alcance !== "autonoma",
+      autorizadas: alcance === "autonoma" ? autorizadas : undefined,
       ...(local?.ultimas ? { ultimas: local.ultimas } : {}),
       ...(local?.ultimaEm ? { ultimaEm: local.ultimaEm } : {}),
       ...(local?.falhas ? { falhas: local.falhas } : {}),
@@ -142,22 +182,49 @@ const conectores: Espelhada<Conector> = {
       permissoes: excecoes,
     });
   },
-  doSync: (b, local) => {
+  doSync: (b, localQualquer) => {
     const vindo = b as unknown as Conector;
+    // Mesmo contrato restritivo de `arquivo/envelope.ts`: segredo, consentimento
+    // e permissões locais só sobrevivem quando a ORIGEM (esquema://host:porta)
+    // do conector permanece idêntica. Conector novo ou de outra origem chega
+    // desligado, sem segredo, sem consentimento e sem liberações "sempre".
+    const local = localQualquer && mesmaOrigem(vindo.url, localQualquer.url) ? localQualquer : undefined;
     const auth =
       vindo.auth?.tipo === "token"
-        ? { tipo: "token" as const, cabecalho: (vindo.auth as { cabecalho?: string }).cabecalho || "Authorization", valor: local?.auth.tipo === "token" ? local.auth.valor : "" }
-        : local?.auth ?? { tipo: "nenhuma" as const };
+        ? {
+            tipo: "token" as const,
+            cabecalho: (vindo.auth as { cabecalho?: string }).cabecalho || "Authorization",
+            valor: local?.auth.tipo === "token" ? local.auth.valor : "",
+          }
+        : local?.auth && local.auth.tipo === vindo.auth?.tipo
+          ? local.auth
+          : ({ tipo: "nenhuma" as const });
+    const permissoesDeLa = (vindo.permissoes ?? {}) as Record<string, Permissao>;
+    if (!local) {
+      const bloqueadas = Object.entries(permissoesDeLa).filter(([, p]) => p === "bloqueado");
+      return {
+        ...vindo,
+        auth: auth.tipo === "token" && !auth.valor ? { tipo: "nenhuma" } : auth,
+        ativo: false,
+        padrao: vindo.padrao === "bloqueado" ? "bloqueado" : "aprovar",
+        permissoes: Object.fromEntries(bloqueadas) as Record<string, Permissao>,
+      };
+    }
+    const permissoesDaqui = local.permissoes ?? {};
+    const permissoes: Record<string, Permissao> = {};
+    for (const k of new Set([...Object.keys(permissoesDeLa), ...Object.keys(permissoesDaqui)])) {
+      permissoes[k] = maisRestrita(permissoesDeLa[k] ?? vindo.padrao, permissoesDaqui[k] ?? local.padrao);
+    }
     return {
       ...vindo,
-      // Sem token guardado aqui, o conector chega como "sem autenticação": é
-      // o usuário que digita o token neste computador.
       auth: auth.tipo === "token" && !auth.valor ? { tipo: "nenhuma" } : auth,
-      permissoes: (vindo.permissoes ?? {}) as Record<string, Permissao>,
-      ...(local?.tools ? { tools: local.tools } : {}),
-      ...(local?.servidor ? { servidor: local.servidor } : {}),
-      ...(local?.verificadoEm ? { verificadoEm: local.verificadoEm } : {}),
-      ...(local?.consentido ? { consentido: true } : {}),
+      ativo: Boolean(local.ativo && vindo.ativo),
+      padrao: maisRestrita(vindo.padrao, local.padrao),
+      permissoes,
+      ...(local.tools ? { tools: local.tools } : {}),
+      ...(local.servidor ? { servidor: local.servidor } : {}),
+      ...(local.verificadoEm ? { verificadoEm: local.verificadoEm } : {}),
+      ...(local.consentido ? { consentido: true } : {}),
     };
   },
 };
@@ -193,8 +260,15 @@ export function configParaSync(c: Config): Omit<Config, "chave"> {
 export function configDoSync(bruto: Record<string, unknown>, local: Config): Config {
   const vindo = bruto as Partial<Config>;
   const outroServico = Boolean(vindo.servico) && vindo.servico !== local.servico;
+  const outraOrigem =
+    local.servico === "compativel" &&
+    typeof vindo.url === "string" &&
+    vindo.url.trim() !== "" &&
+    !mesmaOrigem(vindo.url, local.url);
   const preservar: Partial<Config> =
-    outroServico && local.chave ? { servico: local.servico, url: local.url, modelo: local.modelo, modeloAuxiliar: local.modeloAuxiliar } : {};
+    (outroServico || outraOrigem) && local.chave
+      ? { servico: local.servico, url: local.url, modelo: local.modelo, modeloAuxiliar: local.modeloAuxiliar }
+      : {};
   return { ...local, ...vindo, ...preservar, chave: local.chave };
 }
 

@@ -37,6 +37,7 @@ import { anotar, blocoDeMemoria, guardarMemoria, listarMemoria, MAX_TEXTO, type 
 import {
   alarmesDe,
   avaliarPassos,
+  comExclusividadeDeRotina,
   descreverAlcance,
   estourouTeto,
   descreverFrequencia,
@@ -883,7 +884,7 @@ class App {
 
   /** Busca a cotação do dia (uma vez por sessão, com cache de 6 h no storage). */
   private async atualizarCambio(): Promise<void> {
-    if (!this.config.reais) {
+    if (!this.config.reais || !this.config.chave.trim()) {
       this.cambio = null;
       this.mostrarUso();
       return;
@@ -2102,14 +2103,19 @@ class App {
    * limite sem perceber.
    */
   private async rodarRotinas(): Promise<void> {
-    const pendentes = vencidas(this.rotinas);
-    if (!pendentes.length || !this.config.chave) return;
-    if (this.motor?.ocupado || this.rotinaEmCurso) return;
-    for (let i = 0; i < 20 && !this.ponte.atual(); i += 1) await new Promise((r) => setTimeout(r, 1000));
-    if (!this.ponte.atual()) return;
-    for (const rotina of pendentes) {
-      if (!(await this.rodarRotina(rotina, "vencida"))) break;
-    }
+    if (!this.config.chave || this.motor?.ocupado || this.rotinaEmCurso) return;
+    await comExclusividadeDeRotina(async () => {
+      // Relê do storage já dentro da trava exclusiva: evita repetir uma rotina
+      // concluída há instantes por outro painel aberto.
+      this.rotinas = await listarRotinas();
+      const pendentes = vencidas(this.rotinas);
+      if (!pendentes.length || !this.config.chave || this.motor?.ocupado || this.rotinaEmCurso) return;
+      for (let i = 0; i < 20 && !this.ponte.atual(); i += 1) await new Promise((r) => setTimeout(r, 1000));
+      if (!this.ponte.atual() || this.motor?.ocupado || this.rotinaEmCurso) return;
+      for (const rotina of pendentes) {
+        if (!(await this.rodarRotina(rotina, "vencida"))) break;
+      }
+    });
   }
 
   /**
@@ -2124,6 +2130,7 @@ class App {
    * plano se aprova sozinho ou se espera o usuário.
    */
   private async rodarRotina(rotina: Rotina, motivo: "vencida" | "manual"): Promise<boolean> {
+    if (this.rotinaEmCurso) return false;
     const emReais = (d: number) => d * (this.cambio?.valor ?? 5.5);
     const veredito = cabeMaisUma(this.config.limites, emReais(this.uso.custo), await gastoDeHoje());
     if (!veredito.permite) {

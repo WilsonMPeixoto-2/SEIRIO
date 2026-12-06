@@ -110,9 +110,26 @@ UPSTREAM_3_9_7_LIBS = {
         'js/lib/jquery.toolbar.min.js',
         'fe36ef8d4bb4cfb52f3038af149b4a16b2276c4158ea6c8da1f9f7857078e8a9',
     ),
+    'upstream-3-9-7/filerobot-image-editor.min.js': (
+        'js/lib/filerobot-image-editor.min.js',
+        'e0159d39a5f1a70cb413a23dffc26aac1b244eb65f7c506b4b21156f82035b1c',
+    ),
+    'upstream-3-9-7/chosen.jquery.min.js': (
+        'js/lib/chosen.jquery.min.js',
+        'ab8ece2706fe65f275eba5d363da61495f0701081099f4f9dcd09dbd66502907',
+    ),
+    'upstream-3-9-7/chosenImage.jquery.js': (
+        'js/lib/chosenImage.jquery.js',
+        '2728c0d9699470a18716a5751ecf8e1518dd16da27fd0a43ff7697f38ca4b504',
+    ),
+    'upstream-3-9-7/jquery-preservar-plugins-pro.js': (
+        'js/lib/jquery-preservar-plugins-pro.js',
+        'f96c99024c4c8a43c5ff4fcd840c3a2d84fdefba5b1f6f1454caf72ef5e2a9ba',
+    ),
 }
 DEAD_FILES_1_4_9 = (
     'js/lib/_chosen.jquery.min.js',
+    'js/lib/modalLink.js',
     'js/sei-nucleo.js',
     'jsconfig.json',
     'js/modules/editor/README.md',
@@ -635,18 +652,410 @@ def install_updates(out, manifest):
             scripts = entry.get(key, [])
             if JQUERY_ANTIGO in scripts:
                 index = scripts.index(JQUERY_ANTIGO)
-                scripts[index:index + 1] = [JQUERY_NOVO, JQUERY_MIGRATE]
+                replacement_jq = [JQUERY_NOVO, JQUERY_MIGRATE] if group == 'content_scripts' else [
+                    JQUERY_NOVO, 'js/lib/jquery-preservar-plugins-pro.js', JQUERY_MIGRATE,
+                ]
+                scripts[index:index + 1] = replacement_jq
+            if 'js/lib/chosen.jquery.min.js' in scripts and 'js/lib/chosenImage.jquery.js' not in scripts:
+                cidx = scripts.index('js/lib/chosen.jquery.min.js')
+                scripts.insert(cidx + 1, 'js/lib/chosenImage.jquery.js')
     # O SEI 5 usa o jQuery nativo da página. A extensão só instala o seu
-    # no mundo da página quando o próprio SEI não oferece uma versão adequada.
+    # no mundo da página quando o próprio SEI não oferece uma versão adequada,
+    # preservando plugins do jQuery da página (ex.: $.fn.collapse do Bootstrap — upstream 331df0d0).
     patch(out, 'js/init.js',
           f'$.getScript(getUrlExtension("{JQUERY_ANTIGO}"), function () {{\n'
           '        $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
           '    });',
           f'$.getScript(getUrlExtension("{JQUERY_NOVO}"), function () {{\n'
-          f'        $.getScript(getUrlExtension("{JQUERY_MIGRATE}"), function () {{\n'
-          '            $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
+          '        $.getScript(getUrlExtension("js/lib/jquery-preservar-plugins-pro.js"), function () {\n'
+          f'            $.getScript(getUrlExtension("{JQUERY_MIGRATE}"), function () {{\n'
+          '                $.getScript(getUrlExtension("js/lib/jquery-ui.min.js"));\n'
+          '            });\n'
           '        });\n'
           '    });')
+    # Reidrata credenciais locais de bases (seirio_perfis_segredos_v1 em storage.local) em memória,
+    # mantendo chrome.storage.sync livre de KEY_USER e API_KEY.
+    patch(
+        out, 'js/init.js',
+        "function loadConfigPro() {\n"
+        "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
+        "    navegador.storage.sync.get({\n"
+        "        dataValues: ''\n"
+        "    }, function(items) {  \n"
+        "        if (typeof items !== 'undefined') {\n"
+        "            cacheConfigPaginaPro(items.dataValues);\n"
+        "            loadDataBaseProStorage(items);\n"
+        "        }\n"
+        "    });\n"
+        "}\n"
+        "/**\n"
+        " * Mudanca feita em OUTRO computador chega aqui pela area `sync`.\n"
+        " *\n"
+        " * Sem isto, a opcao alterada no outro navegador so passava a valer depois de\n"
+        " * um recarregamento manual. A pagina nao e recarregada sozinha (seria\n"
+        " * atropelar o trabalho de quem esta no meio de um processo): o cache local e\n"
+        " * atualizado, e a proxima leitura ja usa o valor novo.\n"
+        " */\n"
+        "function ouvirConfigSyncPro() {\n"
+        "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
+        "    if (!navegador.storage || !navegador.storage.onChanged) { return; }\n"
+        "    navegador.storage.onChanged.addListener(function(mudancas, area) {\n"
+        "        if (area !== 'sync' || !mudancas.dataValues) { return; }\n"
+        "        cacheConfigPaginaPro(mudancas.dataValues.newValue || '');\n"
+        "    });\n"
+        "}",
+        "function mesclarSegredosLocaisPro(texto, segredos) {\n"
+        "    if (!texto || !segredos || typeof segredos !== 'object') return texto || '';\n"
+        "    try {\n"
+        "        var lista = JSON.parse(texto);\n"
+        "        if (!Array.isArray(lista)) return texto;\n"
+        "        for (var i = 0; i < lista.length; i++) {\n"
+        "            var p = lista[i];\n"
+        "            if (!p || typeof p !== 'object' || !p.baseName) continue;\n"
+        "            var chave = String(p.baseName || '').trim() + '|' + String(p.baseTipo || '').trim() + '|' + String(p.URL_API || '').trim();\n"
+        "            var salvo = segredos[chave];\n"
+        "            if (salvo && typeof salvo === 'object') {\n"
+        "                if (!p.KEY_USER && typeof salvo.KEY_USER === 'string') p.KEY_USER = salvo.KEY_USER;\n"
+        "                if (!p.API_KEY && typeof salvo.API_KEY === 'string') p.API_KEY = salvo.API_KEY;\n"
+        "            }\n"
+        "        }\n"
+        "        return JSON.stringify(lista);\n"
+        "    } catch (e) {\n"
+        "        return texto;\n"
+        "    }\n"
+        "}\n"
+        "function loadConfigPro() {\n"
+        "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
+        "    navegador.storage.sync.get({ dataValues: '' }, function(items) {\n"
+        "        if (typeof items === 'undefined') return;\n"
+        "        navegador.storage.local.get({ seirio_perfis_segredos_v1: {} }, function(loc) {\n"
+        "            var completo = mesclarSegredosLocaisPro(items.dataValues, loc && loc.seirio_perfis_segredos_v1);\n"
+        "            cacheConfigPaginaPro(completo);\n"
+        "            loadDataBaseProStorage({ dataValues: completo });\n"
+        "        });\n"
+        "    });\n"
+        "}\n"
+        "function ouvirConfigSyncPro() {\n"
+        "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
+        "    if (!navegador.storage || !navegador.storage.onChanged) { return; }\n"
+        "    navegador.storage.onChanged.addListener(function(mudancas, area) {\n"
+        "        if ((area === 'sync' && mudancas.dataValues) || (area === 'local' && mudancas.seirio_perfis_segredos_v1)) {\n"
+        "            loadConfigPro();\n"
+        "        }\n"
+        "    });\n"
+        "}",
+    )
+    # Upstream a1f1a7ae: chosenImage separado do chosen.jquery.min.js oficial e Filerobot oficial sem telemetria Scaleflex.
+    patch(
+        out, 'js/init_all.js',
+        '        if (typeof $().chosen === \'undefined\') $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"));',
+        '        if (typeof $().chosen === \'undefined\') $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"));\n'
+        '        if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));',
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        'function checkLoadFileRobot(callback = false) {\n'
+        '    if (typeof window.FilerobotImageEditor === \'undefined\') {\n'
+        '        $.getScript(URL_SPRO+"js/lib/filerobot-image-editor.min.js", function(){\n'
+        '            if (typeof callback === \'function\') callback();\n'
+        '        });\n'
+        '    } else {',
+        'function checkLoadFileRobot(callback = false) {\n'
+        '    if (typeof window.FilerobotImageEditor === \'undefined\') {\n'
+        '        // Upstream a1f1a7ae: scriptCharset UTF-8 evita mojibake nas setas do recorte em páginas ISO-8859-1.\n'
+        '        $.ajax({ url: URL_SPRO+"js/lib/filerobot-image-editor.min.js", dataType: \'script\', scriptCharset: \'UTF-8\', cache: true }).done(function(){\n'
+        '            if (typeof callback === \'function\') callback();\n'
+        '        });\n'
+        '    } else {',
+    )
+    patch(
+        out, 'js/modules/editor/image-editor.js',
+        "                        translations: { 'toolbar.adjust': 'Ajustes' },\n"
+        "                        language: 'pt',",
+        "                        translations: { 'toolbar.adjust': 'Ajustes' },\n"
+        "                        language: 'pt',\n"
+        "                        // Upstream a1f1a7ae: desativa requisições a i18n.ultrafast.io e neo.wordplex.io (Scaleflex).\n"
+        "                        useBackendTranslations: false,",
+    )
+    # Upstream 89dcb2f0 (#95): compressão única de imagem (até 2x largura exibida) e marca efêmera apenas na imagem nova/trocada.
+    patch(
+        out, 'js/sei-pro-editor.js',
+        "function qualityImages( src, dst, quality, type) {\n"
+        "    var tmp = new Image(),\n"
+        "        canvas, context, cW, cH;\n"
+        "\n"
+        "        type = type || 'image/jpeg';\n"
+        "        quality = quality || qualidadeImagens*0.01;\n"
+        "\n"
+        "        cW = src.naturalWidth;\n"
+        "        cH = src.naturalHeight;\n"
+        "\n"
+        "        tmp.src = src.src;\n"
+        "        tmp.onload = function() {\n"
+        "            canvas = document.createElement( 'canvas' );\n"
+        "\n"
+        "            cW /= 2;\n"
+        "            cH /= 2;\n"
+        "\n"
+        "            if ( cW < src.width ) cW = src.width;\n"
+        "            if ( cH < src.height ) cH = src.height;\n"
+        "\n"
+        "            canvas.width = cW;\n"
+        "            canvas.height = cH;\n"
+        "            context = canvas.getContext( '2d' );\n"
+        "            // JPEG nao tem transparencia: sem fundo, a area transparente de um PNG (logotipo, assinatura) saia preta.\n"
+        "            if ( type !== 'image/png' ) {\n"
+        "                context.fillStyle = '#fff';\n"
+        "                context.fillRect( 0, 0, cW, cH );\n"
+        "            }\n"
+        "            context.drawImage( tmp, 0, 0, cW, cH );\n"
+        "\n"
+        "            dst.src = canvas.toDataURL( type, quality );\n"
+        "\n"
+        "            if ( cW <= src.width || cH <= src.height )\n"
+        "                return;\n"
+        "\n"
+        "            tmp.src = dst.src;\n"
+        "            setTimeout(() => { removeDataCkeSavedImg() }, 500);\n"
+        "        }\n"
+        "}",
+        "function qualityImages( src, dst, quality, type) {\n"
+        "    var tmp = new Image(),\n"
+        "        original = src.src;\n"
+        "\n"
+        "        type = type || 'image/jpeg';\n"
+        "        quality = quality || qualidadeImagens*0.01;\n"
+        "\n"
+        "        // Upstream 89dcb2f0 (#95): codificação única até 2x a largura exibida, preservando a original se não reduzir.\n"
+        "        tmp.onload = function() {\n"
+        "            var nW = tmp.naturalWidth, nH = tmp.naturalHeight;\n"
+        "            if ( !nW || !nH ) return;\n"
+        "            var exibida = src.width || nW,\n"
+        "                escala = Math.min( 1, ( exibida * 2 ) / nW ),\n"
+        "                cW = Math.max( 1, Math.round( nW * escala ) ),\n"
+        "                cH = Math.max( 1, Math.round( nH * escala ) ),\n"
+        "                canvas = document.createElement( 'canvas' ),\n"
+        "                context, saida;\n"
+        "\n"
+        "            canvas.width = cW;\n"
+        "            canvas.height = cH;\n"
+        "            context = canvas.getContext( '2d' );\n"
+        "            if ( type !== 'image/png' ) {\n"
+        "                context.fillStyle = '#fff';\n"
+        "                context.fillRect( 0, 0, cW, cH );\n"
+        "            }\n"
+        "            context.drawImage( tmp, 0, 0, cW, cH );\n"
+        "            saida = canvas.toDataURL( type, quality );\n"
+        "            if ( saida.length >= original.length ) return;\n"
+        "            dst.src = saida;\n"
+        "            if ( dst.getAttribute && dst.getAttribute( 'data-cke-saved-src' ) ) dst.setAttribute( 'data-cke-saved-src', saida );\n"
+        "        };\n"
+        "        tmp.src = original;\n"
+        "}",
+    )
+    patch(
+        out, 'js/modules/editor/image-base64.js',
+        "        SeiProEditorAdapter.withEdit(editor, function () {\n"
+        "            if (selectedImg && selectedImg.setAttribute) {\n"
+        "                // Atualiza a imagem selecionada in-place (sem innerHTML). Em CK5\n"
+        "                // a mudanca de atributo no editable e reconciliada pelo modelo.\n"
+        "                selectedImg.setAttribute('src', spec.src);\n"
+        "                for (var name in spec.attrs) {\n"
+        "                    if (!spec.attrs.hasOwnProperty(name)) continue;\n"
+        "                    var v = spec.attrs[name];\n"
+        "                    if (v == null || v === '') continue;\n"
+        "                    selectedImg.setAttribute(name, String(v));\n"
+        "                }\n"
+        "                if (spec.css.length) selectedImg.setAttribute('style', spec.css.join(''));\n"
+        "            } else {\n"
+        "                SeiProEditorAdapter.insertElement(editor, specToImgHtml(spec));\n"
+        "            }\n"
+        "        });\n"
+        "\n"
+        "        // Aplica compressao via helper compartilhado, quando disponivel.\n"
+        "        var qualidadeAtual = (typeof qualidadeImagens !== 'undefined') ? qualidadeImagens : 0;\n"
+        "        if (qualidadeAtual > 0 && typeof qualityImages === 'function') {\n"
+        "            setTimeout(function () {\n"
+        "                try {\n"
+        "                    SeiProEditorAdapter.findInBody(editor, 'img').each(function () {\n"
+        "                        if ($(this).attr('data-cke-quality-applied')) return;\n"
+        "                        var qAttr = $(this).attr('quality');\n"
+        "                        var q = qAttr ? parseFloat(qAttr) : (qualidadeAtual * 0.01);\n"
+        "                        qualityImages(this, this, q);\n"
+        "                        $(this).attr('data-cke-quality-applied', '1');\n"
+        "                    });\n"
+        "                } catch (e) {}\n"
+        "            }, 0);\n"
+        "        }",
+        "        // Upstream 89dcb2f0 (#95): recomprime apenas imagem nova ou trocada, sem degradar imagens antigas salvas.\n"
+        "        var MARCA_COMPRIMIR = 'data-cke-spro-comprimir';\n"
+        "        var trocada = !selectedImg || selectedImg.getAttribute('src') !== spec.src;\n"
+        "        var qualidadeAtual = (typeof qualidadeImagens !== 'undefined') ? qualidadeImagens : 0;\n"
+        "        var comprimir = trocada && qualidadeAtual > 0 && typeof qualityImages === 'function';\n"
+        "        SeiProEditorAdapter.withEdit(editor, function () {\n"
+        "            if (selectedImg && selectedImg.setAttribute) {\n"
+        "                selectedImg.setAttribute('src', spec.src);\n"
+        "                for (var name in spec.attrs) {\n"
+        "                    if (!spec.attrs.hasOwnProperty(name)) continue;\n"
+        "                    var v = spec.attrs[name];\n"
+        "                    if (v == null || v === '') continue;\n"
+        "                    selectedImg.setAttribute(name, String(v));\n"
+        "                }\n"
+        "                if (spec.css.length) selectedImg.setAttribute('style', spec.css.join(''));\n"
+        "                if (comprimir) selectedImg.setAttribute(MARCA_COMPRIMIR, '1');\n"
+        "            } else {\n"
+        "                var specInserir = comprimir ? { src: spec.src, attrs: Object.assign({}, spec.attrs, { 'data-cke-spro-comprimir': '1' }), css: spec.css } : spec;\n"
+        "                SeiProEditorAdapter.insertElement(editor, specToImgHtml(specInserir));\n"
+        "            }\n"
+        "        });\n"
+        "        if (comprimir) {\n"
+        "            setTimeout(function () {\n"
+        "                try {\n"
+        "                    SeiProEditorAdapter.findInBody(editor, 'img').each(function () {\n"
+        "                        if (!$(this).attr(MARCA_COMPRIMIR)) return;\n"
+        "                        $(this).removeAttr(MARCA_COMPRIMIR);\n"
+        "                        var qAttr = $(this).attr('quality');\n"
+        "                        var q = qAttr ? parseFloat(qAttr) : (qualidadeAtual * 0.01);\n"
+        "                        qualityImages(this, this, q);\n"
+        "                    });\n"
+        "                } catch (e) {}\n"
+        "            }, 0);\n"
+        "        }",
+    )
+    # Upstream b50a76bd & 584095bb: remove modalLink.js redundante no SEI 5 e protege setOnClickExcluirProcBloco().
+    patch(
+        out, 'js/sei-pro-all.js',
+        '    if (typeof isSEI_5 !== \'undefined\' && isSEI_5) $.getScript(URL_SPRO+"js/lib/modalLink.js");',
+        '    // Upstream b50a76bd: o SEI 5 já oferece $.modalLink nativo; cópia removida.',
+    )
+    patch(
+        out, 'js/sei-pro-all.js',
+        "        table.find('a[onclick*=\"acaoExcluir(\"]').on('click', function(event){\n"
+        "            var id_procedimento = $(event.currentTarget).attr('href').split('-')[1];\n"
+        "            var listProcessos = sessionStorageRestorePro('dadosSessionProcessoPro');\n"
+        "            var objIndexDoc = (!listProcessos) ? -1 : listProcessos.findIndex((obj => obj.listAndamento.id_procedimento == String(id_procedimento)));",
+        "        table.find('a[onclick*=\"acaoExcluir(\"]').on('click', function(event){\n"
+        "            var href = $(event.currentTarget).attr('href') || '';\n"
+        "            var id_procedimento = href.split('-')[1];\n"
+        "            if (!id_procedimento) return;\n"
+        "            var listProcessos = sessionStorageRestorePro('dadosSessionProcessoPro');\n"
+        "            var objIndexDoc = (!Array.isArray(listProcessos)) ? -1 : listProcessos.findIndex((obj => obj && obj.listAndamento && obj.listAndamento.id_procedimento == String(id_procedimento)));",
+    )
+    # Upstream a1f1a7ae: remove pré-carregamento inútil de jquery-table-edit.min.js em todas as telas.
+    patch(
+        out, 'js/sei-pro.js',
+        '        if (typeof URL_SPRO !== \'undefined\' && typeof SimpleTableCellEdition === \'undefined\') $.getScript((URL_SPRO+"js/lib/jquery-table-edit.min.js"));',
+        '        // Upstream a1f1a7ae: SimpleTableCellEditor é carregado sob demanda pelo módulo Atividades.',
+    )
+    # Upstream e5e2e2ee & cd6608b6 (#91): aviso de filtro paginado (com contraste WCAG AA sólido) e restauração da caixa de filtro.
+    patch(
+        out, 'js/sei-pro.js',
+        "function checkLoadedTableSorter() {\n"
+        "    return typeof tableHomePro !== 'undefined' && typeof tableHomePro[0] !== 'undefined' && typeof tableHomePro[0].data('tablesorter') !== 'undefined' && typeof tableHomePro[0].data('tablesorter').$filters !== 'undefined';\n"
+        "}\n"
+        "function getFilterTableHome(this_, tentativa = 0) {\n"
+        "    if (tableHomePro.length > 0 && $('.filterTableProcessos').length > 0) {\n"
+        "        if (!checkLoadedTableSorter()) removeAllTags(false, 2);\n"
+        "        if ($('#selectGroupTablePro').val() != '') {\n"
+        "            $('#selectGroupTablePro').val('').trigger('change').trigger('chosen:updated');\n"
+        "        }\n"
+        "        var _this = $(this_);\n"
+        "        var value = _this.val();",
+        "function checkLoadedTableSorter() {\n"
+        "    return typeof tableHomePro !== 'undefined' && typeof tableHomePro[0] !== 'undefined' && typeof tableHomePro[0].data('tablesorter') !== 'undefined' && typeof tableHomePro[0].data('tablesorter').$filters !== 'undefined';\n"
+        "}\n"
+        "function controlePaginadoPro() {\n"
+        "    return $('select[id^=\"sel\"][id$=\"PaginacaoSuperior\"]').length > 0;\n"
+        "}\n"
+        "function avisoFiltroPaginadoPro(filtroAtivo) {\n"
+        "    var aviso = $('#avisoFiltroPaginaPro');\n"
+        "    if (!filtroAtivo || !controlePaginadoPro()) {\n"
+        "        aviso.remove();\n"
+        "        return;\n"
+        "    }\n"
+        "    if (aviso.length) return;\n"
+        "    var novoControle = $('.spro-grade-botao').length\n"
+        "        ? ' ou use o Novo Controle de Processos (bot\\u00E3o ao lado do t\\u00EDtulo), que filtra todas as p\\u00E1ginas'\n"
+        "        : '';\n"
+        "    htmlPro($('#newFiltro'),\n"
+        "        '<div id=\"avisoFiltroPaginaPro\" role=\"status\" style=\"flex: 0 0 100%; margin: 4px 0; padding: 4px 8px; border-radius: 4px; font-size: 9pt; color: var(--spro-texto, #1b1f24); background: var(--spro-fundo-2, #f1f5f9); border-left: 3px solid var(--spro-acento, #0b5ed7);\">'+\n"
+        "        '<i class=\"fas fa-info-circle\" style=\"margin-right: 4px;\"></i>'+\n"
+        "        'O filtro vale s\\u00F3 para a p\\u00E1gina da lista que est\\u00E1 na tela. Para filtrar todos os processos, ligue '+\n"
+        "        '<b>Remover pagina\\u00E7\\u00E3o</b> nas Configura\\u00E7\\u00F5es do SEIRIO Plus'+novoControle+'.'+\n"
+        "        '</div>', 'append');\n"
+        "}\n"
+        "function valorFiltroHomeRestauradoPro(filtrosTablesorter, guardado, indiceUsuario) {\n"
+        "    var decodificar = function(v) {\n"
+        "        if (typeof v !== 'string' || v === '') return null;\n"
+        "        try { return decodeURIComponent(v); } catch (e) { return v; }\n"
+        "    };\n"
+        "    var preenchidos = function(lista) {\n"
+        "        var saida = [];\n"
+        "        $.each(lista || [], function(i, v){ var d = decodificar(v); if (d !== null) saida.push(d); });\n"
+        "        return saida.sort().join('\\u0001');\n"
+        "    };\n"
+        "    var atuais = preenchidos(filtrosTablesorter);\n"
+        "    if (atuais === '') return false;\n"
+        "    if (guardado && typeof guardado.valor === 'string' && preenchidos(guardado.filtros) === atuais) return guardado.valor;\n"
+        "    var usuario = decodificar((filtrosTablesorter || [])[indiceUsuario]);\n"
+        "    if (usuario === '\"\"') return 'sem-atribuicao';\n"
+        "    if (usuario && /^\\(.*\\)$/.test(usuario)) return usuario.slice(1, -1);\n"
+        "    return null;\n"
+        "}\n"
+        "function getFilterTableHome(this_, tentativa = 0) {\n"
+        "    if (tableHomePro.length > 0 && $('.filterTableProcessos').length > 0) {\n"
+        "        if (!checkLoadedTableSorter()) removeAllTags(false, 2);\n"
+        "        if ($('#selectGroupTablePro').val() != '') {\n"
+        "            $('#selectGroupTablePro').val('').trigger('change').trigger('chosen:updated');\n"
+        "        }\n"
+        "        var _this = $(this_);\n"
+        "        var value = _this.val();\n"
+        "        var valorSelect = value;",
+    )
+    patch(
+        out, 'js/sei-pro.js',
+        "                sessionStorageStorePro('setFiltersTableHome', filters);\n"
+        "            }, 100);\n"
+        "        } else {\n"
+        "            sessionStorageRemovePro('setFiltersTableHome');\n"
+        "        }\n"
+        "        // console.log('getFilterTableHome', data, filters);",
+        "                sessionStorageStorePro('setFiltersTableHome', filters);\n"
+        "            }, 100);\n"
+        "            sessionStorageStorePro('filtroSelectHomePro', { valor: valorSelect, filtros: filters });\n"
+        "        } else {\n"
+        "            sessionStorageRemovePro('setFiltersTableHome');\n"
+        "            sessionStorageRemovePro('filtroSelectHomePro');\n"
+        "        }\n"
+        "        avisoFiltroPaginadoPro(filters.length > 0);\n"
+        "        // console.log('getFilterTableHome', data, filters);",
+    )
+    patch(
+        out, 'js/sei-pro.js',
+        "                if (typeof filterStore !== 'undefined' && filterStore !== null && filterStore.length > 0) {\n"
+        "                    var filterUser = filterStore[tableHomePro[0].find('td.spro-anotacao-coluna').length ? 4 : 3];\n"
+        "                        filterUser = (typeof filterUser !== 'undefined' && filterUser !== null) ? filterUser.replace('(','').replace(')','') : false;\n"
+        "                        filterUser = (filterUser == '\"\"') ? 'sem-atribuicao' : filterUser;\n"
+        "                    if (filterUser) {\n"
+        "                        $('#filterTableHome').val(filterUser).trigger('chosen:updated');\n"
+        "                    }\n"
+        "                }",
+        "                if (typeof filterStore !== 'undefined' && filterStore !== null && filterStore.length > 0) {\n"
+        "                    var valorFiltro = valorFiltroHomeRestauradoPro(filterStore, sessionStorageRestorePro('filtroSelectHomePro'), tableHomePro[0].find('td.spro-anotacao-coluna').length ? 4 : 3);\n"
+        "                    if (valorFiltro !== false) {\n"
+        "                        var opcaoFiltro = $('#filterTableHome option').filter(function(){ return this.value === valorFiltro; });\n"
+        "                        if (valorFiltro !== null && opcaoFiltro.length) $('#filterTableHome').val(valorFiltro).trigger('chosen:updated');\n"
+        "                        avisoFiltroPaginadoPro(true);\n"
+        "                    }\n"
+        "                }",
+    )
+    # Botão "Painel Lateral" no popup/página de configurações para acesso direto ao Side Panel.
+    patch(
+        out, 'html/options.html',
+        '            <button id="abrirFerramentasPdf" type="button" class="btn btn-terciario" aria-label="Ferramentas de PDF"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="btn-texto">Ferramentas de PDF</span></button>',
+        '            <button id="abrirFerramentasPdf" type="button" class="btn btn-terciario" aria-label="Ferramentas de PDF"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="btn-texto">Ferramentas de PDF</span></button>\n'
+        '            <button id="abrirPainelLateral" type="button" class="btn btn-terciario" aria-label="Painel Lateral"><i class="fas fa-columns" aria-hidden="true"></i><span class="btn-texto">Painel Lateral</span></button>',
+    )
     # Hardening de segurança em init.js e init_db.js: nunca expor chave de IA em localStorage/console
     # nem aceitar alteração de storage por parâmetros de URL ou DOM da página.
     patch(
@@ -1117,8 +1526,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.11'
-        m['version_name'] = '1.4.9 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.12'
+        m['version_name'] = '1.5.0 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -1148,12 +1557,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.4.9 — versão estável publicada em 05/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.0 — versão estável publicada em 06/12/2026 (Brasília)\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
-                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + correções seletivas 3.9.6/3.9.7.\n'
+                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade + correções seletivas 3.9.6/3.9.7.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.4.9\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.0\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.0, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Lucide, Tablesorter) em licenses/essencial.\n'

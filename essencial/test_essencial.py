@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.11', '1.4.9 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.12', '1.5.0 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -46,7 +46,20 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('.fad {', fa_css)
             # Bibliotecas 3.9.7 + remoção de arquivos mortos.
             self.assertIn('2.29.4', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
-            for dead in ('js/lib/_chosen.jquery.min.js', 'js/sei-nucleo.js', 'jsconfig.json', 'icons/menu/botpro.webm', 'icons/antaq'):
+            self.assertTrue((ROOT / 'js/lib/chosenImage.jquery.js').is_file())
+            self.assertTrue((ROOT / 'js/lib/jquery-preservar-plugins-pro.js').is_file())
+            self.assertIn('js/lib/chosenImage.jquery.js', scripts)
+            self.assertIn('useBackendTranslations: false', (ROOT / 'js/modules/editor/image-editor.js').read_text(encoding='utf-8'))
+            self.assertIn("scriptCharset: 'UTF-8'", (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8'))
+            self.assertIn('data-cke-spro-comprimir', (ROOT / 'js/modules/editor/image-base64.js').read_text(encoding='utf-8'))
+            self.assertNotIn('data-cke-quality-applied', (ROOT / 'js/modules/editor/image-base64.js').read_text(encoding='utf-8'))
+            self.assertNotIn('jquery-table-edit.min.js', (ROOT / 'js/sei-pro.js').read_text(encoding='utf-8'))
+            self.assertIn('Array.isArray(listProcessos)', (ROOT / 'js/sei-pro-all.js').read_text(encoding='utf-8'))
+            self.assertNotIn('js/lib/modalLink.js', (ROOT / 'js/sei-pro-all.js').read_text(encoding='utf-8'))
+            self.assertIn('id="abrirPainelLateral"', (ROOT / 'html/options.html').read_text(encoding='utf-8'))
+            self.assertIn('seirio_perfis_segredos_v1', (ROOT / 'js/init.js').read_text(encoding='utf-8'))
+            self.assertIn('jquery-preservar-plugins-pro.js', (ROOT / 'js/init.js').read_text(encoding='utf-8'))
+            for dead in ('js/lib/_chosen.jquery.min.js', 'js/lib/modalLink.js', 'js/sei-nucleo.js', 'jsconfig.json', 'icons/menu/botpro.webm', 'icons/antaq'):
                 self.assertFalse((ROOT / dead).exists(), dead)
             # Segurança MV3: zero new Function, zero chave em localStorage/console, zero escrita via DOM/URL.
             self.assertNotIn('new Function(', (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8'))
@@ -592,6 +605,72 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'password')
         self.assertEqual(self.page.locator('#pwdSenha').input_value(), 'Tardia99')
         self.assertEqual(self.page.locator('[data-seirio-toggle]').count(), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'Ciclo de vida pagehide/pageshow e reconexão do campo na 1.5.0')
+    def test_login_pagehide_and_detached_field_lifecycle(self):
+        self.load(
+            '<form id="frmLogin"><input id="txtUsuario" name="txtUsuario">'
+            '<div id="divSenha"><span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha" value="Segredo123"></span></div>'
+            '</form>',
+            'login.css', 'login.js',
+        )
+        self.page.get_by_role('button', name='Mostrar senha').click()
+        self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'text')
+        self.page.evaluate('window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))')
+        self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'password')
+        self.page.evaluate('window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))')
+        # Substituição completa do campo sem classe .masked também reconecta o botão.
+        self.page.evaluate('''() => {
+            document.querySelector('#divSenha .input-group').innerHTML =
+                '<input type="password" id="pwdSenha" name="pwdSenha" value="Novo456">';
+        }''')
+        self.page.wait_for_selector('[data-seirio-toggle]')
+        self.page.get_by_role('button', name='Mostrar senha').click()
+        self.assertEqual(self.page.locator('#pwdSenha').get_attribute('type'), 'text')
+        self.assertEqual(self.page.locator('#pwdSenha').input_value(), 'Novo456')
+
+    @unittest.skipUnless(ATUALIZADO, 'Aviso de filtro paginado (#91) e restauração de filtro na 1.5.0')
+    def test_paginated_filter_warning_and_restore(self):
+        self.page.set_content('''
+            <select id="selRecebidosPaginacaoSuperior"><option value="0">1</option><option value="1">2</option></select>
+            <div id="newFiltro"></div>
+        ''')
+        self.add_jquery()
+        code = (ROOT / 'js' / 'sei-pro.js').read_text(encoding='utf-8')
+        snippet = code[code.index('function controlePaginadoPro()'):code.index('function getFilterTableHome(')]
+        self.page.add_script_tag(content='function htmlPro(el, html, mode){ el.append(html); }\n' + snippet)
+        self.page.evaluate('avisoFiltroPaginadoPro(true)')
+        aviso = self.page.locator('#avisoFiltroPaginaPro')
+        self.assertEqual(aviso.count(), 1)
+        self.assertIn('SEIRIO Plus', aviso.inner_text())
+        self.assertEqual(aviso.evaluate('el => getComputedStyle(el).opacity'), '1')
+        self.page.evaluate('avisoFiltroPaginadoPro(false)')
+        self.assertEqual(aviso.count(), 0)
+        res = self.page.evaluate('''() => ({
+            semAtrib: valorFiltroHomeRestauradoPro(['', '', '', '%22%22'], null, 3),
+            usuario: valorFiltroHomeRestauradoPro(['', '', '', '(maria.silva)'], null, 3),
+            salvo: valorFiltroHomeRestauradoPro(['', 'Marcador%3F%20Urgente'], { valor: 'urgente', filtros: ['', 'Marcador? Urgente'] }, 3),
+            vazio: valorFiltroHomeRestauradoPro(['', '', ''], null, 3),
+        })''')
+        self.assertEqual(res, {'semAtrib': 'sem-atribuicao', 'usuario': 'maria.silva', 'salvo': 'urgente', 'vazio': False})
+
+    @unittest.skipUnless(ATUALIZADO, 'Compressão única de imagem (#95) na 1.5.0')
+    def test_quality_images_single_pass_preserves_original_when_smaller(self):
+        self.page.set_content('<img id="imgTiny" width="200" height="200">')
+        code = (ROOT / 'js' / 'sei-pro-editor.js').read_text(encoding='utf-8')
+        fn = code[code.index('function qualityImages('):code.index('// INSERE LINK DE DOCUMENTO PUBLICO')]
+        self.page.add_script_tag(content='var qualidadeImagens = 80;\n' + fn)
+        tiny_png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+        kept = self.page.evaluate('''async (src) => {
+            const img = document.getElementById('imgTiny');
+            img.src = src;
+            img.setAttribute('data-cke-saved-src', src);
+            await new Promise(r => { if (img.complete) r(); else img.onload = r; });
+            qualityImages(img, img, 0.8, 'image/jpeg');
+            await new Promise(r => setTimeout(r, 120));
+            return img.src === src;
+        }''', tiny_png)
+        self.assertTrue(kept)
 
     def test_editor_filters_and_ai_original_handler(self):
         self.load('''<style>body{font:14px system-ui;margin:0}.ck-toolbar__items{display:flex;flex-wrap:wrap}.ck-button{background:white;border:1px solid #dbe0e4}.ck-button__label{font-size:12px}article{margin:24px auto;border:1px solid #ccd5e0;width:75%;height:380px;padding:32px}</style><form id="frmEditor"><div class="ck-toolbar"><div class="ck-toolbar__items"><button type="button" class="ck-button" title="Salvar"><span class="ck-button__label">Salvar</span></button><button type="button" class="ck-button" title="Assinar"><span class="ck-button__label">Assinar</span></button><button type="button" class="ck-button cke_buttonPro getCitacaoDocumentoButtom"><span class="ck-button__label">Referência</span></button><button type="button" class="ck-button cke_buttonPro getQuickTableButtom"><span class="ck-button__label">Tabela rápida</span></button><button type="button" class="ck-button cke_buttonPro getPlataformAIButtom" data-cke-tooltip-text="Assistente de IA"><i class="sr-assistente-icone"></i><span class="ck-button__label">Assistente de IA</span></button></div></div><article contenteditable="true">Despacho de exemplo para validação local.</article></form><script>document.querySelector('.getPlataformAIButtom').addEventListener('click',()=>window.opened=(window.opened||0)+1);document.querySelector('.getCitacaoDocumentoButtom').addEventListener('click',()=>window.reference=(window.reference||0)+1)</script>''','editor.css','ai.css','editor.js')

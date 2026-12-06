@@ -1,12 +1,20 @@
 import {
+  type ApiLocalSegredos,
   type ApiSync,
+  armazemSegredosLocal,
   armazemSync,
+  CHAVE_SEGREDOS_PERFIS,
+  chaveDoPerfil,
   interpretar,
   LIMITE_ITEM_SYNC,
   medirEspaco,
   mensagemEstouro,
   normalizarArquivo,
+  prepararImportacao,
+  reidratarSegredos,
+  separarSegredos,
   serializar,
+  urlApiValida,
 } from "../src/armazenamento";
 import { avisar } from "../src/dialogo";
 import { checar, disparar, instalarDom, secao, tique } from "./util";
@@ -88,15 +96,62 @@ export async function verificarArmazenamento(): Promise<void> {
   }
   checar("erro do navegador vira rejeicao com a mensagem", msg.includes("QUOTA_BYTES_PER_ITEM"), msg);
 
-  secao("armazenamento: arquivo importado");
-  checar("normaliza JSON valido", normalizarArquivo(' [ {"a":1} ] ') === '[{"a":1}]');
-  let invalido = false;
-  try {
-    normalizarArquivo("isto nao e json");
-  } catch (e) {
-    invalido = (e as Error).message === "Arquivo invalido";
+  secao("armazenamento: segredos isolados em storage.local");
+  {
+    const separado = separarSegredos(d);
+    checar("separa KEY_USER para mapa local e limpa do payload de sync", separado.tinhaSegredos && separado.publico.perfis[0].KEY_USER === "");
+    const chave = chaveDoPerfil(d.perfis[0]);
+    checar("guarda KEY_USER no mapa indexado pelo perfil", separado.segredos[chave]?.KEY_USER === "abc");
+    const reidratado = reidratarSegredos(separado.publico, separado.segredos);
+    checar("reidrata KEY_USER a partir do mapa local", reidratado.perfis[0].KEY_USER === "abc");
+    const localMem: Record<string, unknown> = {};
+    const apiLocal: ApiLocalSegredos = {
+      runtime: {},
+      storage: {
+        local: {
+          get: (_k, cb) => cb({ [CHAVE_SEGREDOS_PERFIS]: localMem[CHAVE_SEGREDOS_PERFIS] }),
+          set: (o, cb) => {
+            Object.assign(localMem, o);
+            cb();
+          },
+        },
+      },
+    };
+    const armSeg = armazemSegredosLocal(apiLocal);
+    await armSeg.gravar(separado.segredos);
+    const lido = await armSeg.obter();
+    checar("armazemSegredosLocal persiste e le o mapa", lido[chave]?.KEY_USER === "abc");
   }
-  checar("rejeita arquivo que nao e JSON", invalido);
+
+  secao("armazenamento: validacao de URL e arquivo importado");
+  checar("aceita URL vazia, https e localhost", urlApiValida("") && urlApiValida("https://api.rio.rj.gov.br/v1") && urlApiValida("http://127.0.0.1:8080/api") && urlApiValida("http://localhost:3000"));
+  checar("rejeita http remoto, javascript e texto solto", !urlApiValida("http://api.exemplo.com") && !urlApiValida("javascript:alert(1)") && !urlApiValida("nao-eh-url"));
+  const importado = prepararImportacao(` ${LEGADO} `);
+  checar(
+    "importacao valida remove KEY_USER do texto de sync e isola em segredos",
+    !importado.publicoTexto.includes("abc") && importado.segredos[chaveDoPerfil(d.perfis[0])]?.KEY_USER === "abc",
+    importado,
+  );
+  checar(
+    "normalizarArquivo devolve configGeral validada",
+    normalizarArquivo(' [ { "configGeral": [ { "name": "debugpage", "value": true } ] } ] ') === '[{"configGeral":[{"name":"debugpage","value":true}]}]',
+  );
+  for (const [rotulo, entrada] of [
+    ["nao-JSON", "isto nao e json"],
+    ["array arbitrario sem schema", '[{"a":1}]'],
+    ["objeto solto", '{"configGeral":[]}'],
+    ["array vazio", "[]"],
+    ["perfil com URL javascript:", '[{"baseName":"X","URL_API":"javascript:alert(1)"}]'],
+    ["perfil com http remoto", '[{"baseName":"X","URL_API":"http://externo.exemplo/api"}]'],
+  ] as const) {
+    let rejeitou = false;
+    try {
+      normalizarArquivo(entrada);
+    } catch (e) {
+      rejeitou = (e as Error).message === "Arquivo invalido";
+    }
+    checar(`rejeita arquivo invalido (${rotulo})`, rejeitou);
+  }
 
   secao("dialogo");
   instalarDom();

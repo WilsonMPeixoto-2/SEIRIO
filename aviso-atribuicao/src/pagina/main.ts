@@ -7,10 +7,20 @@ import { lerConfigAviso } from "@comum/opcoes/avisoAtribuicao";
 import { aoCarregar, type DepsAviso, type MensagemAviso, tentarRecarga } from "./controle";
 import { urlDeRecarga } from "./leitura";
 
+function contextoAtivo(): boolean {
+  try {
+    return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+  } catch {
+    return false;
+  }
+}
+
 function pegar(k: string): Promise<unknown> {
+  if (!contextoAtivo()) return Promise.resolve(undefined);
   return new Promise((ok) => chrome.storage.local.get(k, (r) => ok(chrome.runtime.lastError ? undefined : r?.[k])));
 }
 function gravar(k: string, v: unknown): Promise<void> {
+  if (!contextoAtivo()) return Promise.resolve();
   return new Promise((ok) =>
     chrome.storage.local.set({ [k]: v }, () => {
       void chrome.runtime.lastError;
@@ -19,11 +29,13 @@ function gravar(k: string, v: unknown): Promise<void> {
   );
 }
 function configuracao() {
+  if (!contextoAtivo()) return Promise.resolve(lerConfigAviso(undefined));
   return new Promise<unknown>((ok) =>
     chrome.storage.sync.get("dataValues", (r) => ok(chrome.runtime.lastError ? undefined : r?.dataValues)),
   ).then(lerConfigAviso);
 }
 function enviar(msg: MensagemAviso): Promise<unknown> {
+  if (!contextoAtivo()) return Promise.resolve(undefined);
   return new Promise((ok) =>
     chrome.runtime.sendMessage(msg, (r) => {
       void chrome.runtime.lastError;
@@ -48,7 +60,14 @@ const deps: DepsAviso = {
 if (window.top === window && /[?&]acao=procedimento_controlar(?:&|$)/.test(location.search)) {
   const iniciar = () => {
     void aoCarregar(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
-    setInterval(() => void tentarRecarga(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e)), 60_000);
+    const intervalo = setInterval(() => {
+      if (!contextoAtivo()) {
+        clearInterval(intervalo);
+        return;
+      }
+      void tentarRecarga(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
+    }, 60_000);
+    window.addEventListener("pagehide", () => clearInterval(intervalo), { once: true });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true });
   else iniciar();
