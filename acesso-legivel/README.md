@@ -4,8 +4,8 @@ Extensão independente, gratuita e de **zero permissões** para melhorar a tela 
 
 ## O que mudou na 1.3.3
 
-- **Troca dinâmica da imagem de CAPTCHA:** consulta dinamicamente o `<img>` atual ao clicar em **Ampliar desafio** e resincroniza posição e estado quando o SIP substitui a imagem ("Gerar outro código") sem recriar o botão.
-- **Reanexação do botão com senha visível:** permite que `bindPasswordField(false)` reanexe o botão de olho se uma mutação do DOM desconectá-lo enquanto o campo está exibido (`type="text"`).
+- **Troca e remoção dinâmica da imagem de CAPTCHA:** consulta dinamicamente o `<img>` atual ao clicar em **Ampliar desafio**, resincroniza posição e estado quando o SIP substitui a imagem ("Gerar outro código") sem recriar o botão e remove o botão órfão caso a imagem saia do formulário.
+- **Reanexação do botão com senha visível e aviso de Caps Lock:** permite que `bindPasswordField(false)` reanexe o botão de olho se uma mutação do DOM desconectá-lo enquanto o campo está exibido (`type="text"`), e reanexa a faixa `.sei-rio-caps` caso seja desconectada.
 - **Verificação simétrica no retorno via bfcache (`pageshow`):** também confere `#pwdSenha.masked` tardio ao retornar pelo histórico.
 - **Paridade completa com a 1.3.2:** mantém ciclo de vida `pagehide`/`pageshow`, ícones PNG `16/48/128`, pacote limpo para Chrome Web Store, proteção contra loop do `#hdnInfraCaptcha` e conversão tardia de `MaskedPassword`.
 

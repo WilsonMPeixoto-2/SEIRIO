@@ -317,6 +317,21 @@ class TestLogin(unittest.TestCase):
         expect(self.page.locator("#imgCaptcha2")).not_to_have_class("sei-rio-captcha-ampliado")
         self.page.get_by_role("button", name="Ampliar desafio").click()
         expect(self.page.locator("#imgCaptcha2")).to_have_class("sei-rio-captcha-ampliado")
+        # Remoção da imagem de CAPTCHA deve limpar o botão órfão e reiniciar o estado.
+        self.page.evaluate("document.getElementById('imgCaptcha2').remove()")
+        expect(self.page.locator("[data-seirio-captcha-zoom]")).to_have_count(0)
+        self.page.evaluate("""() => {
+            const newImg = document.createElement('img');
+            newImg.id = 'imgCaptcha3';
+            newImg.width = 80;
+            newImg.height = 30;
+            newImg.src = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2280%22%20height=%2230%22%3E%3C/svg%3E';
+            document.getElementById('divInfraCaptcha').prepend(newImg);
+        }""")
+        expect(self.page.get_by_role("button", name="Ampliar desafio")).to_be_visible()
+        # Remoção da faixa de Caps Lock deve reanexá-la automaticamente.
+        self.page.evaluate("document.querySelector('.sei-rio-caps').remove()")
+        expect(self.page.locator(".sei-rio-caps")).to_have_count(1)
 
     def test_ciclo_de_vida_pagehide_pageshow_e_campo_substituido(self):
         self.open_login()

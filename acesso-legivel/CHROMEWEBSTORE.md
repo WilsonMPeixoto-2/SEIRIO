@@ -14,7 +14,7 @@
 
 ## Propósito Único (Single Purpose)
 
-> Melhorar a acessibilidade e a usabilidade exclusivamente na tela de login do sistema **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`), restaurando um campo nativo `<input type="password">` compatível com o gerenciador de senhas do Chrome, com alternância segura para visualizar a senha, aviso de Caps Lock e ampliação visual opcional do CAPTCHA.
+> Melhorar a acessibilidade e a usabilidade exclusivamente na tela de login do sistema **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`), restaurando um campo nativo de senha compatível com o gerenciador de senhas do Chrome, com alternância segura para visualizar a senha, aviso de Caps Lock e ampliação visual opcional do CAPTCHA.
 
 ## Permissões e Código Remoto
 
