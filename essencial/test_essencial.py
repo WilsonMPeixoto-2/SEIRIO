@@ -48,7 +48,7 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('.fad {', fa_css)
             # Bibliotecas 3.9.7 + atualizações 1.5.1 + remoção de arquivos mortos.
             self.assertIn('2.31.0', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
-            self.assertIn('Papa Parse v5.7.1', (ROOT / 'js/lib/papaparse.js').read_text(encoding='utf-8'))
+            self.assertIn('Papa Parse\nv5.7.1', (ROOT / 'js/lib/papaparse.js').read_text(encoding='utf-8'))
             self.assertIn('Leaflet 1.9.4', (ROOT / 'js/lib/leaflet.js').read_text(encoding='utf-8'))
             lf_css = (ROOT / 'css/leaflet.css').read_text(encoding='utf-8')
             self.assertIn('.leaflet-control-geocoder {', lf_css)
