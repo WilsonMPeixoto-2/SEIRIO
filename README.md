@@ -30,8 +30,8 @@ Para submissão à Chrome Web Store, consulte [CHROMEWEBSTORE.md](./CHROMEWEBSTO
 
 ## Validação automatizada
 
-- **SEIRIO Plus 1.5.0 (`3.9.5.12`):** **30 regressões Playwright**, **13 testes com a extensão instalada em Chromium MV3** (incluindo isolamento de segredos fora do `sync`, zero rede externa sem chave e isolamento estrito ao host municipal), **351 combinações de contraste WCAG** e **28 suítes TypeScript**.
-- **SEIRIO Login 1.3.2:** **12 testes Playwright MV3 no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA `#hdnInfraCaptcha`, `MaskedPassword` tardio e ciclo de vida `pagehide`/`pageshow`).
+- **SEIRIO Plus 1.5.0 (`3.9.5.12`):** **30 regressões Playwright**, **13 testes com a extensão instalada em Chromium MV3** (incluindo isolamento de segredos fora do `sync`, zero rede externa sem chave e isolamento estrito ao host municipal), **351 combinações de contraste WCAG** e **28 suítes TypeScript**. [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608847953)
+- **SEIRIO Login 1.3.2:** **12 testes Playwright MV3 no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA `#hdnInfraCaptcha`, `MaskedPassword` tardio e ciclo de vida `pagehide`/`pageshow`). [Execução publicada (CI)](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951)
 
 ## Documentação e contribuição
 
