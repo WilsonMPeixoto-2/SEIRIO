@@ -945,7 +945,7 @@ def install_updates(out, manifest):
     patch(
         out, 'js/sei-pro.js',
         '        if (typeof URL_SPRO !== \'undefined\' && typeof SimpleTableCellEdition === \'undefined\') $.getScript((URL_SPRO+"js/lib/jquery-table-edit.min.js"));',
-        '        // Upstream a1f1a7ae: jquery-table-edit.min.js é carregado sob demanda pelo módulo Atividades.',
+        '        // Upstream a1f1a7ae: SimpleTableCellEditor é carregado sob demanda pelo módulo Atividades.',
     )
     # Upstream e5e2e2ee & cd6608b6 (#91): aviso de filtro paginado (com contraste WCAG AA sólido) e restauração da caixa de filtro.
     patch(
