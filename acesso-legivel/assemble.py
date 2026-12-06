@@ -25,7 +25,7 @@ def build(output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w") as archive:
         for name, content in sorted(sources.items()):
-            item = ZipInfo(name, date_time=(2026, 12, 5, 0, 0, 0))
+            item = ZipInfo(name, date_time=(2026, 12, 6, 0, 0, 0))
             item.create_system = 3
             item.external_attr = 0o100644 << 16
             archive.writestr(item, content, compress_type=ZIP_DEFLATED, compresslevel=6)

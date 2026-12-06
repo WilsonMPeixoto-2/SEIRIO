@@ -1,9 +1,9 @@
-SEIRIO Login (SEI.RIO — Acesso Legível) 1.3.1 — publicada em 05/12/2026 (Brasília)
+SEIRIO Login (SEI.RIO — Acesso Legível) 1.3.2 — publicada em 06/12/2026 (Brasília)
 Adaptação independente do projeto SEIRIO para a tela de login do SEI.Rio (https://prefeitura.sei.rio/sip/login.php).
 Base conceitual derivada do ecossistema SEI Pro Lab (criado por Pedro Soares e colaboradores).
 Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.
 Ícones de exibição/ocultação de senha derivados do Lucide (licença ISC em LICENSE-LUCIDE.txt).
 Código-fonte exato, receita de montagem reproduzível e testes:
-https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.1/acesso-legivel
+https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.2/acesso-legivel
 Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/privacidade.html
 Projeto original de referência: https://github.com/SEI-Pro/sei-pro
