@@ -7,6 +7,10 @@
     "sha256": "45ffc1eaaf78e5f7905274f4890c049160ea8c96b7e9e80930383c5bea2ab7f1",
     "reason": "Entrada do Modelo Limpo com divergência anterior ao lote. Substituição depende de regressão própria no fluxo de modelos de documento."
   },
+  "js/ponte-firefox.js": {
+    "sha256": "0cd3d21ae66240d1d369c0704b7b7f673e6553119898bbbbbd46d65afa3fcc11",
+    "reason": "Relé exclusivo do manifest MV2 do Firefox (não usado no Chrome MV3). Removido do instalador Chrome em DEAD_FILES_1_4_9."
+  },
   "js/sei-nucleo.js": {
     "sha256": "246263423290962b5a73ebdfbc860dd56fd6e00837aaa75805f6dc1f09012041",
     "reason": "IIFE legado sem referência identificada no instalador 1.4.6. Os consumidores atuais empacotam os imports do fonte nos próprios módulos."
