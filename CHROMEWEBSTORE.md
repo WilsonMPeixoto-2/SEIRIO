@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.1`, manifesto `3.9.5.13`) e **SEIRIO Login** (`1.3.2`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.2`, manifesto `3.9.5.14`) e **SEIRIO Login** (`1.3.3`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.1` / `3.9.5.13`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.2` / `3.9.5.14`)
 
 ### Ficha da loja (Store Listing)
 
@@ -23,7 +23,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 >
 > **Principais recursos:**
 > - **Acessibilidade e temas WCAG 2.1 AA:** modos claro, escuro e automático com 18+ paletas e fundos personalizáveis, mantendo legibilidade em menus, tabelas, modais e documentos (com botão **Ver original** e preservação fiel da impressão).
-> - **Acesso legível no SIP:** converte o campo mascarado de senha em `<input type="password">` nativo para compatibilidade com o gerenciador de senhas do Chrome, com botão mostrar/ocultar, alerta de Caps Lock e ampliação opcional do CAPTCHA.
+> - **Acesso legível no SIP:** restaura um campo nativo de senha compatível com o gerenciador de senhas do Chrome, com botão mostrar/ocultar, alerta de Caps Lock e ampliação opcional do CAPTCHA.
 > - **Controle de Processos aprimorado:** Grade de Processos, filtros rápidos, prazos, anotações, marcadores, Projetos, Demandas e operações em lote.
 > - **Documentos, editor e PDF 100% locais:** organização da barra do editor, ordenação rápida na árvore e ferramentas locais de PDF (reordenar, girar, juntar, tarjar e OCR em português) processadas integralmente no navegador.
 > - **Assistente de IA opcional:** desativado por padrão; permite conectar a chave de API do próprio usuário (OpenRouter, Gemini, OpenAI ou servidor compatível/local) para consultas e rascunhos.
@@ -36,7 +36,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ### Justificativa de cada permissão (aba Privacy)
 
-- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e chaves de Base de Dados isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync`).
+- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e credenciais de Base de Dados `KEY_USER`/`API_KEY` isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync` nem incluídas em backups `config.json` exportados). Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado e entradas residuais são limpas.
 - **`sidePanel`:** Exibe o painel lateral nativo do Chrome com as abas Favoritos, Histórico, Projetos, Demandas e Assistente de IA ao lado da tela do SEI.Rio.
 - **`alarms`:** Dispara periodicamente verificações locais e rotinas agendadas pelo próprio usuário no painel lateral, de forma compatível com o ciclo de vida efêmero do Service Worker MV3.
 - **Permissões opcionais (`notifications`, `downloads`, `idle`):** Solicitadas somente mediante clique explícito do usuário:
@@ -59,16 +59,16 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
   > 1. Clique no ícone da extensão (ou acesse *Opções*) para abrir `html/options.html` e testar a seção **Estilo Avançado** (temas claro/escuro e paletas) e toggles de módulos.
   > 2. Na página de opções, clique em **Ferramentas de PDF** (`html/ferramentas-pdf.html`), selecione **Organizar PDF** e carregue qualquer PDF de exemplo para visualizar miniaturas, reordenar páginas e baixar o PDF resultante 100% offline.
   > 3. Abra o painel lateral (`html/painel.html` / `html/agente.html`) para inspecionar a interface do Assistente de IA (desativado até o usuário inserir sua própria chave de API) e das abas Favoritos/Histórico/Projetos/Demandas.
-  > 4. O código-fonte integral, scripts de build reproduzível e 35+ testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
+  > 4. O código-fonte integral, scripts de build reproduzível, 28 suítes TypeScript e 46 testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
 
 ---
 
-## 2. SEIRIO Login — Acesso Legível (`1.3.2`)
+## 2. SEIRIO Login — Acesso Legível (`1.3.3`)
 
 Consulte o dossiê específico em [`acesso-legivel/CHROMEWEBSTORE.md`](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-1-3/acesso-legivel/CHROMEWEBSTORE.md).
 
 Resumo rápido:
 - **Permissões:** **zero** (`permissions: []`).
-- **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
-- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_2.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
+- **Escopo único:** `https://prefeitura.sei.rio/sip/login.php` e `https://prefeitura.sei.rio/sip/login.php?*`.
+- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
 - **Política de Privacidade:** `https://sei-rio-extensoes.vercel.app/privacidade.html`.
