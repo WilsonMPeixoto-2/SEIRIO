@@ -12,7 +12,10 @@
 import { extrairParametros } from "@/ponte/parametrosUpload";
 import { lerRota, montarHash } from "@/ui/rota";
 import { readFileSync } from "node:fs";
-import { CANAL, deBase64, paraBase64, type Pedido } from "@/ponte/protocolo";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { buildSync } from "esbuild";
+import { CANAL, CHAVE_ABERTURA, deBase64, paraBase64, type Pedido } from "@/ponte/protocolo";
 import { conectarAoSei } from "@/ponte/cliente";
 import { ponte } from "@/ui/contexto";
 import { mensagemDaPonte } from "@/ui/mensagens";
@@ -153,9 +156,11 @@ checar(
 );
 const isoladoLimpo = semComentarios(isolado);
 checar(
-  "o mundo isolado verifica contextoAtivo e limpa listener/timer em invalidacao e bfcache",
+  "o mundo isolado verifica contextoAtivo, protege corrida de onDisconnect e limpa listeners/timer em invalidacao e bfcache",
   /function contextoAtivo/.test(isoladoLimpo)
+    && /if\s*\(\s*porta\s*===\s*p\s*\)\s*porta\s*=\s*null/.test(isoladoLimpo)
     && /removeListener/.test(isoladoLimpo)
+    && /removeEventListener/.test(isoladoLimpo)
     && /pagehide/.test(isoladoLimpo)
     && /pageshow/.test(isoladoLimpo),
 );
@@ -416,6 +421,133 @@ checar("o reenvio com mudança de destino é interrompido antes de enviar",
   recusa === "SEI_PROCESSO_ALTERADO" && primeiro.enviados.length === 0 && recente.enviados.length === 1);
 primeiro.fechar();
 checar("ao fechar a aba ativa, usa outro processo aberto", (await ponte().contexto())?.idProcedimento === "456");
+
+console.log("\n== ciclo de vida real do content script (bfcache, corrida de porta e invalidacao) ==");
+{
+  const bundle = buildSync({
+    entryPoints: [fileURLToPath(new URL("../src/ponte/init-ferramentaspdf.ts", import.meta.url))],
+    bundle: true,
+    write: false,
+    format: "iife",
+    target: "es2022",
+  }).outputFiles[0].text;
+
+  type Ouvinte = (...args: unknown[]) => void;
+  const winEventos = new Map<string, Set<Ouvinte>>();
+  const docEventos = new Map<string, Set<Ouvinte>>();
+  const addEv = (mapa: Map<string, Set<Ouvinte>>) => (tipo: string, fn: Ouvinte) => {
+    let s = mapa.get(tipo);
+    if (!s) mapa.set(tipo, (s = new Set()));
+    s.add(fn);
+  };
+  const rmEv = (mapa: Map<string, Set<Ouvinte>>) => (tipo: string, fn: Ouvinte) => {
+    mapa.get(tipo)?.delete(fn);
+  };
+  const disparar = (mapa: Map<string, Set<Ouvinte>>, tipo: string, ev: unknown = {}) => {
+    for (const fn of [...(mapa.get(tipo) ?? [])]) fn(ev);
+  };
+
+  interface PortaSimulada {
+    id: number;
+    desconectada: boolean;
+    enviadas: unknown[];
+    onDisconnect: Ouvinte[];
+  }
+  const portas: PortaSimulada[] = [];
+  const postadas: unknown[] = [];
+  const storageOuvintes = new Set<(m: Record<string, unknown>, a: string) => void>();
+  let intervalosAtivos = new Map<number, Ouvinte>();
+  let proxIntervalo = 1;
+  let leiturasStorage = 0;
+  let contextoId: string | undefined = "ext-teste-id";
+
+  const mockWindow: Record<string, unknown> = {
+    addEventListener: addEv(winEventos),
+    removeEventListener: rmEv(winEventos),
+    postMessage: (dados: unknown) => { postadas.push(dados); },
+  };
+  const mockDocument = {
+    hidden: false,
+    addEventListener: addEv(docEventos),
+    removeEventListener: rmEv(docEventos),
+  };
+  const mockChrome = {
+    runtime: {
+      get id() { return contextoId; },
+      lastError: undefined,
+      connect: () => {
+        const p: PortaSimulada = { id: portas.length + 1, desconectada: false, enviadas: [], onDisconnect: [] };
+        portas.push(p);
+        return {
+          disconnect: () => { p.desconectada = true; },
+          postMessage: (m: unknown) => { p.enviadas.push(m); },
+          onMessage: { addListener: () => {} },
+          onDisconnect: { addListener: (fn: Ouvinte) => { p.onDisconnect.push(fn); } },
+        };
+      },
+    },
+    storage: {
+      local: {
+        get: async () => {
+          leiturasStorage += 1;
+          return { [CHAVE_ABERTURA]: 1 };
+        },
+      },
+      onChanged: {
+        addListener: (fn: (m: Record<string, unknown>, a: string) => void) => { storageOuvintes.add(fn); },
+        removeListener: (fn: (m: Record<string, unknown>, a: string) => void) => { storageOuvintes.delete(fn); },
+      },
+    },
+  };
+
+  vm.runInNewContext(bundle, {
+    window: mockWindow,
+    document: mockDocument,
+    location: { origin: "https://prefeitura.sei.rio" },
+    chrome: mockChrome,
+    setInterval: (fn: Ouvinte) => {
+      const id = proxIntervalo++;
+      intervalosAtivos.set(id, fn);
+      return id;
+    },
+    clearInterval: (id: number) => { intervalosAtivos.delete(id); },
+  });
+
+  await new Promise((r) => setTimeout(r, 0));
+  checar("conecta a primeira porta quando ferramenta ja anunciou", portas.length === 1 && intervalosAtivos.size === 1, `portas=${portas.length} intervalos=${intervalosAtivos.size}`);
+
+  const leiturasAntes = leiturasStorage;
+  disparar(winEventos, "pageshow", { persisted: false });
+  await new Promise((r) => setTimeout(r, 0));
+  checar("pageshow inicial (persisted=false) nao duplica leitura de storage", leiturasStorage === leiturasAntes);
+
+  // Troca de porta + onDisconnect tardio da porta 1 NAO pode derrubar a porta 2.
+  for (const fn of [...storageOuvintes]) fn({ [CHAVE_ABERTURA]: { newValue: 2 } }, "local");
+  checar("novo aviso abre porta 2 e desconecta porta 1", portas.length === 2 && portas[0].desconectada);
+  portas[0].onDisconnect.forEach((fn) => fn());
+  disparar(winEventos, "message", { source: mockWindow, data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
+  checar("onDisconnect tardio da porta 1 nao invalida a porta 2", portas[1]?.enviadas.length === 1);
+
+  // BFCache: pagehide pausa timer e desconecta; pageshow(persisted=true) retoma e reconecta.
+  disparar(winEventos, "pagehide", { persisted: true });
+  checar("pagehide limpa intervalo e desconecta porta ativa", intervalosAtivos.size === 0 && portas[1]?.desconectada === true);
+  disparar(winEventos, "pageshow", { persisted: true });
+  await new Promise((r) => setTimeout(r, 0));
+  checar("pageshow(persisted=true) reinicia intervalo e reconecta porta 3", intervalosAtivos.size === 1 && portas.length === 3);
+
+  // Invalidação de contexto remove storage listener, window/document listeners e intervalo.
+  contextoId = undefined;
+  const postadasAntes = postadas.length;
+  for (const fn of [...intervalosAtivos.values()]) fn();
+  disparar(winEventos, "focus");
+  checar(
+    "invalidacao remove intervalo, storage listener e ouvintes de janela sem postar mais mensagens",
+    intervalosAtivos.size === 0
+      && storageOuvintes.size === 0
+      && (winEventos.get("focus")?.size ?? 0) === 0
+      && postadas.length === postadasAntes,
+  );
+}
 
 console.log(`\n${passou} conferem, ${falhou} falham\n`);
 process.exit(falhou === 0 ? 0 : 1);

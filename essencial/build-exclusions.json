@@ -1,7 +1,7 @@
 {
   "js/editor/pagina.js": {
-    "sha256": "4b8e3e7bc7cdcb7de1cd00d655513a7d5328f5f6f6105eb7f3c17b188d795aef",
-    "reason": "Mundo da página do editor (hash atualizado após ajuste WCAG em sei-comum/src/ui/base.css @media dark na 1.5.2). Mantido da base até avaliação dedicada do editor municipal."
+    "sha256": "48e9f87844e64a0653346fb8eaea74496ee092f8a64cf52e368901acdd9aff58",
+    "reason": "Mundo da página do editor (hash atualizado após ajustes WCAG em sei-comum/src/ui/base.css na 1.5.2). Mantido da base até avaliação dedicada do editor municipal."
   },
   "js/init_modelo_limpo.js": {
     "sha256": "45ffc1eaaf78e5f7905274f4890c049160ea8c96b7e9e80930383c5bea2ab7f1",

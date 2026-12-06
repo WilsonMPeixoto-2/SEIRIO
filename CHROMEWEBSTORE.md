@@ -23,7 +23,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 >
 > **Principais recursos:**
 > - **Acessibilidade e temas WCAG 2.1 AA:** modos claro, escuro e automático com 18+ paletas e fundos personalizáveis, mantendo legibilidade em menus, tabelas, modais e documentos (com botão **Ver original** e preservação fiel da impressão).
-> - **Acesso legível no SIP:** converte o campo mascarado de senha em `<input type="password">` nativo para compatibilidade com o gerenciador de senhas do Chrome, com botão mostrar/ocultar, alerta de Caps Lock e ampliação opcional do CAPTCHA.
+> - **Acesso legível no SIP:** restaura um campo nativo de senha compatível com o gerenciador de senhas do Chrome, com botão mostrar/ocultar, alerta de Caps Lock e ampliação opcional do CAPTCHA.
 > - **Controle de Processos aprimorado:** Grade de Processos, filtros rápidos, prazos, anotações, marcadores, Projetos, Demandas e operações em lote.
 > - **Documentos, editor e PDF 100% locais:** organização da barra do editor, ordenação rápida na árvore e ferramentas locais de PDF (reordenar, girar, juntar, tarjar e OCR em português) processadas integralmente no navegador.
 > - **Assistente de IA opcional:** desativado por padrão; permite conectar a chave de API do próprio usuário (OpenRouter, Gemini, OpenAI ou servidor compatível/local) para consultas e rascunhos.
@@ -59,7 +59,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
   > 1. Clique no ícone da extensão (ou acesse *Opções*) para abrir `html/options.html` e testar a seção **Estilo Avançado** (temas claro/escuro e paletas) e toggles de módulos.
   > 2. Na página de opções, clique em **Ferramentas de PDF** (`html/ferramentas-pdf.html`), selecione **Organizar PDF** e carregue qualquer PDF de exemplo para visualizar miniaturas, reordenar páginas e baixar o PDF resultante 100% offline.
   > 3. Abra o painel lateral (`html/painel.html` / `html/agente.html`) para inspecionar a interface do Assistente de IA (desativado até o usuário inserir sua própria chave de API) e das abas Favoritos/Histórico/Projetos/Demandas.
-  > 4. O código-fonte integral, scripts de build reproduzível e 35+ testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
+  > 4. O código-fonte integral, scripts de build reproduzível e 45+ testes automatizados em Playwright estão públicos em `https://github.com/WilsonMPeixoto-2/SEIRIO`.
 
 ---
 

@@ -522,13 +522,13 @@ class InstalledExtension(unittest.TestCase):
                     self.assertGreaterEqual(ratios['trOffVsSup'], 3.0, ratios)
                     self.assertGreaterEqual(ratios['thOffVsTr'], 3.0, ratios)
                     self.assertGreaterEqual(ratios['buscaIcoVsSup'], 4.5, ratios)
-            # Verifica @media (prefers-color-scheme: dark) :root:not([data-tema]) em sei-comum/src/ui/base.css.
+            # Verifica @media (prefers-color-scheme: dark) :root:not([data-tema]) e tokens claro em sei-comum/src/ui/base.css.
             self.page.goto(self.origin + '/html/projetos.html#modo=lateral')
             self.page.emulate_media(color_scheme='dark', reduced_motion='reduce')
             base_ratios = self.page.evaluate(f'''() => {{
                 {contrast_helper}
                 document.documentElement.removeAttribute('data-tema');
-                for (const k of ['--spro-fundo', '--spro-fundo-2', '--spro-fundo-3', '--spro-fraco']) {{
+                for (const k of ['--spro-fundo', '--spro-fundo-2', '--spro-fundo-3', '--spro-pagina', '--spro-fraco', '--spro-aviso', '--spro-ok']) {{
                     document.documentElement.style.removeProperty(k);
                 }}
                 const s = getComputedStyle(document.documentElement);
@@ -541,9 +541,138 @@ class InstalledExtension(unittest.TestCase):
             }}''')
             for k, v in base_ratios.items():
                 self.assertGreaterEqual(v, 4.5, f'{k}: {base_ratios}')
+            self.page.emulate_media(color_scheme='light', reduced_motion='reduce')
+            light_sem_ratios = self.page.evaluate(f'''() => {{
+                {contrast_helper}
+                document.documentElement.removeAttribute('data-tema');
+                const s = getComputedStyle(document.documentElement);
+                const aviso = s.getPropertyValue('--spro-aviso').trim();
+                const ok = s.getPropertyValue('--spro-ok').trim();
+                const f2 = s.getPropertyValue('--spro-fundo-2').trim();
+                const f3 = s.getPropertyValue('--spro-fundo-3').trim();
+                const pag = s.getPropertyValue('--spro-pagina').trim();
+                return {{
+                    avisoF2: ratio(aviso, f2), avisoF3: ratio(aviso, f3), avisoPag: ratio(aviso, pag),
+                    okF3: ratio(ok, f3), okPag: ratio(ok, pag),
+                }};
+            }}''')
+            for k, v in light_sem_ratios.items():
+                self.assertGreaterEqual(v, 4.5, f'{k}: {light_sem_ratios}')
+            # Verifica WCAG 1.4.11 nos interruptores (ligado e desligado) e campos de html/agente.html.
+            self.page.goto(self.origin + '/html/agente.html')
+            self.page.wait_for_selector('dialog.modal input.switch, #app button')
+            for scheme in ('light', 'dark'):
+                with self.subTest(page='agente', scheme=scheme):
+                    self.page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+                    ag_ratios = self.page.evaluate(f'''() => {{
+                        {contrast_helper}
+                        const box = document.createElement('div');
+                        box.style.background = 'var(--superficie)';
+                        box.innerHTML = '<input id="swOff" type="checkbox" class="switch"><input id="swOn" type="checkbox" class="switch" checked><input id="inpT" type="text">';
+                        document.body.append(box);
+                        try {{
+                            const sup = getComputedStyle(document.documentElement).getPropertyValue('--superficie').trim();
+                            const swOff = box.querySelector('#swOff');
+                            const swOn = box.querySelector('#swOn');
+                            const inpT = box.querySelector('#inpT');
+                            const trOff = getComputedStyle(swOff).backgroundColor;
+                            const thOff = getComputedStyle(swOff, '::after').backgroundColor;
+                            const trOn = getComputedStyle(swOn).backgroundColor;
+                            const thOn = getComputedStyle(swOn, '::after').backgroundColor;
+                            const inpBorder = getComputedStyle(inpT).borderTopColor;
+                            return {{
+                                trOffVsSup: ratio(trOff, sup),
+                                thOffVsTr: ratio(thOff, trOff),
+                                trOnVsSup: ratio(trOn, sup),
+                                thOnVsTr: ratio(thOn, trOn),
+                                inpBorderVsSup: ratio(inpBorder, sup),
+                            }};
+                        }} finally {{
+                            box.remove();
+                        }}
+                    }}''')
+                    for k, v in ag_ratios.items():
+                        self.assertGreaterEqual(v, 3.0, f'{scheme} {k}: {ag_ratios}')
             self.assertEqual(self.errors, [])
         finally:
             self.page.emulate_media(color_scheme='light', reduced_motion='no-preference')
+
+    @unittest.skipUnless(ATUALIZADO, 'Ciclo de vida MV3 (cacheConfigPaginaPro, chosenImage e bfcache) na 1.5.2')
+    def test_init_atividades_localstorage_chosen_and_bfcache_in_mv3(self):
+        # 1. Configura perfil atividades + segredos no chrome.storage pela pagina interna.
+        self.page.goto(self.origin + '/html/options.html')
+        self.page.evaluate('''async () => {
+            const data = [
+                { configGeral: [{ name: 'gerenciaratividades', value: true }] },
+                { baseName: 'AtivTeste', baseTipo: 'atividades', conexaoTipo: 'api', URL_API: 'https://ativ.exemplo.rio', CLIENT_ID: 'cid1', KEY_USER: '', API_KEY: '' },
+            ];
+            await chrome.storage.sync.set({ dataValues: JSON.stringify(data) });
+            await chrome.storage.local.set({
+                seirio_perfis_segredos_v1: {
+                    'AtivTeste|atividades|https://ativ.exemplo.rio': { KEY_USER: 'SEGREDO-USER', API_KEY: 'SEGREDO-API-PROIBIDO' },
+                },
+            });
+        }''')
+        url = f'{CONTROL}?acao=procedimento_controlar'
+        jq_url = f'{SEI}/infra_js/jquery/jquery-3.7.0.min.js'
+        self.context.route(jq_url, lambda route: route.fulfill(
+            content_type='application/javascript; charset=utf-8',
+            body=(ROOT / 'js/lib/jquery-4.1.0.min.js').read_bytes(),
+        ))
+        self.addCleanup(self.context.unroute, jq_url)
+        self.html_fixture(url, f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+            <script src="{jq_url}"></script>
+        </head><body>
+            <div id="divInfraBarraSistemaPadrao"><a id="lnkInfraUnidade">GPF</a></div>
+            <div id="divInfraAreaTelaE"><ul id="infraMenu"><li><a href="#">Controle</a></li></ul></div>
+            <div id="divInfraAreaTelaD"><form id="frmProcedimentoControlar"><table id="tblProcessosRecebidos"><tbody></tbody></table></form></div>
+        </body></html>''')
+        try:
+            self.page.goto(url)
+            # Aguarda js/init.js popular localStorage.configBasePro com atividades ativo (sem API_KEY).
+            self.page.wait_for_function('''() => {
+                const raw = localStorage.getItem('configBasePro');
+                return !!(raw && raw.includes('AtivTeste'));
+            }''', timeout=10000)
+            ativo_state = self.page.evaluate('''() => ({
+                base: localStorage.getItem('configBasePro') || '',
+                ativ: localStorage.getItem('configBasePro_atividades') || '',
+            })''')
+            self.assertIn('SEGREDO-USER', ativo_state['base'])
+            self.assertNotIn('SEGREDO-API-PROIBIDO', ativo_state['base'])
+            self.assertNotIn('SEGREDO-API-PROIBIDO', ativo_state['ativ'])
+            # Aguarda chosen + chosenImage carregarem em ordem no mundo da pagina sem erro.
+            self.page.wait_for_function(
+                "() => typeof window.jQuery === 'function' && typeof window.jQuery.fn.chosen === 'function' && typeof window.jQuery.fn.chosenImage === 'function'",
+                timeout=10000,
+            )
+            # Desliga gerenciaratividades via storage.sync: init.js deve limpar configBasePro E configBasePro_atividades.
+            opt = self.context.new_page()
+            self.addCleanup(opt.close)
+            opt.goto(self.origin + '/html/options.html')
+            opt.evaluate('''async () => {
+                const data = [
+                    { configGeral: [{ name: 'gerenciaratividades', value: false }] },
+                    { baseName: 'AtivTeste', baseTipo: 'atividades', conexaoTipo: 'api', URL_API: 'https://ativ.exemplo.rio', CLIENT_ID: 'cid1', KEY_USER: '', API_KEY: '' },
+                ];
+                await chrome.storage.sync.set({ dataValues: JSON.stringify(data) });
+            }''')
+            self.page.wait_for_function('''() => {
+                const raw = localStorage.getItem('configBasePro') || '';
+                return raw.includes('"gerenciaratividades"') && !raw.includes('AtivTeste') && localStorage.getItem('configBasePro_atividades') === null;
+            }''', timeout=10000)
+            # Dispara transicao bfcache (pagehide -> pageshow persisted) com init_ferramentaspdf, init_aviso_atribuicao e init_agente ativos.
+            self.page.evaluate('''() => {
+                dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+                dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            }''')
+            self.page.wait_for_timeout(150)
+            self.assertEqual(self.errors, [])
+        finally:
+            cleanup = self.context.new_page()
+            cleanup.goto(self.origin + '/html/options.html')
+            cleanup.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+            cleanup.close()
 
 
 if __name__ == '__main__':

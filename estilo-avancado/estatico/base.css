@@ -522,8 +522,22 @@
 :root[data-spro-tema-ativo] tr.infraTrEscura:hover {
   background-color: var(--spro-destaque-suave);
 }
-:root[data-spro-tema-ativo] caption.infraCaption {
+:root[data-spro-tema-ativo] caption.infraCaption,
+:root[data-spro-tema-ativo] .tableFollow caption.infraCaption,
+:root[data-spro-tema-ativo] .tableFollow caption.infraCaption a,
+:root[data-spro-tema-ativo] .tableFollow caption.infraCaption span {
   color: var(--spro-suave);
+}
+:root[data-spro-tema-ativo] .tableFollow th.tituloControle {
+  background-color: var(--spro-fundo-2);
+  color: var(--spro-texto);
+}
+:root[data-spro-tema-ativo] .infraAreaTabela .iconFavoritePro {
+  color: var(--spro-suave);
+}
+:root[data-spro-tema-ativo] .stickDadosArvore .stickNoteDate .dateboxDisplay {
+  background-color: var(--spro-fundo-3);
+  color: var(--spro-texto);
 }
 
 /* Campos */
@@ -721,7 +735,8 @@
   background: var(--spro-destaque);
   color: var(--spro-destaque-texto);
 }
-:root[data-spro-tema-ativo] .chosen-container .chosen-results li.no-results {
+:root[data-spro-tema-ativo] .chosen-container .chosen-results li.no-results,
+:root[data-spro-tema-ativo] .chosen-container .chosen-results li.disabled-result {
   background-color: var(--spro-fundo-2);
   color: var(--spro-suave);
 }

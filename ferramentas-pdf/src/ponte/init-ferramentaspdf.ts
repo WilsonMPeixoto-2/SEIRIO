@@ -61,6 +61,12 @@ function desativarPorInvalidacao(): void {
     }
     ouvinteStorage = null;
   }
+  window.removeEventListener("message", aoReceberMensagem);
+  window.removeEventListener("hashchange", apresentar);
+  window.removeEventListener("focus", apresentar);
+  document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+  window.removeEventListener("pagehide", aoOcultarPagina);
+  window.removeEventListener("pageshow", aoMostrarPagina);
 }
 
 /**
@@ -86,8 +92,12 @@ function conectar(trocar = false): void {
     p.onDisconnect.addListener(() => {
       // Ler `lastError` evita o aviso de erro não tratado quando não há
       // nenhuma página da ferramenta aberta — que é o caso normal.
-      void chrome.runtime.lastError;
-      porta = null;
+      try {
+        void chrome.runtime.lastError;
+      } catch {
+        /* contexto invalidado */
+      }
+      if (porta === p) porta = null;
     });
 
     // Pedido vindo da página: repassa ao mundo da página e devolve a resposta.
@@ -105,11 +115,16 @@ function conectar(trocar = false): void {
 
 /** Pede ao mundo da página o contexto atual e o envia pela porta. */
 function apresentar(): void {
+  if (!contextoAtivo()) {
+    desativarPorInvalidacao();
+    return;
+  }
+  if (!porta) return;
   window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, location.origin !== "null" ? location.origin : "*");
 }
 
 // Respostas e apresentações vindas do mundo da página.
-window.addEventListener("message", (ev: MessageEvent) => {
+function aoReceberMensagem(ev: MessageEvent): void {
   // Só mensagens deste próprio documento: `postMessage` entre mundos tem a
   // mesma origem, então qualquer outra origem aqui é de terceiro.
   if (ev.source !== window) return;
@@ -132,7 +147,8 @@ window.addEventListener("message", (ev: MessageEvent) => {
       porta = null;
     }
   }
-});
+}
+window.addEventListener("message", aoReceberMensagem);
 
 // A página avisa que abriu gravando no storage; é o gatilho para conectar.
 try {
@@ -156,11 +172,12 @@ try {
 void tentarConectarSeHaPagina();
 
 // O contexto muda quando o usuário abre um processo sem trocar de aba ou alterna entre abas do SEI.
+function aoMudarVisibilidade(): void {
+  if (!document.hidden) apresentar();
+}
 window.addEventListener("hashchange", apresentar);
 window.addEventListener("focus", apresentar);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) apresentar();
-});
+document.addEventListener("visibilitychange", aoMudarVisibilidade);
 
 /**
  * Batida de manutenção.
@@ -182,20 +199,25 @@ function iniciarManutencao(): void {
   }, 5_000);
 }
 
-iniciarManutencao();
-window.addEventListener("pagehide", () => {
+function aoOcultarPagina(): void {
   pararManutencao();
   encerrarConexao();
-});
-window.addEventListener("pageshow", () => {
+}
+
+function aoMostrarPagina(ev: PageTransitionEvent): void {
   if (!contextoAtivo()) {
     desativarPorInvalidacao();
     return;
   }
+  if (!ev.persisted && intervalo !== null) return;
   iniciarManutencao();
   if (porta) apresentar();
   else void tentarConectarSeHaPagina();
-});
+}
+
+iniciarManutencao();
+window.addEventListener("pagehide", aoOcultarPagina);
+window.addEventListener("pageshow", aoMostrarPagina);
 
 /** Só tenta conectar se alguma página da ferramenta tiver se anunciado. */
 async function tentarConectarSeHaPagina(): Promise<void> {

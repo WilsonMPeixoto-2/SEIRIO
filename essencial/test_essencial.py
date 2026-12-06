@@ -77,9 +77,17 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('"data-style": "seipro-style"', init_all_js)
             self.assertNotIn('datastyle: "seipro-style"', init_all_js)
             self.assertIn("cg[k].name === 'gerenciaratividades'", init_js)
+            self.assertIn("localStorage.removeItem('configBasePro_atividades')", init_js)
+            self.assertIn("typeof checkConfigValue === 'function'", init_js)
             self.assertIn('navegador.runtime.lastError', init_js)
             self.assertNotIn("if (typeof $().chosen === 'undefined')", init_all_js)
+            self.assertIn('window.chosenPedidoPaginaPro', init_all_js)
             self.assertIn('script[src*="/js/lib/chosen.jquery.min.js"]', init_all_js)
+            self.assertIn('chrome.runtime.id', (ROOT / 'js/init_db.js').read_text(encoding='utf-8'))
+            agente_css = (ROOT / 'css/agente.css').read_text(encoding='utf-8')
+            self.assertIn('--trilho:', agente_css)
+            self.assertIn('--borda-controle:', agente_css)
+            self.assertIn('prefers-reduced-motion: reduce', agente_css)
             seipro_ui_css = (ROOT / 'css/seipro-ui.css').read_text(encoding='utf-8')
             page_css = (ROOT / 'html/page.css').read_text(encoding='utf-8')
             self.assertIn('--cinza-icone: #6E695E;', seipro_ui_css)
@@ -119,6 +127,10 @@ class TestAssembly(unittest.TestCase):
             self.assertNotIn('https://seipro.app/', bg)
             self.assertNotIn('hidemsgupdate', bg.split('function AbrirUrlSeiPro')[1].split('if (isChrome)')[0])
             self.assertIn('sender.id === browser.runtime.id', bg)
+            self.assertIn('void browser.runtime.lastError', bg)
+            agente_aba = (ROOT / 'js/init_agente.js').read_text(encoding='utf-8')
+            self.assertIn('pagehide', agente_aba)
+            self.assertIn('pageshow', agente_aba)
             self.assertIn("hasAttribute('data-spro-estilo2')", (ROOT / 'js/sei-pro-all.js').read_text(encoding='utf-8'))
             estilo = (ROOT / 'js/init_estilo.js').read_text(encoding='utf-8')
             self.assertIn('fundoClaro', estilo)
@@ -681,6 +693,20 @@ class TestBrowser(unittest.TestCase):
         self.assertFalse(p.locator('#imgCaptcha2').evaluate("el => el.classList.contains('sei-rio-captcha-ampliado')"))
         p.get_by_role('button', name='Ampliar desafio').click()
         self.assertTrue(p.locator('#imgCaptcha2').evaluate("el => el.classList.contains('sei-rio-captcha-ampliado')"))
+        # Se o SIP remover o CAPTCHA do formulário, o botão órfão deve ser removido e o estado reiniciado.
+        p.evaluate("document.getElementById('imgCaptcha2').remove()")
+        p.wait_for_function("document.querySelectorAll('[data-seirio-captcha-zoom]').length === 0")
+        p.evaluate('''() => {
+            const newImg = document.createElement('img');
+            newImg.id = 'imgCaptcha3';
+            newImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            document.getElementById('divInfraCaptcha').append(newImg);
+        }''')
+        p.wait_for_selector('[data-seirio-captcha-zoom]')
+        self.assertEqual(p.get_by_role('button', name='Ampliar desafio').count(), 1)
+        # Se a faixa de Caps Lock for desconectada do DOM, deve ser reanexada automaticamente.
+        p.evaluate("document.querySelector('.sei-rio-caps').remove()")
+        p.wait_for_function("document.querySelectorAll('.sei-rio-caps').length === 1")
 
     @unittest.skipUnless(ATUALIZADO, 'Ciclo de vida pagehide/pageshow e reconexão do campo na 1.5.0')
     def test_login_pagehide_and_detached_field_lifecycle(self):
@@ -1045,6 +1071,13 @@ class TestBrowser(unittest.TestCase):
             <a id="filtroAtivo" class="newLink filterTableProcessos newLink_active"><i id="filtroAtivoIcon">★</i>Filtro ativo</a>
             <a id="linkDlg" class="linkDialog">Detalhes</a>
             <a id="linkB" class="bLink">Abrir</a>
+            <span id="txtCinza" class="txt_cinza">Texto auxiliar</span>
+            <table class="infraTable tableFollow">
+              <caption id="followCap" class="infraCaption">Acompanhamento <a href="#f">ver</a></caption>
+              <thead><tr><th id="followTh" class="tituloControle">Processo</th></tr></thead>
+              <tbody class="infraAreaTabela"><tr><td><i id="favIcon" class="iconFavoritePro">★</i></td></tr></tbody>
+            </table>
+            <div class="stickDadosArvore"><div class="stickNoteDate"><span id="stickDate" class="dateboxDisplay">10/12/2026</span></div></div>
             <div class="chosen-container chosen-container-single"><a class="chosen-single" href="#opcoes"><span id="chosenAtual">Unidade municipal</span></a></div>
             <div class="chosen-container chosen-container-multi"><ul class="chosen-choices"><li id="chosenChip" class="search-choice"><span>Etiqueta</span></li></ul></div>
             <input id="campoForm" class="infraText" type="text" placeholder="Digite o assunto">
@@ -1108,6 +1141,8 @@ class TestBrowser(unittest.TestCase):
             ['#linkSel', null], ['#linkMarc', null], ['#chosenAtual', null],
             ['#thNormInner', null], ['#thSortInner', null], ['#filtroAtivoIcon', null],
             ['#linkDlg', null], ['#linkB', null], ['#chosenChip', null],
+            ['#txtCinza', null], ['#followCap', null], ['#followTh', null],
+            ['#favIcon', null], ['#stickDate', null],
             ['#txtPesquisaRapida', '::placeholder'], ['#txtInfraPesquisarMenu', '::placeholder'],
             ['#campoForm', '::placeholder'], ['#edBusca', '::placeholder'],
             ['#edBtnAtivo', null], ['#sr-tree-order-button', null], ['#sr-tree-order-hint', null],
@@ -1121,13 +1156,13 @@ class TestBrowser(unittest.TestCase):
             out[sel + (pseudo || '')] = ratio(fg, bg);
           }
           const bordas = {};
-          for (const selector of ['#txtPesquisaRapida', '#txtInfraPesquisarMenu', '#campoForm', '#edBusca', '.chosen-single']) {
+          for (const selector of ['#txtPesquisaRapida', '#txtInfraPesquisarMenu', '#campoForm', '#edBusca', '.chosen-single', '.chosen-choices']) {
             const el = document.querySelector(selector);
             const bg = effectiveBg(el.parentElement);
             const css = getComputedStyle(el);
             if (css.borderTopStyle === 'none' || !parseFloat(css.borderTopWidth)) throw Error('Campo sem borda: ' + selector);
             bordas[selector] = ratio(parse(css.borderTopColor), bg);
-            if (selector === '.chosen-single') el.parentElement.classList.add('chosen-container-active');
+            if (selector === '.chosen-single' || selector === '.chosen-choices') el.parentElement.classList.add('chosen-container-active');
             else el.focus();
             if (css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 2) {
               bordas[selector + ':focus'] = ratio(parse(css.outlineColor), bg);
@@ -1135,7 +1170,7 @@ class TestBrowser(unittest.TestCase):
               if (css.boxShadow === 'none') throw Error('Foco invisível: ' + selector);
               bordas[selector + ':focus'] = ratio(parse(css.borderTopColor), bg);
             }
-            if (selector === '.chosen-single') el.parentElement.classList.remove('chosen-container-active');
+            if (selector === '.chosen-single' || selector === '.chosen-choices') el.parentElement.classList.remove('chosen-container-active');
             else el.blur();
           }
           return [out, bordas];

@@ -12,6 +12,7 @@
  * de churn.
  */
 
+import { readFileSync } from "node:fs";
 import { abridorDe, precisaConectar } from "../src/ponte/protocolo";
 import { checar, secao } from "./util";
 
@@ -40,4 +41,10 @@ export function verificarPonte(): void {
   checar("aviso antigo conecta uma vez", precisaConectar(1790202322314, false, antigos));
   antigos.add("1790202322314");
   checar("e o mesmo numero nao reconecta", precisaConectar(1790202322314, true, antigos) === false);
+
+  secao("ponte/aba: ciclo de vida MV3 (bfcache, invalidacao e corrida de onDisconnect)");
+  const aba = readFileSync(new URL("../src/ponte/aba.ts", import.meta.url), "utf8");
+  checar("aba verifica contextoAtivo", /function contextoAtivo/.test(aba));
+  checar("onDisconnect ignora porta antiga substituida", /if\s*\(\s*porta\s*!==\s*p\s*\)\s*return/.test(aba));
+  checar("aba pausa/retoma em pagehide e pageshow", /pagehide/.test(aba) && /pageshow/.test(aba));
 }

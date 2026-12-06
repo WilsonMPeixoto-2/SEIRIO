@@ -151,6 +151,24 @@ export async function verificarMcpUi(): Promise<void> {
         eventos.filter((e) => e.startsWith("perm:")).length === 1,
         eventos,
       );
+      // Clique duplo rápido no botão Adicionar não deve duplicar conector nem permissão.
+      eventos.length = 0;
+      guardados = [];
+      botao(secaoUI.elemento, "Novo conector")!.click();
+      const dlg2 = ultimo()!;
+      const campos2 = [...dlg2.querySelectorAll("input")] as HTMLInputElement[];
+      campos2[0].value = "Portal";
+      campos2[1].value = "https://mcp.portal.gov.br/mcp";
+      const btnAdd = botao(dlg2, "Adicionar")!;
+      btnAdd.click();
+      btnAdd.click();
+      await new Promise((r) => setTimeout(r, 25));
+      checar("clique duplo cria apenas um conector", guardados.length === 1, guardados);
+      checar(
+        "clique duplo chama permissions.request apenas uma vez",
+        eventos.filter((e) => e.startsWith("perm:")).length === 1,
+        eventos,
+      );
     } finally {
       (globalThis as { chrome?: unknown }).chrome = chromeAnterior;
     }

@@ -178,7 +178,17 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       if (autonoma) avisar.checked = true;
     };
     frequencia.addEventListener("change", ajustar);
-    alcance.addEventListener("change", ajustar);
+    alcance.addEventListener("change", () => {
+      ajustar();
+      if (alcance.value === "autonoma") {
+        // Mudar para alcance autônomo liga o aviso automaticamente: aproveita este gesto para pedir permissão.
+        void o.pedirPermissaoDeAviso().then((ok) => {
+          ajudaAviso.textContent = ok
+            ? "O navegador vai mostrar uma notificação quando a rotina terminar."
+            : "O navegador não autorizou as notificações; sem permissão, o alerta não será exibido.";
+        });
+      }
+    });
     avisar.addEventListener("change", async () => {
       if (!avisar.checked) {
         ajudaAviso.textContent = "";
@@ -246,6 +256,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
     };
 
     salvar.addEventListener("click", async () => {
+      if (salvar.disabled) return;
       const n = nome.value.trim();
       const q = pergunta.value.trim();
       const escolhidas = caixasSkill.map((l) => l.querySelector("input") as HTMLInputElement).filter((i) => i.checked).map((i) => i.value);
@@ -255,6 +266,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       const autorizadas = [...ferramentas.options].filter((x) => x.selected).map((x) => x.value);
       if (alc === "autonoma" && !confirma.checked) return erro("Confirme que entende que a rotina vai alterar o SEI sem aprovação.");
       if (alc === "autonoma" && !autorizadas.length) return erro("Escolha ao menos uma ferramenta autorizada.");
+      salvar.disabled = true;
       const f = frequencia.value as Frequencia;
       const nova: Rotina = {
         id: rotina?.id ?? crypto.randomUUID(),
@@ -275,7 +287,12 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
         ...(rotina?.ultimas?.length ? { ultimas: rotina.ultimas } : {}),
       };
       const atual = o.rotinas();
-      await o.definir(rotina ? atual.map((x) => (x.id === rotina.id ? nova : x)) : [...atual, nova]);
+      try {
+        await o.definir(rotina ? atual.map((x) => (x.id === rotina.id ? nova : x)) : [...atual, nova]);
+      } catch (e) {
+        salvar.disabled = false;
+        return erro((e as Error)?.message || "Não foi possível salvar a rotina.");
+      }
       redesenhar();
       dlg.close();
     });

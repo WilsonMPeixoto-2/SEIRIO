@@ -780,8 +780,40 @@ def install_updates(out, manifest):
         "            }\n"
         "        }\n"
         "        localStorage.setItem('configBasePro', JSON.stringify(paraPagina));\n"
+        "        if (!ativLigado) {\n"
+        "            try { localStorage.removeItem('configBasePro_atividades'); } catch (e) {}\n"
+        "        }\n"
         "    } catch (e) {\n"
         "        localStorage.setItem('configBasePro', '');\n"
+        "    }\n"
+        "}",
+    )
+    patch(
+        out, 'js/init.js',
+        "function loadDataBaseProStorage(items) { \n"
+        "    if (typeof getParamsUrlPro === 'function') {\n"
+        "        if ( typeof items.dataValues !== 'undefined' && items.dataValues != '' && typeof getParamsUrlPro(window.location.href).acao_pro === 'undefined') {\n"
+        "            //localStorage.setItem('configBasePro', items.dataValues);\n"
+        "            \n"
+        "            var dataValues = JSON.parse(items.dataValues);\n"
+        "            loadScriptDataBasePro(dataValues);\n"
+        "        } else {\n"
+        "            removeLocalStorageAtividades();\n"
+        "        }\n"
+        "    }\n"
+        "}",
+        "function loadDataBaseProStorage(items) {\n"
+        "    if (typeof getParamsUrlPro === 'function' && typeof checkConfigValue === 'function') {\n"
+        "        if (typeof items.dataValues !== 'undefined' && items.dataValues != '' && typeof getParamsUrlPro(window.location.href).acao_pro === 'undefined') {\n"
+        "            try {\n"
+        "                var dataValues = JSON.parse(items.dataValues);\n"
+        "                loadScriptDataBasePro(dataValues);\n"
+        "            } catch (e) {\n"
+        "                removeLocalStorageAtividades();\n"
+        "            }\n"
+        "        } else {\n"
+        "            removeLocalStorageAtividades();\n"
+        "        }\n"
         "    }\n"
         "}",
     )
@@ -915,12 +947,20 @@ def install_updates(out, manifest):
     patch(
         out, 'js/init_all.js',
         '        if (typeof $().chosen === \'undefined\') $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"));',
-        '        if (!document.querySelector(\'script[src*="/js/lib/chosen.jquery.min.js"]\')) {\n'
-        '            $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"), function () {\n'
-        '                if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));\n'
-        '            });\n'
-        '        } else if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) {\n'
-        '            $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));\n'
+        '        if (!window.chosenPedidoPaginaPro) {\n'
+        '            window.chosenPedidoPaginaPro = true;\n'
+        '            var carregarChosenImagePro = function () {\n'
+        '                if (!window.chosenImagePedidoPaginaPro && !document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) {\n'
+        '                    window.chosenImagePedidoPaginaPro = true;\n'
+        '                    $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));\n'
+        '                }\n'
+        '            };\n'
+        '            var scriptChosenEmCurso = document.querySelector(\'script[src*="/js/lib/chosen.jquery.min.js"]\');\n'
+        '            if (scriptChosenEmCurso) {\n'
+        '                scriptChosenEmCurso.addEventListener(\'load\', carregarChosenImagePro, { once: true });\n'
+        '            } else {\n'
+        '                $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"), carregarChosenImagePro);\n'
+        '            }\n'
         '        }',
     )
     patch(
@@ -1299,6 +1339,27 @@ def install_updates(out, manifest):
         "    // observeAcaoPro() e changeBasePro() desativadas por segurança (evitam alteração de storage via DOM/URL).\n"
         "    ouvirListasSeiPro();",
     )
+    patch(
+        out, 'js/init_db.js',
+        "        chrome.storage.local.get({ listasSei: {} }, function (items) {\n"
+        "            var listas = (items.listasSei && typeof items.listasSei === 'object') ? items.listasSei : {};\n"
+        "            listas[host] = { hipoteses: hipoteses, atualizadoEm: Date.now() };\n"
+        "            chrome.storage.local.set({ listasSei: listas });\n"
+        "        });",
+        "        if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id || !chrome.storage || !chrome.storage.local) return;\n"
+        "        try {\n"
+        "            chrome.storage.local.get({ listasSei: {} }, function (items) {\n"
+        "                if ((chrome.runtime && chrome.runtime.lastError) || !items) return;\n"
+        "                var listas = (items.listasSei && typeof items.listasSei === 'object') ? items.listasSei : {};\n"
+        "                listas[host] = { hipoteses: hipoteses, atualizadoEm: Date.now() };\n"
+        "                try {\n"
+        "                    chrome.storage.local.set({ listasSei: listas }, function () {\n"
+        "                        if (chrome.runtime) void chrome.runtime.lastError;\n"
+        "                    });\n"
+        "                } catch (e) {}\n"
+        "            });\n"
+        "        } catch (e) {}",
+    )
     # Remove new Function() (MV3 CSP) e impede sobrescrita de String.prototype pelo CSSJSON (upstream d455deb5).
     patch(
         out, 'js/sei-functions-pro.js',
@@ -1628,6 +1689,94 @@ def install_updates(out, manifest):
         "    border-color: #ccc !important;\n"
         "}",
     )
+    patch(
+        out, 'css/sei-pro.css',
+        "tr .newLink.followLinkTr:hover i,\n"
+        ".txt_cinza,\n"
+        "tr .newLink.followLinkTr:hover {\n"
+        "    color: #666 !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) tr .newLink.followLinkTr:hover i,\n"
+        "html:not([data-spro-tema-ativo]) .txt_cinza,\n"
+        "html:not([data-spro-tema-ativo]) tr .newLink.followLinkTr:hover {\n"
+        "    color: #666 !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".chosen-container.chosen-container-multi ul.chosen-choices {\n"
+        "    border-radius: 5px !important;\n"
+        "    border-color: #cccccc !important;\n"
+        "    background: transparent !important;\n"
+        "}",
+        ".chosen-container.chosen-container-multi ul.chosen-choices {\n"
+        "    border-radius: 5px !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .chosen-container.chosen-container-multi ul.chosen-choices {\n"
+        "    border-color: #cccccc !important;\n"
+        "    background: transparent !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".chosen-container .chosen-results li.disabled-result {\n"
+        "    color: #a2a2a2 !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) .chosen-container .chosen-results li.disabled-result {\n"
+        "    color: #a2a2a2 !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".tableFollow caption.infraCaption,\n"
+        ".tableFollow caption.infraCaption a,\n"
+        ".tableFollow caption.infraCaption span {\n"
+        "    font-size: 1em !important;\n"
+        "    color: #666 !important;\n"
+        "}\n"
+        ".tableFollow th.tituloControle {\n"
+        "    background-color: #dfdfdf !important;\n"
+        "    font-size: 1.2em;\n"
+        "}",
+        ".tableFollow caption.infraCaption,\n"
+        ".tableFollow caption.infraCaption a,\n"
+        ".tableFollow caption.infraCaption span {\n"
+        "    font-size: 1em !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .tableFollow caption.infraCaption,\n"
+        "html:not([data-spro-tema-ativo]) .tableFollow caption.infraCaption a,\n"
+        "html:not([data-spro-tema-ativo]) .tableFollow caption.infraCaption span {\n"
+        "    color: #666 !important;\n"
+        "}\n"
+        ".tableFollow th.tituloControle {\n"
+        "    font-size: 1.2em;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .tableFollow th.tituloControle {\n"
+        "    background-color: #dfdfdf !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".infraAreaTabela .iconFavoritePro {\n"
+        "    color: #999 !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) .infraAreaTabela .iconFavoritePro {\n"
+        "    color: #999 !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".stickDadosArvore .stickNoteDate .dateboxDisplay {\n"
+        "    background: #f0d785 !important;\n"
+        "    padding: 3px 7px !important;\n"
+        "}",
+        ".stickDadosArvore .stickNoteDate .dateboxDisplay {\n"
+        "    padding: 3px 7px !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .stickDadosArvore .stickNoteDate .dateboxDisplay {\n"
+        "    background: #f0d785 !important;\n"
+        "}",
+    )
     for name in ('sei-functions-pro.js', 'sei-pro.js', 'sei-pro-arvore.js',
                  'sei-pro-atividades.js', 'sei-pro-projetos.js', 'modules/editor/citacao.js'):
         path = out / 'js' / name
@@ -1722,6 +1871,24 @@ def install_updates(out, manifest):
         'if (isChrome) { var browser = chrome; } /* Chrome: */',
         'const isChrome = (typeof browser === "undefined" || !browser.runtime || typeof browser.runtime.getBrowserInfo !== "function"); /* Chrome 152+ seguro */\n'
         'if (typeof browser === "undefined") { var browser = chrome; }',
+    )
+    patch(
+        out, 'background.js',
+        '  function AbrirUrlSeiPro(item) {\n'
+        '    // Ao instalar ou atualizar.\n'
+        '    item.InstallOrUpdate = true;\n'
+        '    browser.storage.local.set(item);',
+        '  function AbrirUrlSeiPro(item) {\n'
+        '    // Ao instalar ou atualizar.\n'
+        '    if (browser.runtime) void browser.runtime.lastError;\n'
+        '    item = (item && typeof item === "object") ? item : {};\n'
+        '    item.InstallOrUpdate = true;\n'
+        '    browser.storage.local.set(item);',
+    )
+    patch(
+        out, 'background.js',
+        '  }, function () { /* sem permissao de notificacao: nada a fazer */ });',
+        '  }, function () { if (browser.runtime) void browser.runtime.lastError; /* sem permissao de notificacao: nada a fazer */ });',
     )
     patch(
         out, 'background.js',

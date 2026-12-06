@@ -96,7 +96,7 @@
       form.setAttribute('data-seirio-login-v12', '');
       // Proteção contra a execução repetida da versão anterior no mesmo DOM.
       window.__seiRioLoginAcessivelV1 = true;
-      form.querySelectorAll('[data-seirio-toggle],[data-seirio-preview],.sei-rio-caps').forEach(e => e.remove());
+      form.querySelectorAll('[data-seirio-toggle],[data-seirio-preview],[data-seirio-captcha-zoom],.sei-rio-caps').forEach(e => e.remove());
       form.setAttribute('autocomplete', 'on');
       const userField = form.querySelector('#txtUsuario, input[name="txtUsuario"]');
       if (userField) userField.setAttribute('autocomplete', 'username');
@@ -196,7 +196,11 @@
       field.setAttribute('autocomplete', 'off');
     }
     const image = findCaptchaImage(captcha);
-    if (!image) return;
+    if (!image) {
+      form.querySelector('[data-seirio-captcha-zoom]')?.remove();
+      captchaEnlarged = false;
+      return;
+    }
     let button = form.querySelector('[data-seirio-captcha-zoom]');
     if (!button) {
       button = document.createElement('button');
@@ -220,7 +224,7 @@
   const observer = new MutationObserver((mutationList) => {
     if (!mutationList.some((m) => m.addedNodes.length > 0 || m.removedNodes.length > 0)) return;
     const lateMasked = form.querySelector('#pwdSenha.masked');
-    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected;
+    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected || (caps && !caps.isConnected);
     if ((lateMasked && lateMasked.type === 'text') || detached) bindPasswordField(false);
     enhanceCaptcha();
   });
@@ -236,7 +240,7 @@
     if (caps) caps.hidden = true;
     observer.observe(form, { childList: true, subtree: true });
     const lateMasked = form.querySelector('#pwdSenha.masked');
-    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected;
+    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected || (caps && !caps.isConnected);
     if ((lateMasked && lateMasked.type === 'text') || detached) {
       bindPasswordField(false);
     }
