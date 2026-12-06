@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- |
 | **SEIRIO Plus 1.5.0** (`3.9.5.12`) | [`v3.9.5-rio.essencial-1.5.0`](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) | PR `#17` (`0aefe1ac`) | [`47608847953`](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608847953) | `SEI_RIO_ESSENCIAL_1_5_0.zip`: `0dcf81e7fd9cc4d41f21866516fa98fbd62efa4b9cd6d0a901cd1cd4be54c324` (`9,00 MiB (9.436.298 B)`)<br>`SEI_RIO_ESSENCIAL_1_5_0_FONTE_TESTES.zip`: `e3f33ffb7c62ce3699f15e0b762de7463038676d8464d68cfc60ae23d67b75a0` (`29,91 MiB (31.360.590 B)`) |
 | **SEIRIO Login 1.3.2** (`1.3.2`) | [`acesso-legivel-v1.3.2`](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) | PR `#18` (`b07ac2f5`) | [`47608086951`](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951) | `SEI_RIO_ACESSO_LEGIVEL_1_3_2.zip`: `a726d61482bbf2bf676e9fc17812e5af6307d6c07b3854d1f640bc042db932da` (`25.884 B`) |
-| **Portal Público Vercel** | Branch `publicacao-sei-rio` (`ccfeb6a2`) | Deploy `dpl_8xLQGD1xHez9DLjvQNQ2BL2kH3Rd` | HTTP 200 + 6 Headers CSP/HSTS/DENY/nosniff | `index.html`: `1b987e191ab1cc59059544cfbb7f44975710e08df012134918ce62c4b8e40a1c`<br>`privacidade.html`: `f499bed0e19e53fe319b5587d490eb7ba21dd9cb1db26b4648c70938e347a9a7` |
+| **Portal Público Vercel** | Branch `publicacao-sei-rio` (`ccfeb6a2`) | Deploy `dpl_HLCShaermvpmdrMDGuMKGhPvwS85` | HTTP 200 + 6 Headers CSP/HSTS/DENY/nosniff | `index.html`: `1b987e191ab1cc59059544cfbb7f44975710e08df012134918ce62c4b8e40a1c`<br>`privacidade.html`: `f499bed0e19e53fe319b5587d490eb7ba21dd9cb1db26b4648c70938e347a9a7` |
 
 ---
 
