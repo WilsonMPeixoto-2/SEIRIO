@@ -171,6 +171,10 @@ DEAD_FILES_1_4_9 = (
     'js/lib/_chosen.jquery.min.js',
     'js/lib/modalLink.js',
     'js/sei-nucleo.js',
+    'js/ponte-firefox.js',
+    'js/lib/ckeditor/tableselection.js',
+    'js/lib/ckeditor/tableselection.css',
+    'css/tableselection.css',
     'jsconfig.json',
     'js/modules/editor/README.md',
     'css/_jkanban.min.css',
@@ -728,7 +732,59 @@ def install_updates(out, manifest):
           '        });\n'
           '    });')
     # Reidrata credenciais locais de bases (seirio_perfis_segredos_v1 em storage.local) em memória,
-    # mantendo chrome.storage.sync livre de KEY_USER e API_KEY.
+    # mantendo chrome.storage.sync livre de KEY_USER e API_KEY, só espelha atividades no localStorage
+    # quando gerenciaratividades está ativo (sem API_KEY) e protege storage contra contexto invalidado.
+    patch(
+        out, 'js/init.js',
+        "function cacheConfigPaginaPro(texto) {\n"
+        "    try {\n"
+        "        var lista = (typeof texto === 'string' && texto != '') ? JSON.parse(texto) : [];\n"
+        "        var paraPagina = [];\n"
+        "        for (var i = 0; i < lista.length; i++) {\n"
+        "            if (typeof lista[i]['configGeral'] !== 'undefined') { paraPagina.push({configGeral: lista[i]['configGeral']}); }\n"
+        "            else if (lista[i]['baseTipo'] == 'atividades') { paraPagina.push(lista[i]); }\n"
+        "        }\n"
+        "        localStorage.setItem('configBasePro', JSON.stringify(paraPagina));\n"
+        "    } catch (e) {\n"
+        "        localStorage.setItem('configBasePro', '');\n"
+        "    }\n"
+        "}",
+        "function cacheConfigPaginaPro(texto) {\n"
+        "    try {\n"
+        "        var lista = (typeof texto === 'string' && texto != '') ? JSON.parse(texto) : [];\n"
+        "        var paraPagina = [];\n"
+        "        var ativLigado = true;\n"
+        "        for (var j = 0; j < lista.length; j++) {\n"
+        "            var cg = lista[j] && lista[j]['configGeral'];\n"
+        "            if (Array.isArray(cg)) {\n"
+        "                for (var k = 0; k < cg.length; k++) {\n"
+        "                    if (cg[k] && cg[k].name === 'gerenciaratividades') {\n"
+        "                        ativLigado = !(cg[k].value === false || cg[k].value === 'false');\n"
+        "                        break;\n"
+        "                    }\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        "        for (var i = 0; i < lista.length; i++) {\n"
+        "            if (typeof lista[i]['configGeral'] !== 'undefined') { paraPagina.push({configGeral: lista[i]['configGeral']}); }\n"
+        "            else if (ativLigado && lista[i]['baseTipo'] == 'atividades') {\n"
+        "                var p = lista[i];\n"
+        "                paraPagina.push({\n"
+        "                    baseName: p.baseName,\n"
+        "                    baseTipo: p.baseTipo,\n"
+        "                    conexaoTipo: p.conexaoTipo,\n"
+        "                    URL_API: p.URL_API,\n"
+        "                    KEY_USER: p.KEY_USER,\n"
+        "                    CLIENT_ID: p.CLIENT_ID\n"
+        "                });\n"
+        "            }\n"
+        "        }\n"
+        "        localStorage.setItem('configBasePro', JSON.stringify(paraPagina));\n"
+        "    } catch (e) {\n"
+        "        localStorage.setItem('configBasePro', '');\n"
+        "    }\n"
+        "}",
+    )
     patch(
         out, 'js/init.js',
         "function loadConfigPro() {\n"
@@ -780,31 +836,92 @@ def install_updates(out, manifest):
         "}\n"
         "function loadConfigPro() {\n"
         "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
-        "    navegador.storage.sync.get({ dataValues: '' }, function(items) {\n"
-        "        if (typeof items === 'undefined') return;\n"
-        "        navegador.storage.local.get({ seirio_perfis_segredos_v1: {} }, function(loc) {\n"
-        "            var completo = mesclarSegredosLocaisPro(items.dataValues, loc && loc.seirio_perfis_segredos_v1);\n"
-        "            cacheConfigPaginaPro(completo);\n"
-        "            loadDataBaseProStorage({ dataValues: completo });\n"
+        "    if (!navegador || !navegador.runtime || !navegador.runtime.id || !navegador.storage) return;\n"
+        "    try {\n"
+        "        navegador.storage.sync.get({ dataValues: '' }, function(items) {\n"
+        "            if ((navegador.runtime && navegador.runtime.lastError) || typeof items === 'undefined') return;\n"
+        "            try {\n"
+        "                navegador.storage.local.get({ seirio_perfis_segredos_v1: {} }, function(loc) {\n"
+        "                    if (navegador.runtime && navegador.runtime.lastError) loc = {};\n"
+        "                    var completo = mesclarSegredosLocaisPro(items.dataValues, loc && loc.seirio_perfis_segredos_v1);\n"
+        "                    cacheConfigPaginaPro(completo);\n"
+        "                    loadDataBaseProStorage({ dataValues: completo });\n"
+        "                });\n"
+        "            } catch (e) {}\n"
         "        });\n"
-        "    });\n"
+        "    } catch (e) {}\n"
         "}\n"
         "function ouvirConfigSyncPro() {\n"
         "    var navegador = (typeof browser === \"undefined\") ? chrome : browser;\n"
-        "    if (!navegador.storage || !navegador.storage.onChanged) { return; }\n"
-        "    navegador.storage.onChanged.addListener(function(mudancas, area) {\n"
+        "    if (!navegador || !navegador.runtime || !navegador.runtime.id || !navegador.storage || !navegador.storage.onChanged) { return; }\n"
+        "    var aoMudarConfig = function(mudancas, area) {\n"
+        "        if (!navegador.runtime || !navegador.runtime.id) {\n"
+        "            try { navegador.storage.onChanged.removeListener(aoMudarConfig); } catch (e) {}\n"
+        "            return;\n"
+        "        }\n"
         "        if ((area === 'sync' && mudancas.dataValues) || (area === 'local' && mudancas.seirio_perfis_segredos_v1)) {\n"
         "            loadConfigPro();\n"
         "        }\n"
-        "    });\n"
+        "    };\n"
+        "    navegador.storage.onChanged.addListener(aoMudarConfig);\n"
         "}",
     )
-    # Upstream a1f1a7ae: chosenImage separado do chosen.jquery.min.js oficial e Filerobot oficial sem telemetria Scaleflex.
+    # Corrige atributo data-style em loadStylePro (evita injeção duplicada de css/jquery-ui.css).
+    patch(
+        out, 'js/init.js',
+        "function loadStylePro(url, elementTo) {\n"
+        "    if ($('link[data-style=\"seipro-style\"]').length == 0) {\n"
+        "        $(\"<link/>\", {\n"
+        "            rel: \"stylesheet\",\n"
+        "            type: \"text/css\",\n"
+        "            href: url\n"
+        "        }).appendTo(elementTo);\n"
+        "    }",
+        "function loadStylePro(url, elementTo) {\n"
+        "    if ($('link[data-style=\"seipro-style\"]').length == 0) {\n"
+        "        $(\"<link/>\", {\n"
+        "            rel: \"stylesheet\",\n"
+        "            type: \"text/css\",\n"
+        "            \"data-style\": \"seipro-style\",\n"
+        "            href: url\n"
+        "        }).appendTo(elementTo);\n"
+        "    }",
+    )
+    patch(
+        out, 'js/init_all.js',
+        "function loadStylePro(url, elementTo) {\n"
+        "    if ($('link[data-style=\"seipro-style\"]').length == 0) {\n"
+        "        $(\"<link/>\", {\n"
+        "            rel: \"stylesheet\",\n"
+        "            type: \"text/css\",\n"
+        "            datastyle: \"seipro-style\",\n"
+        "            href: url\n"
+        "        }).appendTo(elementTo);\n"
+        "    }\n"
+        "}",
+        "function loadStylePro(url, elementTo) {\n"
+        "    if ($('link[data-style=\"seipro-style\"]').length == 0) {\n"
+        "        $(\"<link/>\", {\n"
+        "            rel: \"stylesheet\",\n"
+        "            type: \"text/css\",\n"
+        "            \"data-style\": \"seipro-style\",\n"
+        "            href: url\n"
+        "        }).appendTo(elementTo);\n"
+        "    }\n"
+        "}",
+    )
+    # Upstream a1f1a7ae: chosenImage encadeado após chosen.jquery.min.js no mundo da página (guarda por DOM, não typeof isolado)
+    # e Filerobot oficial sem telemetria Scaleflex.
     patch(
         out, 'js/init_all.js',
         '        if (typeof $().chosen === \'undefined\') $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"));',
-        '        if (typeof $().chosen === \'undefined\') $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"));\n'
-        '        if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));',
+        '        if (!document.querySelector(\'script[src*="/js/lib/chosen.jquery.min.js"]\')) {\n'
+        '            $.getScript(getUrlExtension("js/lib/chosen.jquery.min.js"), function () {\n'
+        '                if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));\n'
+        '            });\n'
+        '        } else if (!document.querySelector(\'script[src*="/js/lib/chosenImage.jquery.js"]\')) {\n'
+        '            $.getScript(getUrlExtension("js/lib/chosenImage.jquery.js"));\n'
+        '        }',
     )
     patch(
         out, 'js/sei-functions-pro.js',
@@ -1110,6 +1227,33 @@ def install_updates(out, manifest):
         '            <button id="abrirFerramentasPdf" type="button" class="btn btn-terciario" aria-label="Ferramentas de PDF"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="btn-texto">Ferramentas de PDF</span></button>\n'
         '            <button id="abrirPainelLateral" type="button" class="btn btn-terciario" aria-label="Painel Lateral"><i class="fas fa-columns" aria-hidden="true"></i><span class="btn-texto">Painel Lateral</span></button>',
     )
+    # Contraste WCAG 2.1 AA/1.4.11 nas páginas internas (options.html / ferramentas-pdf.html) nos temas claro e escuro.
+    patch(
+        out, 'css/seipro-ui.css',
+        '  /* controles */\n'
+        '  --cinza-icone: #A29D91;\n'
+        '  --cinza-trilho: #C9C3B6;',
+        '  /* controles (WCAG 1.4.3 / 1.4.11: icone >= 4.5:1, trilho >= 3.0:1) */\n'
+        '  --cinza-icone: #6E695E;\n'
+        '  --cinza-trilho: #8C867A;',
+    )
+    patch(
+        out, 'css/seipro-ui.css',
+        '    --cinza-icone: #6D7A88;\n'
+        '    --cinza-trilho: #3A4756;',
+        '    --cinza-icone: #8D9AA8;\n'
+        '    --cinza-trilho: #5D6E82;',
+    )
+    patch(
+        out, 'html/page.css',
+        '.chave input:checked + .trilho::after { transform: translateX(20px); }',
+        '.chave input:checked + .trilho::after { transform: translateX(20px); background: var(--sobre-azul); }',
+    )
+    patch(
+        out, 'html/page.css',
+        'dialog.aviso-ok p i { color: var(--verde); }',
+        'dialog.aviso-ok p i { color: var(--verde-texto); }',
+    )
     # Hardening de segurança em init.js e init_db.js: nunca expor chave de IA em localStorage/console
     # nem aceitar alteração de storage por parâmetros de URL ou DOM da página.
     patch(
@@ -1264,6 +1408,226 @@ def install_updates(out, manifest):
         "    color: var(--color-primary-default) !important;\n"
         "}",
     )
+    patch(
+        out, 'css/sei-pro.css',
+        ".linkDialog {\n"
+        "\tcursor: pointer !important; \n"
+        "\ttext-decoration: underline !important; \n"
+        "\tcolor: blue !important;\n"
+        "}",
+        ".linkDialog {\n"
+        "\tcursor: pointer !important; \n"
+        "\ttext-decoration: underline !important; \n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .linkDialog {\n"
+        "\tcolor: blue !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        "span.bLink,\n"
+        "i.bLink,\n"
+        "a.bLink {\n"
+        "    color: #00c !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) span.bLink,\n"
+        "html:not([data-spro-tema-ativo]) i.bLink,\n"
+        "html:not([data-spro-tema-ativo]) a.bLink {\n"
+        "    color: #00c !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".tablesorter-default thead .headerSortUp,\n"
+        "table.infraTable tr > th.infraTh.headerSortUp,\n"
+        ".tablesorter-default thead .tablesorter-headerAsc,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerAsc,\n"
+        ".tablesorter-default thead .tablesorter-headerSortUp,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerSortUp {\n"
+        "    background-image: url('data:image/gif;base64,R0lGODlhFQAEAIAAACMtMP///yH5BAEAAAEALAAAAAAVAAQAAAINjI8Bya2wnINUMopZAQA7');\n"
+        "    background-color: #ddebef !important;\n"
+        "    border-radius: 5px;\n"
+        "}\n"
+        ".tablesorter-default thead .headerSortDown,\n"
+        "table.infraTable tr > th.infraTh.headerSortDown,\n"
+        ".tablesorter-default thead .tablesorter-headerDesc,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerDesc,\n"
+        ".tablesorter-default thead .tablesorter-headerSortDown,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerSortDown {\n"
+        "    background-image: url('data:image/gif;base64,R0lGODlhFQAEAIAAACMtMP///yH5BAEAAAEALAAAAAAVAAQAAAINjB+gC+jP2ptn0WskLQA7');\n"
+        "    background-color: #ddebef !important;\n"
+        "    border-radius: 5px;\n"
+        "}\n"
+        ".newSEI #panelHomePro table.infraTable.tabelaControle.tablesorter-default thead th.infraTh.tablesorter-headerAsc,\n"
+        ".newSEI #panelHomePro table.infraTable.tabelaControle.tablesorter-default thead th.infraTh.tablesorter-headerDesc {\n"
+        "    background-color: var(--blue-40) !important;\n"
+        "}",
+        ".tablesorter-default thead .headerSortUp,\n"
+        "table.infraTable tr > th.infraTh.headerSortUp,\n"
+        ".tablesorter-default thead .tablesorter-headerAsc,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerAsc,\n"
+        ".tablesorter-default thead .tablesorter-headerSortUp,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerSortUp {\n"
+        "    background-image: url('data:image/gif;base64,R0lGODlhFQAEAIAAACMtMP///yH5BAEAAAEALAAAAAAVAAQAAAINjI8Bya2wnINUMopZAQA7');\n"
+        "    border-radius: 5px;\n"
+        "}\n"
+        ".tablesorter-default thead .headerSortDown,\n"
+        "table.infraTable tr > th.infraTh.headerSortDown,\n"
+        ".tablesorter-default thead .tablesorter-headerDesc,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerDesc,\n"
+        ".tablesorter-default thead .tablesorter-headerSortDown,\n"
+        "table.infraTable tr > th.infraTh.tablesorter-headerSortDown {\n"
+        "    background-image: url('data:image/gif;base64,R0lGODlhFQAEAIAAACMtMP///yH5BAEAAAEALAAAAAAVAAQAAAINjB+gC+jP2ptn0WskLQA7');\n"
+        "    border-radius: 5px;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .headerSortUp,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.headerSortUp,\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .tablesorter-headerAsc,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.tablesorter-headerAsc,\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .tablesorter-headerSortUp,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.tablesorter-headerSortUp,\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) .tablesorter-default thead .tablesorter-headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) table.infraTable tr > th.infraTh.tablesorter-headerSortDown {\n"
+        "    background-color: #ddebef !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .newSEI #panelHomePro table.infraTable.tabelaControle.tablesorter-default thead th.infraTh.tablesorter-headerAsc,\n"
+        "html:not([data-spro-tema-ativo]) .newSEI #panelHomePro table.infraTable.tabelaControle.tablesorter-default thead th.infraTh.tablesorter-headerDesc {\n"
+        "    background-color: var(--blue-40) !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".tabelaControle.tablesorter-default .header,\n"
+        ".tabelaControle.tablesorter-default .tablesorter-header,\n"
+        ".tabelaControle.tablesorter-default thead .headerSortDown,\n"
+        ".tabelaControle.tablesorter-default thead .tablesorter-headerDesc,\n"
+        ".tabelaControle.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        ".tabelaControle.tablesorter-header.sorter-false,\n"
+        ".tableAtividades.tablesorter-default .header,\n"
+        ".tableAtividades.tablesorter-default .tablesorter-header,\n"
+        ".tableAtividades.tablesorter-default thead .headerSortDown,\n"
+        ".tableAtividades.tablesorter-default thead .tablesorter-headerDesc,\n"
+        ".tableAtividades.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        ".tableAtividades.tablesorter-header.sorter-false {\n"
+        "    background-color: #DFDFDC !important;\n"
+        "    border: none !important;\n"
+        "    border-radius: 0 !important;\n"
+        "}",
+        ".tabelaControle.tablesorter-default .header,\n"
+        ".tabelaControle.tablesorter-default .tablesorter-header,\n"
+        ".tabelaControle.tablesorter-default thead .headerSortDown,\n"
+        ".tabelaControle.tablesorter-default thead .tablesorter-headerDesc,\n"
+        ".tabelaControle.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        ".tabelaControle.tablesorter-header.sorter-false,\n"
+        ".tableAtividades.tablesorter-default .header,\n"
+        ".tableAtividades.tablesorter-default .tablesorter-header,\n"
+        ".tableAtividades.tablesorter-default thead .headerSortDown,\n"
+        ".tableAtividades.tablesorter-default thead .tablesorter-headerDesc,\n"
+        ".tableAtividades.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        ".tableAtividades.tablesorter-header.sorter-false {\n"
+        "    border: none !important;\n"
+        "    border-radius: 0 !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-default .header,\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-default .tablesorter-header,\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-default thead .headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle.tablesorter-header.sorter-false,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-default .header,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-default .tablesorter-header,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-default thead .headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-default thead .tablesorter-headerSortDown,\n"
+        "html:not([data-spro-tema-ativo]) .tableAtividades.tablesorter-header.sorter-false {\n"
+        "    background-color: #DFDFDC !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".tabelaControle .tablesorter-header-inner,\n"
+        "#tabelaAtivPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#boxHistory table.tableAtividades .tablesorter-header-inner,\n"
+        "#tableAfastamentoPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#tableRelatorioPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#tabsPanelConfig table.tableAtividades .tablesorter-header-inner {\n"
+        "    color: #000 !important;\n"
+        "    font-weight: bold !important;\n"
+        "    text-align: center !important;\n"
+        "    padding: 0 20px 0 0;\n"
+        "}",
+        ".tabelaControle .tablesorter-header-inner,\n"
+        "#tabelaAtivPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#boxHistory table.tableAtividades .tablesorter-header-inner,\n"
+        "#tableAfastamentoPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#tableRelatorioPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "#tabsPanelConfig table.tableAtividades .tablesorter-header-inner {\n"
+        "    font-weight: bold !important;\n"
+        "    text-align: center !important;\n"
+        "    padding: 0 20px 0 0;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) .tabelaControle .tablesorter-header-inner,\n"
+        "html:not([data-spro-tema-ativo]) #tabelaAtivPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "html:not([data-spro-tema-ativo]) #boxHistory table.tableAtividades .tablesorter-header-inner,\n"
+        "html:not([data-spro-tema-ativo]) #tableAfastamentoPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "html:not([data-spro-tema-ativo]) #tableRelatorioPanel table.tableAtividades .tablesorter-header-inner,\n"
+        "html:not([data-spro-tema-ativo]) #tabsPanelConfig table.tableAtividades .tablesorter-header-inner {\n"
+        "    color: #000 !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        "table.tabelaControle.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "table.tabelaControle.tablesorter-default thead .tablesorter-headerAsc,\n"
+        "#frmProcedimentoControlar div.infraAreaTabela .tablesorter-default thead .tablesorter-headerDesc,\n"
+        "#frmProcedimentoControlar div.infraAreaTabela .tablesorter-default thead .tablesorter-headerAsc,\n"
+        "#tabelaAtivPanel .tableAtividades.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "#tabelaAtivPanel .tableAtividades.tablesorter-default thead .tablesorter-headerAsc {\n"
+        "    background-color: #ccc !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) table.tabelaControle.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) table.tabelaControle.tablesorter-default thead .tablesorter-headerAsc,\n"
+        "html:not([data-spro-tema-ativo]) #frmProcedimentoControlar div.infraAreaTabela .tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) #frmProcedimentoControlar div.infraAreaTabela .tablesorter-default thead .tablesorter-headerAsc,\n"
+        "html:not([data-spro-tema-ativo]) #tabelaAtivPanel .tableAtividades.tablesorter-default thead .tablesorter-headerDesc,\n"
+        "html:not([data-spro-tema-ativo]) #tabelaAtivPanel .tableAtividades.tablesorter-default thead .tablesorter-headerAsc {\n"
+        "    background-color: #ccc !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        "a.newLink.filterIfraTable.newLink_active,\n"
+        "a.newLink.filterTableProcessos.newLink_active {\n"
+        "    background: #dde3e3 !important;\n"
+        "}\n"
+        "a.newLink.filterIfraTable.newLink_active i,\n"
+        "a.newLink.filterTableProcessos.newLink_active i {\n"
+        "    color: #fff !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) a.newLink.filterIfraTable.newLink_active,\n"
+        "html:not([data-spro-tema-ativo]) a.newLink.filterTableProcessos.newLink_active {\n"
+        "    background: #dde3e3 !important;\n"
+        "}\n"
+        "html:not([data-spro-tema-ativo]) a.newLink.filterIfraTable.newLink_active i,\n"
+        "html:not([data-spro-tema-ativo]) a.newLink.filterTableProcessos.newLink_active i {\n"
+        "    color: #fff !important;\n"
+        "}",
+    )
+    patch(
+        out, 'css/sei-pro.css',
+        ".chosen-container.chosen-container-multi li.search-choice {\n"
+        "    background: #f4f5f5 !important;\n"
+        "    border-color: #ccc !important;\n"
+        "}",
+        "html:not([data-spro-tema-ativo]) .chosen-container.chosen-container-multi li.search-choice {\n"
+        "    background: #f4f5f5 !important;\n"
+        "    border-color: #ccc !important;\n"
+        "}",
+    )
     for name in ('sei-functions-pro.js', 'sei-pro.js', 'sei-pro-arvore.js',
                  'sei-pro-atividades.js', 'sei-pro-projetos.js', 'modules/editor/citacao.js'):
         path = out / 'js' / name
@@ -1372,8 +1736,11 @@ def install_updates(out, manifest):
     )
     patch(
         out, 'background.js',
-        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { abrirJanelaDeEscolha(msg); return; }',
-        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { if (sender && sender.id === browser.runtime.id) abrirJanelaDeEscolha(msg); return; }',
+        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { abrirJanelaDeEscolha(msg); return; }\n'
+        '  if (!msg || (msg.tipo !== "abrirAgente" && msg.tipo !== "abrirPainel") || !sender || !sender.tab) return;',
+        '  if (!(sender && sender.id === browser.runtime.id)) return;\n'
+        '  if (msg && msg.tipo === "escolherArquivoEmJanela") { abrirJanelaDeEscolha(msg); return; }\n'
+        '  if (!msg || (msg.tipo !== "abrirAgente" && msg.tipo !== "abrirPainel") || !sender.tab) return;',
     )
     patch(
         out, 'background.js',
@@ -1580,8 +1947,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.13'
-        m['version_name'] = '1.5.1 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.14'
+        m['version_name'] = '1.5.2 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -1611,12 +1978,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.1 — versão estável publicada em 06/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.2 — versão estável publicada em 06/12/2026 (Brasília)\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.1\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.2\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'

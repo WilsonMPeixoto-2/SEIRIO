@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.13', '1.5.1 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.14', '1.5.2 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -71,7 +71,34 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('id="abrirPainelLateral"', (ROOT / 'html/options.html').read_text(encoding='utf-8'))
             self.assertIn('seirio_perfis_segredos_v1', (ROOT / 'js/init.js').read_text(encoding='utf-8'))
             self.assertIn('jquery-preservar-plugins-pro.js', (ROOT / 'js/init.js').read_text(encoding='utf-8'))
-            for dead in ('js/lib/_chosen.jquery.min.js', 'js/lib/modalLink.js', 'js/sei-nucleo.js', 'jsconfig.json', 'icons/menu/botpro.webm', 'icons/antaq'):
+            init_js = (ROOT / 'js/init.js').read_text(encoding='utf-8')
+            init_all_js = (ROOT / 'js/init_all.js').read_text(encoding='utf-8')
+            self.assertIn('"data-style": "seipro-style"', init_js)
+            self.assertIn('"data-style": "seipro-style"', init_all_js)
+            self.assertNotIn('datastyle: "seipro-style"', init_all_js)
+            self.assertIn("cg[k].name === 'gerenciaratividades'", init_js)
+            self.assertIn('navegador.runtime.lastError', init_js)
+            self.assertNotIn("if (typeof $().chosen === 'undefined')", init_all_js)
+            self.assertIn('script[src*="/js/lib/chosen.jquery.min.js"]', init_all_js)
+            seipro_ui_css = (ROOT / 'css/seipro-ui.css').read_text(encoding='utf-8')
+            page_css = (ROOT / 'html/page.css').read_text(encoding='utf-8')
+            self.assertIn('--cinza-icone: #6E695E;', seipro_ui_css)
+            self.assertIn('--cinza-trilho: #8C867A;', seipro_ui_css)
+            self.assertIn('--cinza-icone: #8D9AA8;', seipro_ui_css)
+            self.assertIn('--cinza-trilho: #5D6E82;', seipro_ui_css)
+            self.assertIn('background: var(--sobre-azul);', page_css)
+            self.assertIn('color: var(--verde-texto);', page_css)
+            fpdf_init = (ROOT / 'js/init_ferramentaspdf.js').read_text(encoding='utf-8')
+            self.assertIn('removeListener', fpdf_init)
+            self.assertIn('pagehide', fpdf_init)
+            self.assertIn('pageshow', fpdf_init)
+            self.assertIn('pageshow', (ROOT / 'js/init_aviso_atribuicao.js').read_text(encoding='utf-8'))
+            for dead in (
+                'js/lib/_chosen.jquery.min.js', 'js/lib/modalLink.js', 'js/sei-nucleo.js',
+                'js/ponte-firefox.js', 'js/lib/ckeditor/tableselection.js',
+                'js/lib/ckeditor/tableselection.css', 'css/tableselection.css',
+                'jsconfig.json', 'icons/menu/botpro.webm', 'icons/antaq',
+            ):
                 self.assertFalse((ROOT / dead).exists(), dead)
             # Segurança MV3: zero new Function, zero chave em localStorage/console, zero escrita via DOM/URL.
             self.assertNotIn('new Function(', (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8'))
@@ -618,6 +645,43 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(self.page.locator('#pwdSenha').input_value(), 'Tardia99')
         self.assertEqual(self.page.locator('[data-seirio-toggle]').count(), 1)
 
+    @unittest.skipUnless(ATUALIZADO, 'Troca dinâmica do CAPTCHA e reanexação do botão com senha visível na 1.5.2')
+    def test_login_dynamic_captcha_replace_and_revealed_toggle_reattach(self):
+        self.load(
+            '<form id="frmLogin">'
+            '<input id="txtUsuario" name="txtUsuario">'
+            '<div id="divSenha"><span class="input-group"><input type="password" id="pwdSenha" name="pwdSenha" value="SenhaVisivel1"></span></div>'
+            '<div id="divInfraCaptcha"><img id="imgCaptcha1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="CAPTCHA"></div>'
+            '</form>',
+            'login.css', 'login.js',
+        )
+        p = self.page
+        p.get_by_role('button', name='Mostrar senha').click()
+        self.assertEqual(p.locator('#pwdSenha').get_attribute('type'), 'text')
+        # Se uma mutação remover o botão enquanto a senha está visível, bindPasswordField(false) deve reanexá-lo.
+        p.evaluate("document.querySelector('[data-seirio-toggle]').remove()")
+        p.wait_for_selector('[data-seirio-toggle]')
+        self.assertEqual(p.get_by_role('button', name='Ocultar senha').count(), 1)
+        p.get_by_role('button', name='Ocultar senha').click()
+        self.assertEqual(p.locator('#pwdSenha').get_attribute('type'), 'password')
+        # Se o SIP substituir a imagem do CAPTCHA mantendo o botão no form, o clique deve operar na NOVA imagem.
+        p.get_by_role('button', name='Ampliar desafio').click()
+        self.assertTrue(p.locator('#imgCaptcha1').evaluate("el => el.classList.contains('sei-rio-captcha-ampliado')"))
+        p.evaluate('''() => {
+            const oldImg = document.getElementById('imgCaptcha1');
+            const newImg = document.createElement('img');
+            newImg.id = 'imgCaptcha2';
+            newImg.src = oldImg.src;
+            newImg.alt = 'CAPTCHA novo';
+            oldImg.replaceWith(newImg);
+        }''')
+        p.wait_for_function("document.getElementById('imgCaptcha2')?.classList.contains('sei-rio-captcha-ampliado')")
+        self.assertEqual(p.locator('[data-seirio-captcha-zoom]').count(), 1)
+        p.get_by_role('button', name='Restaurar desafio').click()
+        self.assertFalse(p.locator('#imgCaptcha2').evaluate("el => el.classList.contains('sei-rio-captcha-ampliado')"))
+        p.get_by_role('button', name='Ampliar desafio').click()
+        self.assertTrue(p.locator('#imgCaptcha2').evaluate("el => el.classList.contains('sei-rio-captcha-ampliado')"))
+
     @unittest.skipUnless(ATUALIZADO, 'Ciclo de vida pagehide/pageshow e reconexão do campo na 1.5.0')
     def test_login_pagehide_and_detached_field_lifecycle(self):
         self.load(
@@ -941,7 +1005,7 @@ class TestBrowser(unittest.TestCase):
     @unittest.skipUnless(ATUALIZADO, 'matriz de contraste WCAG 2.1 AA da versão 1.4.8')
     def test_estilo_avancado_contrast_across_palettes(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
-        html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body>
+        html = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>*,*::before,*::after{transition:none!important;animation:none!important;}</style></head><body class="newSEI">
           <nav id="navInfraBarraNavegacao">
             <div id="divInfraBarraSistemaPadrao" class="infraCorBarraSistema">
               <div id="divInfraBarraSistemaPadraoE"><span>SEI.Rio</span></div>
@@ -966,13 +1030,23 @@ class TestBrowser(unittest.TestCase):
             </div>
             <ul class="nav nav-tabs"><li class="nav-item"><a id="bsTabActive" class="nav-link active" href="#b1">Aba BS</a></li></ul>
             <ul class="nav nav-pills"><li class="nav-item"><a id="bsPillActive" class="nav-link active" href="#b2">Pill BS</a></li></ul>
-            <table class="infraTable">
+            <table class="infraTable tabelaControle tablesorter-default">
+              <thead>
+                <tr>
+                  <th class="infraTh tablesorter-header"><div id="thNormInner" class="tablesorter-header-inner">Tipo</div></th>
+                  <th class="infraTh tablesorter-header tablesorter-headerAsc"><div id="thSortInner" class="tablesorter-header-inner">Processo</div></th>
+                </tr>
+              </thead>
               <tbody>
-                <tr class="infraTrSelecionada"><td><a id="linkSel" class="ancoraPadraoAzul" href="#p1">00001/2026</a></td></tr>
-                <tr class="infraTrMarcada"><td><a id="linkMarc" class="ancoraPadraoAzul" href="#p2">00002/2026</a></td></tr>
+                <tr class="infraTrSelecionada"><td colspan="2"><a id="linkSel" class="ancoraPadraoAzul" href="#p1">00001/2026</a></td></tr>
+                <tr class="infraTrMarcada"><td colspan="2"><a id="linkMarc" class="ancoraPadraoAzul" href="#p2">00002/2026</a></td></tr>
               </tbody>
             </table>
+            <a id="filtroAtivo" class="newLink filterTableProcessos newLink_active"><i id="filtroAtivoIcon">★</i>Filtro ativo</a>
+            <a id="linkDlg" class="linkDialog">Detalhes</a>
+            <a id="linkB" class="bLink">Abrir</a>
             <div class="chosen-container chosen-container-single"><a class="chosen-single" href="#opcoes"><span id="chosenAtual">Unidade municipal</span></a></div>
+            <div class="chosen-container chosen-container-multi"><ul class="chosen-choices"><li id="chosenChip" class="search-choice"><span>Etiqueta</span></li></ul></div>
             <input id="campoForm" class="infraText" type="text" placeholder="Digite o assunto">
             <div id="sr-editor-panel">
               <div class="sr-brand"><strong>Editor de documentos</strong><span>Ferramentas</span></div>
@@ -1032,6 +1106,8 @@ class TestBrowser(unittest.TestCase):
             ['#uiTabDefault', null], ['#uiTabActive', null], ['#uiTabIcon', null],
             ['#bsTabActive', null], ['#bsPillActive', null],
             ['#linkSel', null], ['#linkMarc', null], ['#chosenAtual', null],
+            ['#thNormInner', null], ['#thSortInner', null], ['#filtroAtivoIcon', null],
+            ['#linkDlg', null], ['#linkB', null], ['#chosenChip', null],
             ['#txtPesquisaRapida', '::placeholder'], ['#txtInfraPesquisarMenu', '::placeholder'],
             ['#campoForm', '::placeholder'], ['#edBusca', '::placeholder'],
             ['#edBtnAtivo', null], ['#sr-tree-order-button', null], ['#sr-tree-order-hint', null],

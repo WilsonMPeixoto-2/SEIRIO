@@ -1,4 +1,4 @@
-name: Validar e publicar SEI.RIO Essencial 1.5.1
+name: Validar e publicar SEI.RIO Essencial 1.5.2
 
 on:
   push:
@@ -44,9 +44,9 @@ jobs:
           git archive HEAD -- . ':(exclude)img' ':(exclude)_og' ':(exclude)dist' \
             | tar -x -C "$RUNNER_TEMP/fonte"
           cp "$RUNNER_TEMP/base/sei-pro-rio-5.0.5.zip" "$RUNNER_TEMP/fonte/"
-          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_1_FONTE_TESTES.zip" .)
-          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_1_FONTE_TESTES.zip"
-          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_1_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
+          (cd "$RUNNER_TEMP/fonte" && zip -qr "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip" .)
+          unzip -tq "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip"
+          unzip -q "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip" -d "$RUNNER_TEMP/trabalho"
       - name: Instalar dependências fixadas e recompilar os módulos
         working-directory: ${{ runner.temp }}/trabalho
         run: |
@@ -89,8 +89,8 @@ jobs:
           python essencial/assemble.py --atualizado build/municipal \
             --base sei-pro-rio-5.0.5.zip \
             --out "$RUNNER_TEMP/montagem" \
-            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_1.zip"
-          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_1.zip" "$RUNNER_TEMP/instalar"
+            --zip "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_2.zip"
+          python -m zipfile -e "$RUNNER_TEMP/output/SEI_RIO_ESSENCIAL_1_5_2.zip" "$RUNNER_TEMP/instalar"
           diff -r "$RUNNER_TEMP/montagem" "$RUNNER_TEMP/instalar"
           diff -r essencial/overlay "$RUNNER_TEMP/instalar/essencial"
           python - <<'PY'
@@ -122,7 +122,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: SEI-RIO-Essencial-1.5.1
+          name: SEI-RIO-Essencial-1.5.2
           path: ${{ runner.temp }}/output/
           if-no-files-found: error
 
@@ -136,17 +136,17 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: publicar-sei-rio-essencial-1-5-1
+      group: publicar-sei-rio-essencial-1-5-2
       cancel-in-progress: false
     env:
-      TAG: v3.9.5-rio.essencial-1.5.1
+      TAG: v3.9.5-rio.essencial-1.5.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: SEI-RIO-Essencial-1.5.1
+          name: SEI-RIO-Essencial-1.5.2
           path: ${{ runner.temp }}/release
       - name: Conferir o artefato e promover a versão estável
         shell: bash
@@ -168,7 +168,7 @@ jobs:
             done
           else
             gh release create "$TAG" "$RUNNER_TEMP/release/"* --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "SEIRIO Plus — SEI.RIO Essencial 1.5.1" \
+              --target "$GITHUB_SHA" --title "SEIRIO Plus — SEI.RIO Essencial 1.5.2" \
               --notes-file essencial/README.md --draft
           fi
           mkdir "$RUNNER_TEMP/conferir"

@@ -151,7 +151,9 @@
   background-color: var(--spro-destaque-suave) !important;
   color: var(--spro-texto) !important;
 }
-:root[data-spro-tema-ativo] .newLink_active i {
+:root[data-spro-tema-ativo] .newLink_active i,
+:root[data-spro-tema-ativo] a.newLink.filterIfraTable.newLink_active i,
+:root[data-spro-tema-ativo] a.newLink.filterTableProcessos.newLink_active i {
   color: var(--spro-destaque) !important;
 }
 :root[data-spro-tema-ativo] .newLink_selected,
@@ -485,7 +487,11 @@
 :root[data-spro-tema-ativo] a,
 :root[data-spro-tema-ativo] a.ancoraPadraoAzul,
 :root[data-spro-tema-ativo] a.ancoraPadraoPreta,
-:root[data-spro-tema-ativo] a.infraAncoraSigla {
+:root[data-spro-tema-ativo] a.infraAncoraSigla,
+:root[data-spro-tema-ativo] .linkDialog,
+:root[data-spro-tema-ativo] span.bLink,
+:root[data-spro-tema-ativo] i.bLink,
+:root[data-spro-tema-ativo] a.bLink {
   color: var(--spro-destaque);
 }
 :root[data-spro-tema-ativo] #divInfraBarraSistemaPadrao a {
@@ -718,6 +724,11 @@
 :root[data-spro-tema-ativo] .chosen-container .chosen-results li.no-results {
   background-color: var(--spro-fundo-2);
   color: var(--spro-suave);
+}
+:root[data-spro-tema-ativo] .chosen-container.chosen-container-multi li.search-choice {
+  background: var(--spro-fundo-3);
+  border-color: var(--spro-borda-forte);
+  color: var(--spro-texto);
 }
 
 /* Rolagem */

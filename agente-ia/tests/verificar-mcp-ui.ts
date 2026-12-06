@@ -108,6 +108,54 @@ export async function verificarMcpUi(): Promise<void> {
     checar("sem nome nao passa", /nome/i.test(dlg.querySelector(".status")?.textContent ?? ""), dlg.querySelector(".status")?.textContent);
   }
 
+  secao("mcp/ui: permissao de host pedida no gesto do clique (antes do await de storage)");
+  {
+    const eventos: string[] = [];
+    const chromeAnterior = (globalThis as { chrome?: unknown }).chrome;
+    (globalThis as { chrome?: unknown }).chrome = {
+      permissions: {
+        request: (req: { origins?: string[] }) => {
+          eventos.push(`perm:${req.origins?.[0] ?? ""}`);
+          return Promise.resolve(false);
+        },
+      },
+    };
+    try {
+      let guardados: Conector[] = [];
+      const { abrirModal, ultimo } = fabricarModal();
+      const secaoUI = secaoConectores({
+        conectores: () => guardados,
+        definir: async (l) => {
+          eventos.push("definir:inicio");
+          await new Promise((r) => setTimeout(r, 5));
+          guardados = l;
+          eventos.push("definir:fim");
+        },
+        abrirModal,
+        aviso: () => undefined,
+      });
+      botao(secaoUI.elemento, "Novo conector")!.click();
+      const dlg = ultimo()!;
+      const campos = [...dlg.querySelectorAll("input")] as HTMLInputElement[];
+      campos[0].value = "Compras";
+      campos[1].value = "https://mcp.compras.gov.br/mcp";
+      botao(dlg, "Adicionar")!.click();
+      await new Promise((r) => setTimeout(r, 25));
+      checar(
+        "permissions.request dispara sincronamente antes de gravar",
+        eventos[0] === "perm:https://mcp.compras.gov.br/*" && eventos[1] === "definir:inicio",
+        eventos,
+      );
+      checar(
+        "permissions.request nao e chamado em duplicidade no mesmo clique",
+        eventos.filter((e) => e.startsWith("perm:")).length === 1,
+        eventos,
+      );
+    } finally {
+      (globalThis as { chrome?: unknown }).chrome = chromeAnterior;
+    }
+  }
+
   secao("mcp/ui: os tres estados por ferramenta");
   {
     let guardados: Conector[] = [

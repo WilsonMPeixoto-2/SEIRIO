@@ -83,7 +83,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
   };
 
   /** Conversa com o servidor e guarda o catálogo. */
-  const testar = async (c: Conector, status?: HTMLElement): Promise<void> => {
+  const testar = async (c: Conector, status?: HTMLElement, preAutorizado?: Promise<boolean>): Promise<void> => {
     const diga = (texto: string, classe = "status") => {
       if (status) {
         status.className = classe;
@@ -93,7 +93,7 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
     const endereco = conferirEndereco(c.url);
     if (!endereco.ok) return diga(endereco.motivo, "status erro");
     diga("Conversando com o servidor...");
-    const depois = await (o.verificar ?? ((x) => verificarConector(x, { autorizado: () => autorizarOrigem(endereco.permissao) })))(c);
+    const depois = await (o.verificar ?? ((x) => verificarConector(x, { autorizado: () => preAutorizado ?? autorizarOrigem(endereco.permissao) })))(c);
     await salvar(depois);
     if (depois.erro) diga(depois.erro, "status erro");
     else diga(`${depois.servidor?.nome ?? depois.nome}: ${depois.tools?.length ?? 0} ferramenta(s).`, "status ok");
@@ -247,10 +247,12 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
         ...(c?.servidor ? { servidor: c.servidor } : {}),
         ...(c?.consentido ? { consentido: true } : {}),
       };
+      // Pede a permissão de host sincronamente no gesto de clique, antes do await de storage.
+      const preAutorizado = o.verificar ? undefined : autorizarOrigem(endereco.permissao);
       await salvar(novoConector);
       dlg.close();
       // Endereço ou token novos: o catálogo antigo não vale mais.
-      void testar(novoConector).then(() => o.aviso(`Conector "${n}" salvo.`));
+      void testar(novoConector, undefined, preAutorizado).then(() => o.aviso(`Conector "${n}" salvo.`));
     });
   };
 

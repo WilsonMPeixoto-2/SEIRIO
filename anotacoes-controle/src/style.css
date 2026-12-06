@@ -144,7 +144,7 @@
   background: transparent;
   color: var(--spro-suave);
   cursor: pointer;
-  transition: background 150ms, color 150ms;
+  transition: box-shadow 150ms;
 }
 .spro-anotacao-seta[hidden] {
   display: none !important;

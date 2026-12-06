@@ -30,6 +30,8 @@ declare namespace chrome {
       addListener(ouvinte: (porta: Port) => void): void;
     };
 
+    /** Identificador da extensão; ausente ou inacessível quando o contexto foi invalidado. */
+    const id: string | undefined;
     /** Presente quando a última chamada falhou. Ler limpa o estado. */
     const lastError: { message?: string } | undefined;
   }
@@ -43,10 +45,21 @@ declare namespace chrome {
     const local: Area;
     const sync: Area;
 
+    interface StorageChange {
+      oldValue?: unknown;
+      newValue?: unknown;
+    }
+
     const onChanged: {
       addListener(
         ouvinte: (
-          mudancas: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+          mudancas: Record<string, StorageChange>,
+          area: string,
+        ) => void,
+      ): void;
+      removeListener(
+        ouvinte: (
+          mudancas: Record<string, StorageChange>,
           area: string,
         ) => void,
       ): void;

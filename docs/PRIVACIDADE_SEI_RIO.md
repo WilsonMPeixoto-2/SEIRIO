@@ -1,14 +1,14 @@
 # Privacidade e permissões do SEIRIO
 
 **Última atualização:** 06/12/2026 (Brasília)  
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.0** (`3.9.5.12`) e **SEIRIO Login (Acesso Legível) 1.3.2**  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.2** (`3.9.5.14`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
 **Página pública da política (URL para a Chrome Web Store):** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
 
 ---
 
-## 1. SEIRIO Login (Acesso Legível 1.3.2)
+## 1. SEIRIO Login (Acesso Legível 1.3.3)
 
 - **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
 - **Permissões declaradas:** **nenhuma** (`permissions: []`, sem `host_permissions`, sem `storage`, sem `background`).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.0)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.2)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
@@ -39,7 +39,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ### Armazenamento e segurança de credenciais
 
-- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json`, nunca gravadas no `localStorage` da página do SEI e nunca impressas no console). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`.
+- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json` e nunca impressas no console). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`. Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado no `localStorage`.
 - **Proteção na sincronização do Assistente de IA:** conectores MCP novos ou com origem alterada chegam desligados e sem permissões automáticas; rotinas autônomas novas chegam rebaixadas para aprovação manual; alteração de origem do endpoint compatível via `sync` não redireciona chave local.
 - **Zero rede externa silenciosa:** o editor de imagem (Filerobot 4.2.0) desativa `useBackendTranslations` (sem chamadas à Scaleflex) e a cotação do dólar (PTAX/AwesomeAPI) só é consultada quando o usuário já configurou uma chave de IA.
 - **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.

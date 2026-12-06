@@ -151,6 +151,14 @@ checar(
   "o glue nao toca em chrome.* (nao existe no mundo da pagina)",
   !/\bchrome\./.test(glue),
 );
+const isoladoLimpo = semComentarios(isolado);
+checar(
+  "o mundo isolado verifica contextoAtivo e limpa listener/timer em invalidacao e bfcache",
+  /function contextoAtivo/.test(isoladoLimpo)
+    && /removeListener/.test(isoladoLimpo)
+    && /pagehide/.test(isoladoLimpo)
+    && /pageshow/.test(isoladoLimpo),
+);
 
 console.log("\n== qual processo esta aberto na aba ==");
 // Defeito real (SEI 4.1.5): com a opcao "URL amigavel" ligada, o SEI Pro troca o

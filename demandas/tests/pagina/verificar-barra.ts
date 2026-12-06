@@ -727,7 +727,7 @@ async function verificarConsentimento(): Promise<void> {
 
   secao("balao: o consentimento cobre todos os metodos que gravam");
   // Os metodos PUBLICOS (os `private` nao entram) lidos do fonte do repositorio.
-  const fonteRepo = readFileSync(join(PASTA_PAGINA, "..", "repositorio.ts"), "utf8");
+  const fonteRepo = readFileSync(join(PASTA_PAGINA, "..", "repositorio.ts"), "utf8").replace(/\r\n/g, "\n");
   const classe = fonteRepo.slice(
     fonteRepo.indexOf("export class RepositorioDemandas"),
     fonteRepo.indexOf("\n}\n", fonteRepo.indexOf("export class RepositorioDemandas")),

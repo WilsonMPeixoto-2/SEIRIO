@@ -58,16 +58,32 @@ const deps: DepsAviso = {
 };
 
 if (window.top === window && /[?&]acao=procedimento_controlar(?:&|$)/.test(location.search)) {
-  const iniciar = () => {
-    void aoCarregar(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
-    const intervalo = setInterval(() => {
+  let intervalo: ReturnType<typeof setInterval> | null = null;
+  const pararIntervalo = () => {
+    if (intervalo !== null) {
+      clearInterval(intervalo);
+      intervalo = null;
+    }
+  };
+  const iniciarIntervalo = () => {
+    if (intervalo !== null || !contextoAtivo()) return;
+    intervalo = setInterval(() => {
       if (!contextoAtivo()) {
-        clearInterval(intervalo);
+        pararIntervalo();
         return;
       }
       void tentarRecarga(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
     }, 60_000);
-    window.addEventListener("pagehide", () => clearInterval(intervalo), { once: true });
+  };
+  const iniciar = () => {
+    void aoCarregar(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
+    iniciarIntervalo();
+    window.addEventListener("pagehide", pararIntervalo);
+    window.addEventListener("pageshow", (ev) => {
+      if (!ev.persisted || !contextoAtivo()) return;
+      iniciarIntervalo();
+      void aoCarregar(deps).catch((e) => console.warn("[SEI Pro] aviso de atribuicao:", e));
+    });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true });
   else iniciar();

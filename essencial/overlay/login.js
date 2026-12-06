@@ -1,4 +1,4 @@
-/* SEIRIO Login / Acesso Legível 1.3.2. Sem armazenamento ou rede. */
+/* SEIRIO Login / Acesso Legível 1.3.3. Sem armazenamento ou rede. */
 (() => {
   'use strict';
   const form = document.querySelector('form#frmLogin');
@@ -81,10 +81,11 @@
   function bindPasswordField(initial) {
     let field = form.querySelector('#pwdSenha');
     if (!field) return false;
+    const isRevealedCurrent = !initial && field === passwordField && field.type === 'text' && field.name === 'pwdSenha';
     if (field.type === 'text' && field.classList.contains('masked')) {
       field = unwrapMaskedSurrogate(field);
       if (!field) return false;
-    } else if (field.type !== 'password' || field.name !== 'pwdSenha') {
+    } else if ((!isRevealedCurrent && field.type !== 'password') || field.name !== 'pwdSenha') {
       return false;
     }
     const fieldContainer = field.closest('.input-group') || field.parentElement;
@@ -161,33 +162,58 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hide(); if (caps) caps.hidden = true; } });
   form.addEventListener('reset', hide, true);
 
-  function enhanceCaptcha() {
-    // Não tenta reconhecer, resolver, substituir ou submeter o desafio.
+  function findCaptchaContainer() {
     // Ordem explícita para evitar casar #hdnInfraCaptcha antes do contêiner real.
-    const captcha = form.querySelector('#divInfraCaptcha')
+    return form.querySelector('#divInfraCaptcha')
       || form.querySelector('#divCaptcha')
       || form.querySelector('div[id*="captcha" i], span[id*="captcha" i], p[id*="captcha" i]');
+  }
+
+  function findCaptchaImage(captcha) {
+    const container = captcha !== undefined ? captcha : findCaptchaContainer();
+    return (container && container.querySelector('img'))
+      || form.querySelector('img[id*="captcha" i], img[src*="captcha" i]');
+  }
+
+  let captchaEnlarged = false;
+
+  function syncCaptchaZoomButton(button, image) {
+    if (image && image.classList.contains('sei-rio-captcha-ampliado') !== captchaEnlarged) {
+      image.classList.toggle('sei-rio-captcha-ampliado', captchaEnlarged);
+    }
+    const label = captchaEnlarged ? 'Restaurar desafio' : 'Ampliar desafio';
+    if (button.textContent !== label) button.textContent = label;
+    if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+  }
+
+  function enhanceCaptcha() {
+    // Não tenta reconhecer, resolver, substituir ou submeter o desafio.
+    const captcha = findCaptchaContainer();
     const field = (captcha && captcha.querySelector('input:not([type="hidden"])'))
       || form.querySelector('#txtInfraCaptcha');
     if (field && !field.classList.contains('sei-rio-captcha-campo')) {
       field.classList.add('sei-rio-captcha-campo');
       field.setAttribute('autocomplete', 'off');
     }
-    const image = (captcha && captcha.querySelector('img'))
-      || form.querySelector('img[id*="captcha" i], img[src*="captcha" i]');
-    if (!image || form.querySelector('[data-seirio-captcha-zoom]')) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'sei-rio-zoom';
-    button.setAttribute('data-seirio-captcha-zoom', '');
-    button.textContent = 'Ampliar desafio';
-    button.setAttribute('aria-label', 'Ampliar desafio');
-    button.addEventListener('click', () => {
-      const enlarged = image.classList.toggle('sei-rio-captcha-ampliado');
-      button.textContent = enlarged ? 'Restaurar desafio' : 'Ampliar desafio';
-      button.setAttribute('aria-label', button.textContent);
-    });
-    image.insertAdjacentElement('afterend', button);
+    const image = findCaptchaImage(captcha);
+    if (!image) return;
+    let button = form.querySelector('[data-seirio-captcha-zoom]');
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sei-rio-zoom';
+      button.setAttribute('data-seirio-captcha-zoom', '');
+      button.addEventListener('click', () => {
+        const currentImage = findCaptchaImage();
+        if (!currentImage) return;
+        captchaEnlarged = !currentImage.classList.contains('sei-rio-captcha-ampliado');
+        syncCaptchaZoomButton(button, currentImage);
+      });
+    }
+    if (image.nextElementSibling !== button) {
+      image.insertAdjacentElement('afterend', button);
+    }
+    syncCaptchaZoomButton(button, image);
   }
   enhanceCaptcha();
   // O SEI pode inicializar MaskedPassword após document_idle, substituir o campo ou injetar CAPTCHA após tentativas.
@@ -209,7 +235,9 @@
     hide();
     if (caps) caps.hidden = true;
     observer.observe(form, { childList: true, subtree: true });
-    if (!passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected) {
+    const lateMasked = form.querySelector('#pwdSenha.masked');
+    const detached = !passwordField || !passwordField.isConnected || !toggle || !toggle.isConnected;
+    if ((lateMasked && lateMasked.type === 'text') || detached) {
       bindPasswordField(false);
     }
     enhanceCaptcha();

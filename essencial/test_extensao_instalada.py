@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.13' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.14' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -472,6 +472,78 @@ class InstalledExtension(unittest.TestCase):
                 if ('spro_tema' in previous) await chrome.storage.sync.set(previous);
                 else await chrome.storage.sync.remove('spro_tema');
             }''', previous)
+
+    @unittest.skipUnless(ATUALIZADO, 'Contraste WCAG 1.4.11/1.4.3 em options.html e @media dark do base.css na 1.5.2')
+    def test_options_and_auto_dark_base_contrast_in_mv3(self):
+        contrast_helper = '''
+            const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+            ctx.canvas.width = ctx.canvas.height = 1;
+            const rgb = c => {
+                ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c;
+                ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data];
+            };
+            const lum = v => v.slice(0, 3).map(x => x / 255)
+                .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+                .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+            const ratio = (c1, c2) => {
+                const l1 = lum(rgb(c1)), l2 = lum(rgb(c2));
+                return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            };
+        '''
+        self.page.goto(self.origin + '/html/options.html')
+        self.page.wait_for_selector('.chave input[type="checkbox"]')
+        self.page.evaluate("document.querySelectorAll('details.secao').forEach(d => { d.open = true; })")
+        try:
+            for scheme in ('light', 'dark'):
+                with self.subTest(page='options', scheme=scheme):
+                    self.page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+                    ratios = self.page.evaluate(f'''() => {{
+                        {contrast_helper}
+                        const inputs = [...document.querySelectorAll('.chave input[type="checkbox"]')].filter(i => i.offsetParent !== null);
+                        const on = inputs.find(i => i.checked);
+                        const off = inputs.find(i => !i.checked);
+                        if (!on || !off) throw Error('Chaves ligada/desligada não encontradas');
+                        const sup = getComputedStyle(document.documentElement).getPropertyValue('--superficie').trim();
+                        const trOn = getComputedStyle(on.nextElementSibling).backgroundColor;
+                        const thOn = getComputedStyle(on.nextElementSibling, '::after').backgroundColor;
+                        const trOff = getComputedStyle(off.nextElementSibling).backgroundColor;
+                        const thOff = getComputedStyle(off.nextElementSibling, '::after').backgroundColor;
+                        const buscaIco = getComputedStyle(document.querySelector('.busca i')).color;
+                        return {{
+                            trOnVsSup: ratio(trOn, sup),
+                            thOnVsTr: ratio(thOn, trOn),
+                            trOffVsSup: ratio(trOff, sup),
+                            thOffVsTr: ratio(thOff, trOff),
+                            buscaIcoVsSup: ratio(buscaIco, sup),
+                        }};
+                    }}''')
+                    self.assertGreaterEqual(ratios['trOnVsSup'], 3.0, ratios)
+                    self.assertGreaterEqual(ratios['thOnVsTr'], 3.0, ratios)
+                    self.assertGreaterEqual(ratios['trOffVsSup'], 3.0, ratios)
+                    self.assertGreaterEqual(ratios['thOffVsTr'], 3.0, ratios)
+                    self.assertGreaterEqual(ratios['buscaIcoVsSup'], 4.5, ratios)
+            # Verifica @media (prefers-color-scheme: dark) :root:not([data-tema]) em sei-comum/src/ui/base.css.
+            self.page.goto(self.origin + '/html/projetos.html#modo=lateral')
+            self.page.emulate_media(color_scheme='dark', reduced_motion='reduce')
+            base_ratios = self.page.evaluate(f'''() => {{
+                {contrast_helper}
+                document.documentElement.removeAttribute('data-tema');
+                for (const k of ['--spro-fundo', '--spro-fundo-2', '--spro-fundo-3', '--spro-fraco']) {{
+                    document.documentElement.style.removeProperty(k);
+                }}
+                const s = getComputedStyle(document.documentElement);
+                const fraco = s.getPropertyValue('--spro-fraco').trim();
+                return {{
+                    fundo1: ratio(fraco, s.getPropertyValue('--spro-fundo').trim()),
+                    fundo2: ratio(fraco, s.getPropertyValue('--spro-fundo-2').trim()),
+                    fundo3: ratio(fraco, s.getPropertyValue('--spro-fundo-3').trim()),
+                }};
+            }}''')
+            for k, v in base_ratios.items():
+                self.assertGreaterEqual(v, 4.5, f'{k}: {base_ratios}')
+            self.assertEqual(self.errors, [])
+        finally:
+            self.page.emulate_media(color_scheme='light', reduced_motion='no-preference')
 
 
 if __name__ == '__main__':

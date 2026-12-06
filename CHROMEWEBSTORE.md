@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.1`, manifesto `3.9.5.13`) e **SEIRIO Login** (`1.3.2`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.2`, manifesto `3.9.5.14`) e **SEIRIO Login** (`1.3.3`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.1` / `3.9.5.13`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.2` / `3.9.5.14`)
 
 ### Ficha da loja (Store Listing)
 
@@ -63,12 +63,12 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ---
 
-## 2. SEIRIO Login — Acesso Legível (`1.3.2`)
+## 2. SEIRIO Login — Acesso Legível (`1.3.3`)
 
 Consulte o dossiê específico em [`acesso-legivel/CHROMEWEBSTORE.md`](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-1-3/acesso-legivel/CHROMEWEBSTORE.md).
 
 Resumo rápido:
 - **Permissões:** **zero** (`permissions: []`).
 - **Escopo único:** `https://prefeitura.sei.rio/sip/*login.php*`.
-- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_2.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
+- **ZIP pronto para upload direto:** `SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip` (inclui ícones `16/48/128` PNG e exclui `LEIA-ME.md` do pacote de runtime).
 - **Política de Privacidade:** `https://sei-rio-extensoes.vercel.app/privacidade.html`.
