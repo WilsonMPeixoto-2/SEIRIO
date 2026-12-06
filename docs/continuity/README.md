@@ -6,10 +6,10 @@ Atualizado em 6 de dezembro de 2026. Este índice reúne as versões estáveis p
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
-| **SEIRIO Plus (Essencial) 1.5.0** | Release estável no GitHub (`3.9.5.12`). Endurecimento completo de segurança/privacidade/concorrência (`espelho.ts`, segredos de Bases de Dados em `chrome.storage.local`, validação estrita de import/export, Web Locks, recarga segura de atribuições, zero rede sem chave, botão Painel Lateral) + correções seletivas `v3.9.7` sem regressões (Filerobot/Chosen/ChosenImage oficiais sem Scaleflex, compressão única `#95`, aviso/restauração de filtro paginado `#91` WCAG AA, preservação de plugins jQuery com jQuery 4.1.0, remoção do `modalLink.js`). | Publicada em 06/12/2026 (Brasília), no commit `0aefe1ac`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.0) · [CI de validação e publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608847953) · [Registro detalhado](SEIRIO_PLUS_1_5_0.md) |
-| **SEIRIO Login (Acesso Legível) 1.3.2** | Release estável no GitHub (`1.3.2`, zero permissões). Paridade byte a byte com `login.js` do Plus 1.5.0: ciclo de vida `pagehide`/`pageshow` (bfcache), reconexão ao substituir `#pwdSenha` sem `.masked` e limpeza do timer de 20 s. Pronta para homologação e Chrome Web Store. | Publicada em 06/12/2026 (Brasília), no commit `b07ac2f5`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) · [CI do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951) |
+| **SEIRIO Plus (Essencial) 1.5.1** | Release estável no GitHub (`3.9.5.13`). Mantém todo o endurecimento de segurança/privacidade/contraste da `1.5.0` e atualiza todas as dependências npm dos 28 módulos (`npm audit` zerado: `puppeteer-core 26.0.0`, `fractional-indexing 4.0.0`, `@types/chrome 0.3.10`, `@types/node 26.6.11`), 6 bibliotecas embutidas compatíveis (`Font Awesome Free 5.15.4`, `Moment 2.31.0`, `Papa Parse 5.7.1`, `Leaflet 1.9.4`, `Mammoth 1.13.1`, `@turbodocx/html-to-docx 1.24.0`) e CI (`Python 3.15.2`, `upload-artifact v7.0.2`, actions de Pages). | Publicada em 06/12/2026 (Brasília), no commit `70d9c80f`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.1) · [CI de validação e publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47613802244) · [Registro anterior 1.5.0](SEIRIO_PLUS_1_5_0.md) |
+| **SEIRIO Login (Acesso Legível) 1.3.2** | Release estável no GitHub (`1.3.2`, zero permissões). Paridade byte a byte com `login.js` do Plus: ciclo de vida `pagehide`/`pageshow` (bfcache), reconexão ao substituir `#pwdSenha` sem `.masked` e limpeza do timer de 20 s; CI atualizado para `Python 3.15.2` e `upload-artifact v7.0.2` (PR #20, run `47613285239`). Pronta para homologação e Chrome Web Store. | Publicada em 06/12/2026 (Brasília), no commit `b07ac2f5`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) · [CI do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951) |
 
-A **1.5.0** passou em **30 regressões**, **13 testes com a extensão instalada em Chromium MV3** (incluindo isolamento de segredos fora do `sync`, zero rede externa sem chave e isolamento negativo de host), **351 combinações de contraste** e **28 suítes TypeScript** (com os ZIPs conferidos por SHA-256). O **Login 1.3.2** passou em **12 testes automatizados no Chromium** (incluindo Gerenciador de Senhas, CAPTCHA, `MaskedPassword` tardio e `pagehide`/`pageshow`). [Evidências, correções e hashes da 1.5.0 e 1.3.2](SEIRIO_PLUS_1_5_0.md)
+A **1.5.1** passou em **30 regressões**, **13 testes com a extensão instalada em Chromium MV3**, **351 combinações de contraste**, **28 suítes TypeScript**, **175 bundles verificados por SHA-256** e **0 vulnerabilidades no `npm audit`**. O **Login 1.3.2** passou em **12 testes automatizados no Chromium** (revalidados em `Python 3.15.2`). [Evidências, correções e hashes da 1.5.0 e 1.3.2](SEIRIO_PLUS_1_5_0.md)
 
 ## Homologação em campo
 
@@ -26,7 +26,7 @@ Use a versão identificada no registro e anote tema, Chrome, passos, resultado o
 
 ## Roteiro de desenvolvimento
 
-O próximo marco é homologar a **1.5.0** e o **Login 1.3.2** em sessão real no SEI.Rio e submeter ambos à Chrome Web Store (usando [`CHROMEWEBSTORE.md`](../../CHROMEWEBSTORE.md)). As propostas abaixo serão consideradas conforme a utilidade no trabalho diário e a maturidade da solução no SEI Pro original.
+O próximo marco é homologar a **1.5.1** e o **Login 1.3.2** em sessão real no SEI.Rio e submeter ambos à Chrome Web Store (usando [`CHROMEWEBSTORE.md`](../../CHROMEWEBSTORE.md)). As propostas abaixo serão consideradas conforme a utilidade no trabalho diário e a maturidade da solução no SEI Pro original.
 
 | Ordem proposta | Funcionalidade | Ganho prático | Como avaliar |
 | --- | --- | --- | --- |
@@ -52,6 +52,12 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 ## Publicação e verificação
 
 A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, `site/privacidade.html` e `site/vercel.json`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. [Código da central](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
+
+### Publicação Plus 1.5.1, CI Login 3.15.2 e Portal atualizado (06/12/2026)
+
+- **SEIRIO Plus 1.5.1 (`3.9.5.13`):** integrado via [PR #19](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/19) (`70d9c80f`) e publicado pelo workflow [`47613802244`](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47613802244) na release [`v3.9.5-rio.essencial-1.5.1`](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.1) (ZIP `8,98 MiB (9.417.684 B)`, SHA-256 `79100e2a6a6e6666c6631edbc46ae1a0a13f8ed551cf33598fa11b2959733355`; ZIP fonte/testes `30,70 MiB (32.194.180 B)`, SHA-256 `82445d8b0dec312ed336a8c99002217b12d206d041f5dd87bb1781f23ad16f3c`).
+- **SEIRIO Login CI (`acesso-legivel-1-3`):** integrado via [PR #20](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/20) e validado pelo workflow [`47613285239`](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47613285239) em `Python 3.15.2` + `upload-artifact v7.0.2` preservando intacta a release [`acesso-legivel-v1.3.2`](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2).
+- **Portal Público Vercel (`publicacao-sei-rio`):** publicado no commit `9ad2712f`, deploy `dpl_GsGWUGaijqgCakx7wAYSWrFqkUTS` (`index.html` SHA-256 `3853156ae62a1970180fc5ccbb279d58e3ad6c4e79a91e7060000021ddd74eb3`, `privacidade.html` SHA-256 `5ea3b12ab6c29a2c82502e7a37537b6cbb8992d50cd381d2fa5581c400df6d12`, 6 cabeçalhos de segurança ativos) e branch `master` sincronizada (`2c7d8f7c`, incluindo `pages.yml` com SHAs atualizados).
 
 ### Publicação Plus 1.5.0, Login 1.3.2 e Portal atualizado (06/12/2026)
 
