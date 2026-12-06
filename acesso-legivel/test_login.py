@@ -54,7 +54,7 @@ class TestPacote(unittest.TestCase):
             "manifest_version", "name", "short_name", "version", "description", "homepage_url", "icons", "content_scripts",
         })
         self.assertEqual(manifest["manifest_version"], 3)
-        self.assertEqual(manifest["version"], "1.3.2")
+        self.assertEqual(manifest["version"], "1.3.3")
         self.assertLessEqual(len(manifest["description"]), 132)
         self.assertNotIn("LEIA-ME.md", SOURCES)
         self.assertEqual(manifest["icons"], {"16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"})
@@ -282,6 +282,41 @@ class TestLogin(unittest.TestCase):
         expect(self.field).to_have_attribute("type", "password")
         expect(self.field).to_have_value("Tardia!471")
         expect(self.page.locator("[data-seirio-toggle]")).to_have_count(1)
+
+    def test_captcha_substituido_e_botao_reanexado_com_senha_visivel(self):
+        html = pagina().replace(
+            '<button type="submit">Acessar</button>',
+            '<div id="divInfraCaptcha"><img id="imgCaptcha1" alt="Desafio" width="80" height="30" '
+            'src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2280%22%20height=%2230%22%3E%3C/svg%3E">'
+            '<input id="txtInfraCaptcha" type="text"></div>'
+            '<button type="submit">Acessar</button>',
+        )
+        self.open_login(html)
+        self.field.fill(SENHA)
+        self.show.click()
+        expect(self.field).to_have_attribute("type", "text")
+        self.page.evaluate("document.querySelector('[data-seirio-toggle]').remove()")
+        expect(self.hide).to_be_visible()
+        self.hide.click()
+        expect(self.field).to_have_attribute("type", "password")
+        self.page.get_by_role("button", name="Ampliar desafio").click()
+        expect(self.page.locator("#imgCaptcha1")).to_have_class("sei-rio-captcha-ampliado")
+        self.page.evaluate("""() => {
+            const oldImg = document.getElementById('imgCaptcha1');
+            const newImg = document.createElement('img');
+            newImg.id = 'imgCaptcha2';
+            newImg.width = 80;
+            newImg.height = 30;
+            newImg.src = oldImg.src;
+            newImg.alt = 'Desafio atualizado';
+            oldImg.replaceWith(newImg);
+        }""")
+        expect(self.page.locator("#imgCaptcha2")).to_have_class("sei-rio-captcha-ampliado")
+        expect(self.page.locator("[data-seirio-captcha-zoom]")).to_have_count(1)
+        self.page.get_by_role("button", name="Restaurar desafio").click()
+        expect(self.page.locator("#imgCaptcha2")).not_to_have_class("sei-rio-captcha-ampliado")
+        self.page.get_by_role("button", name="Ampliar desafio").click()
+        expect(self.page.locator("#imgCaptcha2")).to_have_class("sei-rio-captcha-ampliado")
 
     def test_ciclo_de_vida_pagehide_pageshow_e_campo_substituido(self):
         self.open_login()
