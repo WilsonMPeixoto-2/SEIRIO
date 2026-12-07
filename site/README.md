@@ -9,10 +9,10 @@ A central apresenta **SEIRIO Plus** (Essencial) e **SEIRIO Login** (Acesso Legí
 
 | Edição | Versão e estado | Código e arquivos |
 | --- | --- | --- |
-| **SEIRIO Plus** | Essencial 1.5.5 (`3.9.5.17`), estável no GitHub, pronta para homologação em campo e submissão CWS | [Release 1.5.5](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.5) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47864755733) |
-| **SEIRIO Login** | Acesso Legível 1.3.3, estável no GitHub, zero permissões, pronta para CWS | [Release 1.3.3](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.3) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.3.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47714488485) |
+| **SEIRIO Plus** | Essencial 1.5.5 (`3.9.5.17`), estável no GitHub, avaliação inicial de campo favorável; homologação por cenário pendente | [Release 1.5.5](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.5) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47864755733) |
+| **SEIRIO Login** | Acesso Legível 1.3.3, estável no GitHub, zero permissões, instalação manual | [Release 1.3.3](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.3) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.3.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47714488485) |
 
-[Estado atual e roteiro do projeto](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md) · [Privacidade e permissões](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.5.5/docs/PRIVACIDADE_SEI_RIO.md) · [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/v3.9.5-rio.essencial-1.5.5/CHROMEWEBSTORE.md)
+[Estado atual e roteiro do projeto](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md) · [Privacidade e permissões](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/PRIVACIDADE_SEI_RIO.md) · [Política obrigatória de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md)
 
 ## Arquivos publicados e cabeçalhos de segurança
 
@@ -23,6 +23,8 @@ A branch `publicacao-sei-rio` versiona os arquivos estáticos publicados no proj
 - `site/vercel.json` → configura `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` e `Permissions-Policy`
 
 ## Atualizar a central
+
+Seguir obrigatoriamente a [política de sincronização documental](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md), atualizar o catálogo de releases e verificar as quatro branches e a produção no mesmo ciclo de entrega.
 
 1. Confirme a release, os ZIPs e os arquivos `SHA256SUMS.txt` no GitHub antes de trocar os downloads.
 2. Atualize `site/index.html`, `site/privacidade.html` (quando permissões ou versões mudarem) e `site/README.md`, mantendo os hashes SHA-256 e links das tags exatas.
