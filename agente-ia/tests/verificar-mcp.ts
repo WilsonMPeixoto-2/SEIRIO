@@ -164,4 +164,15 @@ export async function verificarMcp(): Promise<void> {
     const rCrlf = await new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, sseCrlf).chamar("consultar", {}, sinal());
     checar("SSE com CRLF, comentário, id: e multi-linha data: é aceito e escolhe o id certo", rCrlf === "ok-crlf", rCrlf);
   }
+  {
+    // 4) Bloqueio de redirecionamentos (redirect: "error") para impedir desvio de token/payload.
+    let redirectVisto: RequestRedirect | undefined;
+    const redir = (async (_u: string, init?: RequestInit) => {
+      redirectVisto = init?.redirect;
+      throw new TypeError("Failed to fetch: unexpected redirect");
+    }) as unknown as typeof fetch;
+    const eRedir = (await lanca(() => new ClienteMcp({ url: "https://m.exemplo.com/mcp", cabecalhos: { Authorization: "Bearer tok" } }, redir).iniciar(sinal()))) as ErroMcp;
+    checar("MCP exige redirect: error no fetch", redirectVisto === "error", redirectVisto);
+    checar("redirecionamento bloqueado vira ErroMcp de protocolo", eRedir?.codigo === "protocolo" && /redirecion/i.test(eRedir.message), eRedir?.message);
+  }
 }

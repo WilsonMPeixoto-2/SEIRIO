@@ -1,6 +1,7 @@
 /** Repositório do lote de Ações em Lote: um registro por processo, sem senha. */
 
-import { areaMemoria } from "@comum/armazenamento/area";
+import { type Area, areaMemoria } from "@comum/armazenamento/area";
+import type { GerenteDeTravas } from "@comum/sincronia/trava";
 import type { LinhaDoc } from "../src/modelo/documentos";
 import { type LoteAcoes, planejar } from "../src/modelo/fila";
 import { RepositorioAcoes } from "../src/repositorio";
@@ -59,4 +60,54 @@ export async function verificarRepositorio(): Promise<void> {
   igual("o outro permanece", (await r.doProcesso("200"))?.id, "L2");
   await r.descartar("inexistente");
   igual("descartar inexistente é inócuo", (await r.doProcesso("200"))?.id, "L2");
+
+  secao("Repositório: exclusividade atômica entre abas");
+  {
+    const base = areaMemoria();
+    // Area assincrona que amplia propositalmente a janela de corrida entre obter e gravar
+    const lenta: Area = {
+      ...base,
+      async obter(chaves) {
+        await new Promise((ok) => setTimeout(ok, 5));
+        return base.obter(chaves);
+      },
+      async gravar(dados) {
+        await new Promise((ok) => setTimeout(ok, 5));
+        return base.gravar(dados);
+      },
+    };
+    const fila = new Map<string, Promise<unknown>>();
+    const locksCompartilhados = {
+      async request<T>(nome: string, opOuFn: unknown, fnTalvez?: (lock: unknown) => Promise<T> | T): Promise<T> {
+        const fn = (typeof opOuFn === "function" ? opOuFn : fnTalvez) as (lock: unknown) => Promise<T> | T;
+        const anterior = fila.get(nome) ?? Promise.resolve();
+        let liberar!: () => void;
+        const atual = new Promise<void>((ok) => {
+          liberar = ok;
+        });
+        fila.set(nome, anterior.then(() => atual));
+        await anterior;
+        try {
+          return await fn({});
+        } finally {
+          liberar();
+        }
+      },
+    } as unknown as GerenteDeTravas;
+    const abaA = new RepositorioAcoes(lenta, "sei.org", "ana", locksCompartilhados);
+    const abaB = new RepositorioAcoes(lenta, "sei.org", "ana", locksCompartilhados);
+    const l = lote("L-CORRIDA", "500");
+    const [okA, okB] = await Promise.all([
+      abaA.assumir(l, "aba-A", 1_000, 15_000),
+      abaB.assumir(l, "aba-B", 1_000, 15_000),
+    ]);
+    checar("apenas UMA aba assume o lote em corrida simultânea", Number(okA) + Number(okB) === 1, { okA, okB });
+    const salvo = await abaA.doProcesso("500");
+    checar("proprietário persistido coincide com a aba vencedora", salvo?.aba === (okA ? "aba-A" : "aba-B"), salvo);
+    // Outra aba só consegue assumir com forcar=true ou após vencer a janela
+    const bloqueada = await abaB.assumir(l, okA ? "aba-B" : "aba-A", 5_000, 15_000, false);
+    checar("segunda aba é recusada dentro da janela sem forcar", !bloqueada);
+    const forcada = await abaB.assumir(l, okA ? "aba-B" : "aba-A", 5_000, 15_000, true);
+    checar("segunda aba assume quando forcar=true", forcada);
+  }
 }

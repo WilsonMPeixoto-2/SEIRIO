@@ -27,7 +27,7 @@ export function emOutraAba(l: LoteAcoes, aba: string, agora: number): boolean {
 }
 
 export interface AcoesRetomada {
-  continuar(senha?: string): void;
+  continuar(senha?: string, forcar?: boolean): void;
   descartar(): void;
 }
 
@@ -57,7 +57,7 @@ export function montarRetomada(l: LoteAcoes, o: { aba: string; agora: number }, 
           mesmoAssim.hidden = false;
           return;
         }
-        a.continuar(senha?.value || undefined);
+        a.continuar(senha?.value || undefined, false);
       },
     },
     icone("atualizar", 15),
@@ -74,7 +74,7 @@ export function montarRetomada(l: LoteAcoes, o: { aba: string; agora: number }, 
           erro.textContent = PEDE_SENHA;
           return;
         }
-        a.continuar(senha?.value || undefined);
+        a.continuar(senha?.value || undefined, true);
       },
     },
     icone("atualizar", 15),

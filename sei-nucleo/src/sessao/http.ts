@@ -147,9 +147,22 @@ export function criarHttp(base: string | URL, deps: DependenciasHttp = {}): Http
     return vez(async () => {
       try {
         const r = await fazer(absoluta(url), { credentials: "same-origin", redirect: "follow", signal: op.sinal });
+        const finalUrl = r.url || absoluta(url);
+        if (/\/login\.php/i.test(finalUrl) || /[?&]acao=(?:infra_)?sair\b/.test(finalUrl)) {
+          throw new ErroSei(
+            "SEI_SESSAO_EXPIRADA",
+            "A sess\u00E3o do SEI foi encerrada. Fa\u00E7a login de novo no SEI e repita o pedido.",
+          );
+        }
         const bytes = new Uint8Array(await r.arrayBuffer());
         const tipo = (r.headers?.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-        if (tipo === "text/html") verificarPagina(criarPagina(r.url || absoluta(url), r.status, decodificarLatin1(bytes)), op);
+        if (tipo === "text/html") verificarPagina(criarPagina(finalUrl, r.status, decodificarLatin1(bytes)), op);
+        if (r.status >= 500) {
+          throw new ErroSei("SEI_EXCECAO", `O SEI respondeu com erro ${r.status}.`);
+        }
+        if (r.status >= 400) {
+          throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI recusou o download do arquivo (HTTP ${r.status}).`);
+        }
         const cd = r.headers?.get("content-disposition") ?? "";
         const nome = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? "");
         return { bytes, tipo, nome };

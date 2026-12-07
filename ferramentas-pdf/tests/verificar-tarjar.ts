@@ -25,6 +25,7 @@ import {
 } from "@cantoo/pdf-lib";
 
 import { ErroFerramenta } from "@/lib/ferramentas/erros";
+import { OperacaoCancelada } from "@/lib/ferramentas/juntar";
 import { tarjarPdf } from "@/lib/ferramentas/tarjar/tarjar";
 import type {
   FonteDoDocumento,
@@ -621,6 +622,94 @@ async function main() {
     checar("CNH válida", V.validarCnh("02650306461"));
     checar("UUID v4", V.validarUuidV4("f47ac10b-58cc-4372-a567-0e02b2c3d479"));
     checar("UUID v1 é recusado", !V.validarUuidV4("f47ac10b-58cc-1372-a567-0e02b2c3d479"));
+  }
+
+  console.log("\n== endurecimento fail-closed da verificação (cancelamento, leitura nula, kerning manual e catálogo) ==");
+  {
+    const docLimpo = await documentoDeTeste();
+
+    // 1. Cancelamento no meio da verificação não pode retornar aprovado: true
+    let cancelado = false;
+    let lancouCancelada = false;
+    try {
+      await verificarTarja(docLimpo, {
+        alvos: [{ pagina: 1, tarjas: [{ x0: 10, y0: 10, x1: 50, y1: 30 }] }],
+        termos: [],
+        totalDePaginas: 2,
+        lerTexto: async (p) => {
+          if (p === 1) cancelado = true;
+          return { items: [] };
+        },
+        exigirVerificacaoCompleta: true,
+        cancelado: () => cancelado,
+      });
+    } catch (e) {
+      lancouCancelada = e instanceof OperacaoCancelada;
+    }
+    checar("cancelamento durante verificarTarja lança OperacaoCancelada", lancouCancelada);
+
+    // 2. lerTexto retornando null com exigirVerificacaoCompleta: true falha fechado
+    const rNulo = await verificarTarja(docLimpo, {
+      alvos: [{ pagina: 1, tarjas: [{ x0: 10, y0: 10, x1: 50, y1: 30 }] }],
+      termos: [],
+      totalDePaginas: 2,
+      lerTexto: async (p) => (p === 1 ? null : { items: [] }),
+      exigirVerificacaoCompleta: true,
+    });
+    checar(
+      "lerTexto nulo com exigirVerificacaoCompleta veta com SEM_TEXTO_EXTRAIVEL",
+      !rNulo.aprovado && rNulo.falhas.some((f) => f.motivo === "SEM_TEXTO_EXTRAIVEL" && f.pagina === 1),
+      JSON.stringify(rNulo),
+    );
+
+    // 3. Chave proibida no catálogo do PDF final (/Outlines) é vetada estruturalmente
+    const comOutlines = await PDFDocument.load(docLimpo, { updateMetadata: false });
+    const outline = comOutlines.context.obj({ Type: PDFName.of("Outlines"), Count: PDFNumber.of(0) });
+    comOutlines.catalog.set(PDFName.of("Outlines"), comOutlines.context.register(outline as PDFDict));
+    const bytesOutlines = await comOutlines.save({ useObjectStreams: false });
+    const rCatalogo = await verificarTarja(bytesOutlines, {
+      alvos: [{ pagina: 1, tarjas: [{ x0: 10, y0: 10, x1: 50, y1: 30 }] }],
+      termos: [],
+      totalDePaginas: 2,
+    });
+    checar(
+      "chave /Outlines no catálogo do PDF final é vetada com OBJETO_ORFAO",
+      !rCatalogo.aprovado && rCatalogo.falhas.some((f) => f.motivo === "OBJETO_ORFAO"),
+      JSON.stringify(rCatalogo),
+    );
+
+    // 4. Tarja manual sobre segredo fatiado em itens < 4 chars (kerning) coleta o termo unido e veta vazamento
+    const fonteKerning: FonteDoDocumento = {
+      totalDePaginas: 2,
+      rasterizar: rasterizadorFalso([0, 0, 595, 842]),
+      lerTexto: async (p) =>
+        p === 1
+          ? {
+              items: [
+                item("987", 170, 700, 18, 12),
+                item("654", 190, 700, 18, 12),
+                item("321", 210, 700, 18, 12),
+                item("-00", 230, 700, 18, 12),
+              ],
+            }
+          : { items: [item("Pagina 2 publica", 50, 700, 100, 12)] },
+    };
+    await esperaErro("tarja manual em segredo fatiado (<4 chars) veta se o termo reaparece na saída", "TARJA_NAO_VERIFICADA", () =>
+      tarjarPdf(
+        { nome: "kerning.pdf", bytes: docLimpo },
+        {
+          tarjas: [{ pagina: 1, caixa: { x0: 165, y0: 695, x1: 255, y1: 718 } }],
+          fonte: fonteKerning,
+          exigirVerificacaoCompleta: true,
+          abrirLeitorDeTexto: async () => ({
+            lerTexto: async (p) =>
+              p === 1
+                ? { items: [] }
+                : { items: [item("Vazou 987654321-00", 50, 700, 120, 12)] },
+          }),
+        },
+      ),
+    );
   }
 
   console.log(`\n${passou} ok, ${falhou} falha(s)\n`);

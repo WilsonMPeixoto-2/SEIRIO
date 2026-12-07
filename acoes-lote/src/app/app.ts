@@ -259,9 +259,9 @@ export class AppAcoesLote {
         lote,
         { aba: this.aba, agora: (this.d.agora ?? Date.now)() },
         {
-          continuar: (senha) => {
+          continuar: (senha, forcar) => {
             if (!this.estado || this.destruido) return;
-            this.rodar(executarLote(this.estado, senha, this.depsExecucao(lote)));
+            this.rodar(executarLote(this.estado, senha, this.depsExecucao(lote, forcar)));
           },
           descartar: () => {
             void this.repo
@@ -276,7 +276,7 @@ export class AppAcoesLote {
     );
   }
 
-  private depsExecucao(lote?: LoteAcoes): DepsExecucao {
+  private depsExecucao(lote?: LoteAcoes, forcarRetomada = false): DepsExecucao {
     const d: DepsExecucao = {
       rpc: this.d.rpc,
       repo: this.repo,
@@ -287,6 +287,7 @@ export class AppAcoesLote {
       },
     };
     if (lote) d.lote = lote;
+    if (forcarRetomada) d.forcarRetomada = true;
     if (this.d.agora) d.agora = this.d.agora;
     if (this.d.esperar) d.esperar = this.d.esperar;
     return d;

@@ -548,4 +548,40 @@ export async function verificarImagemNoProvedor(): Promise<void> {
   checar("as partes vao intactas no corpo", JSON.stringify(enviadas[1].content) === JSON.stringify(partes), enviadas);
   checar("comCache aceita partes", Array.isArray(comCache(pedido.mensagens, "claude-sonnet-5", "anthropic")));
   checar("limparAssinaturas aceita partes", limparAssinaturasDeOutro(pedido.mensagens, "gpt-5", "openai").length === 2);
+
+  secao("provedor: anti-redirect, sinal ja abortado e SSE sem quebra final");
+  {
+    let chamadas = 0;
+    let redirectUsado: RequestRedirect | undefined;
+    const f = (async (_u: string, init?: RequestInit) => {
+      chamadas += 1;
+      redirectUsado = init?.redirect;
+      const sseSemLf = 'data: {"choices":[{"delta":{"content":"fim-sem-lf"}}]}';
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(sseSemLf)); c.close(); } }),
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    const acAbort = new AbortController();
+    acAbort.abort();
+    const eAbort = await lanca(() =>
+      criarProvedor({ servico: "compativel", url: "https://llm.exemplo/v1", chave: "sk-x", modelo: "m", fetch: f }).conversar(
+        { mensagens: [{ role: "user", content: "oi" }], tools: [] },
+        acAbort.signal,
+        () => {},
+      ),
+    );
+    checar("sinal ja abortado falha sem disparar fetch", (eAbort as Error | null)?.name === "AbortError" && chamadas === 0, { eAbort, chamadas });
+
+    const rSemLf = await criarProvedor({ servico: "compativel", url: "https://llm.exemplo/v1", chave: "sk-x", modelo: "m", fetch: f }).conversar(
+      { mensagens: [{ role: "user", content: "oi" }], tools: [] },
+      new AbortController().signal,
+      () => {},
+    );
+    checar("POST /chat/completions usa redirect: error", redirectUsado === "error", redirectUsado);
+    checar("SSE sem quebra de linha final ainda entrega o ultimo pedaco", rSemLf.texto === "fim-sem-lf", rSemLf);
+  }
 }

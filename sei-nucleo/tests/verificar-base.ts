@@ -49,6 +49,31 @@ export async function verificarBase(): Promise<void> {
   checar("POST em latin1", corpoEnviado === "txt=S%E3o+Paulo" && ok.url.endsWith("acao=y"), corpoEnviado);
   checar("url relativa resolvida na raiz", http.absoluta("controlador.php?a=1&amp;b=2") === "https://h/sei/controlador.php?a=1&b=2");
 
+  // baixar(): recusa login.php (mesmo sem text/html) e HTTP 4xx/5xx em vez de devolver corpo de erro como anexo.
+  const httpBaixar = criarHttp("https://h/sei/", {
+    fetch: (async (u: string) => {
+      const caso = /caso=(\w+)/.exec(u)![1];
+      const map: Record<string, { url: string; status: number; tipo: string; corpo: string }> = {
+        loginBin: { url: "https://h/sip/login.php", status: 200, tipo: "application/octet-stream", corpo: "login" },
+        erro500: { url: "https://h/sei/controlador.php", status: 500, tipo: "text/plain", corpo: "boom" },
+        erro403: { url: "https://h/sei/controlador.php", status: 403, tipo: "text/plain", corpo: "negado" },
+        okPdf: { url: "https://h/sei/controlador.php", status: 200, tipo: "application/pdf", corpo: "%PDF-1.7" },
+      };
+      const r = map[caso];
+      const bytes = new Uint8Array([...r.corpo].map((c) => c.charCodeAt(0) & 0xff));
+      return {
+        url: r.url,
+        status: r.status,
+        headers: { get: (k: string) => (k.toLowerCase() === "content-type" ? r.tipo : null) },
+        arrayBuffer: async () => bytes.buffer,
+      } as unknown as Response;
+    }) as unknown as typeof fetch,
+  });
+  checar("baixar com redirect para login.php vira SEI_SESSAO_EXPIRADA", (await lanca(() => httpBaixar.baixar("controlador.php?caso=loginBin")))?.codigo === "SEI_SESSAO_EXPIRADA");
+  checar("baixar com HTTP 500 text/plain vira SEI_EXCECAO", (await lanca(() => httpBaixar.baixar("controlador.php?caso=erro500")))?.codigo === "SEI_EXCECAO");
+  checar("baixar com HTTP 403 text/plain vira SEI_RESPOSTA_INESPERADA", (await lanca(() => httpBaixar.baixar("controlador.php?caso=erro403")))?.codigo === "SEI_RESPOSTA_INESPERADA");
+  checar("baixar com HTTP 200 PDF funciona normalmente", (await httpBaixar.baixar("controlador.php?caso=okPdf")).tipo === "application/pdf");
+
   secao("links");
   const arvHtml = fixture("sei41/arvore_completa.html").html;
   const links = linksAssinados(arvHtml);
