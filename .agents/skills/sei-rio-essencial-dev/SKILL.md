@@ -61,3 +61,7 @@ Before committing or opening a PR:
    - Push to the feature branch and open/update the PR against `sei-rio-essencial-1-4` so `validate-essencial.yml` executes all 28 module suites, `assemble.py`, `node --check`, `test_essencial.py`, and `test_extensao_instalada.py` on Ubuntu 24.04 with Python 3.14 + Node 26 + Playwright Chromium.
 5. **Continuity Documentation:**
    - Record every architectural decision, test result, and pending field-homologation check in `docs/continuity/`.
+
+## Publicação e documentação
+
+A [política de sincronização documental](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md) é obrigatória em toda alteração de versão. Consulte o [catálogo publicado](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json). Não compile produtos nesta branch; use a branch de produto e o runbook canônico.
