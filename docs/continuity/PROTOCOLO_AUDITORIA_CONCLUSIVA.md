@@ -23,3 +23,73 @@ Manter histórico por ID e SHA: novo, persistente, reaberto, introduzido demonst
 ## Próximo ato
 
 A próxima execução deverá completar o inventário de entradas e matriz de cobertura antes de emitir parecer global. As evidências detalhadas de falhas e testes de segurança devem permanecer no canal de trabalho autorizado, com dados fictícios e sem divulgação pública de detalhes exploráveis. Não há autorização neste registro para alterar runtime, iniciar divisão, publicar releases ou submeter à loja. O protocolo complementa AGENTS.md e a skill existente; não os substitui até integração aprovada.
+
+
+## Apêndice operacional — inventário inicial verificado em 07/12/2026
+
+O artefato da CI [47740122291](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47740122291) foi reextraído e seus dois ZIPs conferidos por SHA-256. A branch estável permanece em `3f485a86f99d1d8054059038c79be201952cf734`; não havia PR aberta na consulta. O instalador desta CI coincide em hash com o instalador publicado 1.5.2. O ZIP de fontes pertence ao HEAD de manutenção, não à tag de publicação.
+
+| Objeto | Referência verificada |
+| --- | --- |
+| Artefato Actions | `16026260155` |
+| SHA-256 do artefato externo | `d7444d50a64592dd20380c469e7d24723accfdbdb1563c19fc335b5686dbf89c` |
+| SHA-256 instalador | `f05864f09517bbf55c02d3b2e63af07489dafbb33f7a2bbe81dfc4943358400e` |
+| SHA-256 fontes/testes HEAD | `6ea97e3aca399402cd8056f364834566b69f65bee9921c9bb50b390f60f321ca` |
+| Módulos | 28 diretórios de primeiro nível com package.json |
+| Arquivos de código | 978 arquivos .ts/.tsx/.js/.mjs/.css/.html sob src dos 28 módulos; não inclui legados e outras superfícies |
+| Arquivos de teste | 464 arquivos .ts/.js/.mjs/.py sob tests dos 28 módulos; incluem auxiliares/fixtures; não representam quantidade de casos executados |
+| Instalador | 371 arquivos, incluindo 197 .js, 1 .mjs, 29 .css e 15 .html |
+| Entradas do manifesto | 38 grupos de content_scripts (29 all_frames), 52 referências JS únicas, 14 CSS únicas nesses grupos, service worker background.js, opções/action, painel lateral |
+| Recursos acessíveis | 2 grupos, 182 padrões distintos (inclui glob) |
+| Overlays | 7 arquivos (login, editor, árvore, IA) |
+
+### Cobertura inicial por módulo — catálogo de entrada, não certificação
+
+Todos os itens abaixo estão **inventariados, não reavaliados nesta etapa**. Os testes previamente aprovados são evidência histórica reutilizável, não aprovação das propriedades não exercitadas. A matriz definitiva deverá desdobrar cada linha em entradas e contratos específicos; acrescentar código legado e dependências sem módulo próprio.
+
+| Módulo | Arquivos de código em src | Arquivos em tests | Prioridade inicial de investigação (além dos contratos transversais aplicáveis) |
+| --- | ---: | ---: | --- |
+| acoes-lote | 21 | 12 | seleção, prévia, autorização, confirmação e execução parcial |
+| agente-ia | 71 | 50 | dados, identidades, consentimento, ferramentas, respostas, custo, cancelamento e sincronização |
+| anotacoes-controle | 6 | 3 | isolamento por processo, persistência, contraste e recuperação |
+| aviso-atribuicao | 8 | 4 | permissões, notificação, identidade, ciclo de vida e duplicidade |
+| base-conhecimento | 29 | 17 | acesso, conteúdo, importação/exportação e isolamento |
+| blocos-assinatura | 6 | 3 | identidade, seleção, autorização e resultado das operações |
+| comparador-documentos | 19 | 11 | fidelidade, sanitização, conteúdo ativo e diferenças |
+| demandas | 92 | 44 | integridade de registros, estados, seleção, persistência e concorrência |
+| documentos-lote | 28 | 16 | vínculo documento/processo, escrita única, interrupção, retomada e confirmação |
+| editor | 63 | 35 | conteúdo, edição, importação/exportação, recuperação e impressão |
+| estilo-avancado | 18 | 12 | todos os estados visuais, contraste, foco, tema e reversão |
+| favoritos | 65 | 33 | identidade, persistência, importação e organização |
+| ferramentas-pdf | 75 | 12 | integridade documental, privacidade, destino, cancelamento e persistência |
+| grade-controle | 46 | 10 | identidade, filtros, seleção, atualização, estados visuais e ações |
+| historico | 25 | 13 | privacidade, identidade, limites de armazenamento e recuperação |
+| link-permanente | 11 | 7 | identidade, contexto, links e autorização |
+| menu-suspenso | 5 | 1 | teclado, foco, menus e estados dinâmicos |
+| modelo-limpo | 9 | 1 | preservação do conteúdo, original, impressão e reversão |
+| opcoes-pagina | 12 | 9 | defaults, importação, permissões, migrações, reset e segurança |
+| ordem-paineis | 9 | 6 | persistência, reordenação, sincronização e recuperação |
+| pesquisa-rapida | 7 | 2 | consultas, caracteres, erros, destino e dados exibidos |
+| prazos | 17 | 1 | cálculo, limites temporais, exibição e persistência |
+| processo | 89 | 20 | contexto, árvore, seleção, navegação, operações e consistência |
+| processos-lote | 24 | 11 | identidade, escrita única, retomada, falhas parciais e confirmação |
+| projetos | 113 | 66 | integridade, persistência, importação, concorrência e temas |
+| sei-comum | 66 | 46 | contratos compartilhados, armazenamento, tema e funções transitivas |
+| sei-nucleo | 35 | 18 | sessão, URLs, contexto, operações, parser e falhas de rede |
+| tabela-colunas | 9 | 1 | identidade, ordenação, preferência e regressão visual |
+| **Total** | **978** | **464** | Contagens de arquivos, não de verificações executadas |
+
+### Superfícies fora da contagem dos módulos
+
+Além dos módulos, registrar como linhas obrigatórias: login municipal e paridade com Login independente; sete overlays; background/service worker e listeners; as 38 declarações do manifesto (incluindo escopos e frames); 15 páginas internas (agente, painel, opções, documentos-lote, processos-lote, ações-lote, ferramentas PDF, comparador, favoritos, histórico, demandas, projetos, link permanente, fluxos, escolher arquivo); ponte entre mundos e mensagens DOM/runtime; código legado e injeções (incluindo scripts init e sei-pro); bibliotecas/WASM/fontes de terceiros e recursos acessíveis; pipeline, exclusões e integridade do pacote. Conferir recursos dinamicamente alcançados, não somente referências diretas do manifesto.
+
+### Regras operacionais de execução e aceite
+
+- Antes de iniciar uma bateria nova, importar o registro de achados já conhecidos por ID, deduplicar e separar classe/causa de sintomas. Fixar o oráculo e critérios de aprovação ANTES de examinar os resultados. Verificar a aplicabilidade no HEAD sem repetir provas já suficientes e inalteradas; reexecutar quando dependências, condições ou oráculo mudarem.
+- Criar uma matriz rastreável por entrada/contrato: ID | componente/entrada | caminho e dependências | propriedade | casos normal/adversos | tipo de prova | resultado esperado | resultado observado | evidência (arquivo/linha, fixture, log e SHA) | estado | impacto/limite | revisão independente. Nenhum item é aprovado por mera presença de teste, por CI verde genérica ou por ausência de achados. Se não aplicável, justificar; se bloqueado, marcar e não contar como testado.
+- Para propriedades críticas, usar pelo menos uma prova negativa que quebra o contrato no cenário de controle e uma prova independente da saída. Quando viável, testes de propriedades, mutação dirigida, fuzzing limitado, interleavings determinísticos, transporte simulado, fixtures com conteúdo adverso. Escolher técnicas conforme a natureza do fluxo; não impor mutação ou fuzzing indiscriminado.
+- Para defeitos confirmados, verificar todos os caminhos equivalentes e dependentes (não apenas o trecho que falhou). Separar: reprodução na baseline, implementação, teste antes/depois, regressão correlata, reconciliação do ZIP e revisão independente. Não declarar correção antes de executar e registrar essas etapas.
+- Gate de parecer técnico: inventário completo reconciliado; 100% dos contratos aplicáveis identificados com estado e justificativa, mais cobertura efetivamente concluída informada separadamente (não confundir 100% catalogado com 100% aprovado); nenhum P0/P1 pendente ou lacuna crítica para declarar o recurso apto; risco residual explicitamente aceito pelo responsável; CI e artefato final do mesmo SHA; avaliação de divergências entre revisores. Homologação real e loja são avaliações distintas. Uma auditoria conclusiva pode concluir pela NÃO aptidão; não é garantia de ausência absoluta de defeitos.
+- Se o HEAD mudar, comparar diff, entradas transitivas, alterações de contrato e artefatos, reusar evidência válida e revalidar o impacto. Não executar operações reais no ambiente institucional. Não expandir o escopo para refatorações, novas funcionalidades ou divisão de edições.
+
+**Estado da preparação:** integridade dos arquivos e inventário inicial confirmados; matriz de contratos detalhada, execução dos casos e revisão cruzada ainda não concluídas. Nenhum defeito considerado resolvido por este apêndice. Nenhuma mudança no runtime ou distribuição. A referência deste protocolo é a branch documental, a ser integrada somente pelo fluxo normal de revisão.
