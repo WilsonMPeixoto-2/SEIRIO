@@ -194,11 +194,14 @@ export async function verificarRotinasUi(): Promise<void> {
   secao("rotinas/ui: clique duplo nao duplica rotina");
   {
     const { ui, ultimo, guardadas } = montar([], { atrasoSalvarMs: 10 });
-    botao(ui.elemento, "Nova rotina")!.click();
+    const btnNova = botao(ui.elemento, "Nova rotina");
+    if (!btnNova) throw new Error("Botao Nova rotina nao encontrado");
+    btnNova.click();
     const dlg = ultimo();
     (porRotulo(dlg, "Nome da rotina") as HTMLInputElement).value = "Sem duplicata";
     (porRotulo(dlg, "Instruções") as HTMLTextAreaElement).value = "listar";
-    const btn = botao(dlg, "Adicionar")!;
+    const btn = botao(dlg, "Adicionar");
+    if (!btn) throw new Error("Botao Adicionar nao encontrado");
     btn.click();
     btn.click();
     await new Promise((r) => setTimeout(r, 25));
