@@ -1,3 +1,5 @@
+> **Usuários do SEIRIO:** este manual abaixo é a referência histórica do SEI Pro original, não o procedimento de download do SEIRIO. Para baixar a edição municipal atual e instalar no Chrome, use a [central oficial](https://sei-rio-extensoes.vercel.app/) ou o [README do SEIRIO](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/README.md#instalar-ou-atualizar-no-chrome). Não instale simultaneamente o Plus e o Login. A distribuição móvel é independente.
+
 # [![Home](../img/home.png)](../) |  SEI Pro ![Icone](../img/icon-32.png)
 
 ## ![SEI Pro Instalação manual](../img/icon-32.png) Instalar sem a loja, pelo pacote do GitHub
