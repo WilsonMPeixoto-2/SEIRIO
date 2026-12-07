@@ -1,0 +1,3 @@
+# AGENTS.md — documentação e distribuição SEIRIO
+
+A branch master é a referência pública, não o código executável mais recente. Aplicar obrigatoriamente [docs/POLITICA_PUBLICACAO.md](docs/POLITICA_PUBLICACAO.md) em toda mudança de versão. O catálogo [docs/RELEASES.json](docs/RELEASES.json) espelha releases efetivamente publicadas, nunca candidatas. Antes de declarar entrega concluída, validar `python3 scripts/check_documentation.py --published` e registrar o resultado. Nenhum teste deve ser enfraquecido; não alterar artefatos/tags existentes, nem publicar por mera edição documental. Código e alterações de produto seguem AGENTS.md e runbook da linha correspondente.
