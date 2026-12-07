@@ -1,15 +1,12 @@
-# Publica o site do GitHub Pages (https://sei-pro.github.io/sei-pro).
+# Workflow herdado do SEI Pro original (GitHub Pages).
 #
-# POR QUE EXISTE. O Pages construia sozinho a cada push (build "legacy"). Em
-# 23/09/2026 esse gatilho parou: os pushes chegavam ao master, mas nenhum build
-# era enfileirado, nem pela API. O deploy por Actions faz o mesmo trabalho, com
-# a mesma imagem que o Pages usava (actions/jekyll-build-pages), e pode ser
-# reexecutado a mao quando precisar.
+# No projeto SEIRIO, o portal público oficial é hospedado na Vercel a partir da
+# branch `publicacao-sei-rio` (https://sei-rio-extensoes.vercel.app/).
+# O gatilho automático em `push` no `master` foi desativado para evitar falhas
+# falsas de CI quando a documentação do repositório é sincronizada.
 name: Publicar o site
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +14,6 @@ permissions:
   pages: write
   id-token: write
 
-# Um deploy por vez, sem cancelar o que ja esta publicando.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -44,4 +40,4 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        uses: actions/deploy-pages@368f82528645a54fb793d22962f4752f3646cd9 # v5.0.1
