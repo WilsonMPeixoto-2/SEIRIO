@@ -41,7 +41,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 - **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json`, nunca impressas no console e **nunca** gravadas no `localStorage` da página do SEI). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`, e eventuais entradas legadas no `localStorage` são higienizadas automaticamente — a integração externa legada **Gerenciar Atividades** e seu painel legado de Projetos estão temporariamente suspensos nesta edição, sem projeção de perfis na página. Perfis e credenciais continuam armazenados na extensão; Projetos e Demandas locais permanecem disponíveis.
 - **Proteção na sincronização e na edição do Assistente de IA:** a memória do Assistente (`lembrancas`) permanece **estritamente local** (`chrome.storage.local`, nunca espelhada para `chrome.storage.sync`); conectores MCP novos ou com host/caminho alterado (tanto na sincronização quanto na edição manual da interface) descartam o token anterior, reiniciam consentimento/catálogo e rebaixam permissões `"sempre"` para `"aprovar"`; rotinas autônomas novas ou com qualquer alteração material (`pergunta`, `skills`, `teto`, agenda ou ampliação de ferramentas) perdem a autorização autônoma e são desativadas para revisão explícita; alteração de endpoint (`origem + caminho`) de provedor `compativel` via `sync` não redireciona chave local; e chamadas autenticadas de IA e MCP bloqueiam redirecionamentos HTTP (`redirect: "error"`) para impedir desvio de credenciais ou conteúdo para outra origem.
-- **Zero rede externa silenciosa:** o editor de imagem (Filerobot 4.2.0) desativa `useBackendTranslations` (sem chamadas à Scaleflex) e a cotação do dólar (PTAX/AwesomeAPI) só é consultada quando o usuário já configurou uma chave de IA.
+- **Recursos externos e inicialização:** o editor de imagem (Filerobot 4.2.0) desativa `useBackendTranslations` (sem chamadas à Scaleflex) e a cotação do dólar (PTAX/AwesomeAPI) só é consultada quando o usuário já configurou uma chave de IA.
 - **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.
 - **Processamento e tarjamento de PDF 100% locais:** executados **100% localmente** no navegador via PDF.js, pdf-lib e Tesseract.js (WASM empacotado, sem envio de PDFs a servidores externos), com higienização estrutural prévia à cópia de páginas intactas e conferência obrigatória de 4 provas (`estrutura`, `bytes`, `geometria` e `termos`, fail-closed) antes de entregar um documento tarjado.
 
@@ -53,11 +53,15 @@ Os recursos abaixo ficam **desligados ou inativos** até ação explícita do us
 2. **Legística / Link Legis (opcional, herdado do SEI Pro):** quando acionado, consulta `legis.seipro.app` apenas com tipo/número/ano ou termos de norma pública. Nunca envia o texto integral do processo.
 3. **Integrações opcionais de planilhas/skills (opcional):** somente quando configuradas pelo usuário (ex.: pasta pública no GitHub para skills da equipe).
 
+### Inventário complementar em revisão (pré-submissão)
+
+A inspeção estática do pacote 1.5.5 encontrou também integrações herdadas: mapa OpenStreetMap (tiles e pesquisa de endereços via Nominatim), fórmulas e editor CodeCogs (a expressão pode compor a URL da imagem), TinyURL (URL integral e, se informado, alias), consulta de normas públicas em normas.leg.br e importação de documentos/planilhas públicos em docs.google.com. Chamadas do OpenRouter incluem o referenciador de aplicação `https://seipro.app/`. A disponibilidade e os disparos de cada integração no ambiente municipal ainda exigem verificação específica. Não inserir informações pessoais, URLs assinadas do SEI ou conteúdo institucional sigiloso nessas integrações. Não há autorização para exportação de documentos ao Google. Antes da submissão, alinhar a política pública aos recursos efetivamente alcançáveis e verificar consentimento/minimização.
+
 ---
 
 ## 3. Compromissos (LGPD e Chrome Web Store)
 
-- Não vendemos, não alugamos e não transferimos dados de usuários a terceiros.
+- Não vendemos nem alugamos dados de usuários. Nos recursos externos configurados e utilizados pelo usuário, o navegador pode enviar os dados necessários diretamente ao destino do recurso; o projeto não mantém servidor intermediário de coleta.
 - Não utilizamos dados do SEI para publicidade, perfilamento, análise comportamental ou determinação de crédito.
 - O código-fonte integral, reproduzível e auditável de todas as versões é público sob **GNU AGPL-3.0**.
 

@@ -1,0 +1,17 @@
+# Manutenção dirigida — candidata 1.5.6
+
+Base publicada: 1.5.5, `fc2fe4fb9fe2470af6f3ec17f4a62426fa20a444`; instalador SHA-256 `880dfad9a15be6ac90cc626332a3bd0269da3a0e94479a19ad2d8b1d5b3ad044`. Autorização do responsável: somar relatório à revisão de ocorrências, com inspeção crítica e testes independentes. Não ampliar permissões, não alterar paletas e não usar dados/tráfego institucional em testes.
+
+## Evidência local (não equivale a uma release recompilada)
+
+- Inventário: 978 arquivos de código/interface nos 28 módulos, 153.845 linhas; 371 arquivos instalados na base. Leitura aprofundada dos contratos atingidos, não certificação semântica de todo esse universo.
+- Bateria nova: 7/7 defeitos/requisitos negativos reproduzidos na base, 7/7 aprovações após alterações locais, com mocks de portas e código TS transpilado. Chromium isolado sem rede: reinjeção da árvore 2 -> 1 painel; locale pt-BR 1 -> 0 advertências e data preservada; login original com um controle de olho (36 x 42 px), alternância visível/oculta. Seis cenários de seleção do tipo/consulta de limites (SEI4/SEI5/filtro/403/ausência de permissão/sessão expirada) aprovados com DOMParser real e respostas sintéticas, sem upload ou gravação. Não confundir cópia parcialmente corrigida para fixture com ZIP final.
+- Correções preparadas: propriedade única do painel no DOM; locale idempotente; RPC e cliente PDF correlacionados, fechamento de pedidos pendentes e tratamento de lastError; perfil de limites acompanha a conexão e descarta resposta antiga; reutilização do caminho de consulta da tela externa e interpretação decimal. Remoção dos dois scripts suspensos (2.282.229 bytes descomprimidos, 310.347 bytes comprimidos na base), com guarda do manifest e conservação de fontes e perfis locais. Não alterar Login nem CSS de temas. Testes de regressão acrescidos, verificações de sintaxe e provas locais; CI oficial ainda necessária.
+
+## Achados a tratar separadamente
+
+- Modelo Limpo: `init_modelo_limpo.js` é instalado, não arquivo morto. Excluído da recompilação municipal até regressão dedicada; mensagens de página com origem ampla, listener e identidade/consumo do pedido merecem análise conjunta. Não mudar exclusão por simples alteração de hash.
+- Integrações externas: inventário estático complementar em PRIVACIDADE_SEI_RIO.md; mapear alcance e payload, consentimento/minimização, especialmente URL institucional e fórmulas. Não desabilitar funcionalidades indiscriminadamente nem reativar exportação Google. Seis ocorrências de construção dinâmica em dependências empacotadas requerem revisão de alcançabilidade; não demonstram execução ou infração CWS. Ausência de alertas npm não garante conformidade total.
+- `init_pwd.js` também atende assinatura; não remover como se todo o arquivo fosse legado morto. Timer sem fluxo, dimensões do popup e carregamento visual do login: avaliar em jornada específica, sem alteração estética especulativa. Não reescrever histórico Git por tamanho. AC-02 permanece observação, não evidência de duplicidade real.
+- BFCache: correção de contratos específicos; testar todos os canais e restauração em MV3 real antes de afirmar cobertura transversal. Login isolado correto; não inferir causa única do conflito no perfil do responsável. Revisão autenticada no SEI real não executada.
+- Documentação da linha estável atualizada nesta candidata; branch master, política pública e sincronização pós-release requerem intervenção própria. Preservar publicação 1.5.5 e Login 1.3.3 até gates completos.

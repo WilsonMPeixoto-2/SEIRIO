@@ -58,6 +58,7 @@ export class PontePainel {
       this.abas.set(aba.id, aba);
       porta.onMessage.addListener((m: unknown) => this.receber(aba, m));
       porta.onDisconnect.addListener(() => {
+        try { void chrome.runtime.lastError; } catch { /* contexto invalidado */ }
         if (this.abas.get(aba.id)?.porta === porta) this.abas.delete(aba.id);
         for (const p of this.pendentes.values()) {
           if (p.aba.porta === porta) {

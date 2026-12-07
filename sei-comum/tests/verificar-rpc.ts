@@ -35,4 +35,15 @@ export async function verificarRpc(): Promise<void> {
   checar("o outro lado e avisado", fechou && !lado.aberta);
   const e5 = await lanca(() => cliente.chamar("soma", { x: 1, y: 1 }));
   checar("chamar depois de fechado falha na hora", e5 instanceof ErroRpc && e5.codigo === "DESCONECTADO");
+
+  secao("rpc: falha no despacho e operação herdada");
+  const [pc, pd] = parDePortas();
+  const servidor = criarRpc(pd, {});
+  const c = criarRpc(pc);
+  const herdada = await lanca(() => c.chamar("toString"));
+  checar("não chama propriedades herdadas", herdada?.codigo === "OP_DESCONHECIDA");
+  pc.postMessage = () => { throw new Error("porta fechada"); };
+  const desp = await lanca(() => c.chamar("ler"));
+  checar("despacho falho encerra a conexão e rejeita com código", !c.aberta && desp?.codigo === "DESCONECTADO");
+  servidor.fechar();
 }

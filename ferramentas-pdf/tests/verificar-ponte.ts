@@ -17,7 +17,7 @@ import vm from "node:vm";
 import { buildSync } from "esbuild";
 import { CANAL, CHAVE_ABERTURA, deBase64, paraBase64, type Pedido } from "@/ponte/protocolo";
 import { conectarAoSei } from "@/ponte/cliente";
-import { ponte } from "@/ui/contexto";
+import { ponte, perfilDestino } from "@/ui/contexto";
 import { mensagemDaPonte } from "@/ui/mensagens";
 import { localizarProcesso } from "@/ponte/processoAberto";
 
@@ -36,6 +36,9 @@ function checar(nome: string, condicao: boolean, detalhe?: string) {
 
 const MB = 1024 * 1024;
 
+checar("limite decimal com ponto não é multiplicado por dez", extrairParametros("Tamanho máximo: 1.5 MB")?.bytesPorArquivo === 1.5 * MB);
+checar("número ambíguo não inventa limite", extrairParametros("Tamanho máximo: 1.2,3 MB") === null);
+checar("decimal brasileiro com milhares", extrairParametros("Tamanho máximo: 1.024,5 KB")?.bytesPorArquivo === Math.round(1024.5 * 1024));
 console.log("\n== lista de extensoes aceitas ==");
 
 const comExtensoes = `
@@ -397,6 +400,10 @@ function simularAba(idProcedimento: string | undefined, ativoEm: number) {
     onMessage: { addListener: (f: (m: unknown) => void) => mensagens.push(f) },
     onDisconnect: { addListener: (f: () => void) => desconexoes.push(f) },
     postMessage(pedido: Pedido) {
+      if (pedido.op === "parametrosUpload") {
+        mensagens.forEach((f) => f({ canal: CANAL, id: pedido.id, carga: { bytesPorArquivo: 7 * MB, extensoes: ["pdf"] } }));
+        return;
+      }
       enviados.push(pedido);
       mensagens.forEach((f) => f({ canal: CANAL, id: pedido.id, carga: { id: idProcedimento } }));
     },
@@ -414,6 +421,8 @@ const primeiro = simularAba("123", 1);
 const recente = simularAba("456", 2);
 const controle = simularAba(undefined, 3);
 checar("processo mais recente tem preferência sobre outra aba e sobre a listagem", (await ponte().contexto())?.idProcedimento === "456");
+await Promise.resolve();
+checar("a apresentação da aba apura os limites, não mantém o perfil genérico", perfilDestino().confianca === "apurado" && perfilDestino().limites.bytesPorArquivo === 7 * MB);
 await ponte().enviarAoProcesso({ nome: "anexo.pdf", bytes: new Uint8Array([37, 80, 68, 70]) });
 checar("somente o destino escolhido recebe o PDF", recente.enviados[0]?.op === "enviarAoProcesso" && primeiro.enviados.length === 0 && controle.enviados.length === 0);
 primeiro.anunciar(4);
@@ -426,6 +435,39 @@ checar("o reenvio com mudança de destino é interrompido antes de enviar",
   recusa === "SEI_PROCESSO_ALTERADO" && primeiro.enviados.length === 0 && recente.enviados.length === 1);
 primeiro.fechar();
 checar("ao fechar a aba ativa, usa outro processo aberto", (await ponte().contexto())?.idProcedimento === "456");
+
+console.log("\n== isolamento dos pedidos PDF por porta ==");
+{
+  function portaControlada(id: string, ativoEm: number) {
+    const mensagens: Array<(m: unknown) => void> = [];
+    const desconexoes: Array<() => void> = [];
+    const pedidos: Pedido[] = [];
+    const emitir = (m: unknown) => mensagens.forEach((f) => f(m));
+    const porta = {
+      name: CANAL,
+      onMessage: { addListener: (f: (m: unknown) => void) => mensagens.push(f) },
+      onDisconnect: { addListener: (f: () => void) => desconexoes.push(f) },
+      postMessage: (p: Pedido) => {
+        if (p.op === "parametrosUpload") emitir({ canal: CANAL, id: p.id, carga: { bytesPorArquivo: MB } });
+        else pedidos.push(p);
+      },
+    };
+    conexoes.forEach((f) => f(porta));
+    emitir({ canal: CANAL, tipo: "ola", origem: id, host: "https://prefeitura.sei.rio", idProcedimento: id, ativoEm });
+    return { emitir, pedidos, fechar: () => desconexoes.forEach((f) => f()) };
+  }
+  const a = portaControlada("789", 10);
+  const b = portaControlada("790", 9);
+  const leitura = ponte().listarDocumentos();
+  const id = a.pedidos.at(-1)?.id;
+  b.emitir({ canal: CANAL, id, carga: [{ id: "errado" }] });
+  a.emitir({ canal: CANAL, id, carga: [{ id: "certo" }] });
+  checar("resposta de outra porta não conclui a leitura", (await leitura)[0]?.id === "certo");
+  const envio = ponte().enviarAoProcesso({ nome: "teste.pdf", bytes: new Uint8Array([37, 80]) }).then(() => "OK", (e: { codigo: string }) => e.codigo);
+  a.fechar();
+  checar("desconexão encerra envio imediatamente como indeterminado", await envio === "SEI_ENVIO_INDETERMINADO");
+  b.fechar();
+}
 
 console.log("\n== ciclo de vida real do content script (bfcache, corrida de porta e invalidacao) ==");
 {

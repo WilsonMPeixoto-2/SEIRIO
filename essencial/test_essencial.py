@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.17', '1.5.5 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.18', '1.5.6 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -129,7 +129,8 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('icons/lab/icon-128.png', painel)
             self.assertIsNone(re.search(r'iconUrl\s*:\s*[^,}]*\.svg', painel))
             self.assertNotIn('$.isArray(', (ROOT / 'js/modules/editor/citacao.js').read_text(encoding='utf-8'))
-            self.assertNotIn('validation: $.isNumeric', (ROOT / 'js/sei-pro-atividades.js').read_text(encoding='utf-8'))
+            for rel in ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js'):
+                self.assertFalse((ROOT / rel).exists(), rel)
             bg = (ROOT / 'background.js').read_text(encoding='utf-8')
             self.assertIn('icons/lab/icon-128.png', bg)
             self.assertNotIn('botpro_icon.svg', bg)
@@ -808,6 +809,31 @@ class TestBrowser(unittest.TestCase):
         self.page.wait_for_timeout(200); self.assertEqual(frame.evaluate('window.count()'),0)
         self.assertEqual(f.locator('#sr-tree-order-panel').count(),1);self.assertTrue(b.is_visible());self.assertTrue(frame.evaluate("document.querySelector('.spro-f-barra').nextElementSibling.id==='divArvore'"))
         self.page.screenshot(path=CAPTURES/'arvore.png');b.click();self.assertEqual(self.page.locator('#ifrConteudoVisualizacao').get_attribute('src'),signed)
+    def test_order_reinjection_owns_one_panel(self):
+        f,frame,_=self.tree_fixture(False)
+        # Simula um novo mundo isolado no MESMO DOM, como após recarga da extensão.
+        frame.evaluate('delete window.__seiRioTreeOrderV13')
+        frame.add_script_tag(path=asset('tree.js'))
+        self.page.wait_for_timeout(150)
+        self.assertEqual(f.locator('#sr-tree-order-panel').count(), 1)
+        self.assertTrue(f.get_by_role('button',name='Ordenar documentos').is_disabled())
+        frame.evaluate('window.dispatchEvent(new Event("focus"))')
+        self.page.wait_for_timeout(150)
+        self.assertEqual(f.locator('#sr-tree-order-panel').count(), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'Locale municipal atualizado')
+    def test_moment_locale_idempotente(self):
+        self.page.set_content('<main>Datas sintéticas</main>')
+        self.add_library('moment.min.js')
+        texto=(ROOT/'js/sei-functions-pro.js').read_text(encoding='utf-8')
+        inicio=texto.index('function setMomentPtBr()')
+        fim=texto.index('// SINCRONIZA COM GOOGLE DOCS', inicio)
+        avisos=[]
+        self.page.on('console', lambda m: avisos.append(m.text) if m.type=='warning' else None)
+        self.page.add_script_tag(content=texto[inicio:fim])
+        self.assertEqual(self.page.evaluate("() => { setMomentPtBr(); const locale=moment.localeData('pt-br'); moment.locale('en'); setMomentPtBr(); return [moment('2026-12-07').format('LL'), locale===moment.localeData('pt-br')]; }"), ['7 de dezembro de 2026',True])
+        self.assertFalse(any('defineLocale' in aviso for aviso in avisos),avisos)
+
     def test_order_without_permission_and_wrong_process(self):
         f,frame,_=self.tree_fixture(False);self.assertTrue(f.get_by_role('button',name='Ordenar documentos').is_disabled());
         self.assertTrue(f.get_by_text('Ordenação não disponibilizada pelo SEI neste processo.').is_visible())

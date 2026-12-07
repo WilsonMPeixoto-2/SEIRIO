@@ -15,7 +15,7 @@
  */
 
 import {
-  acharLinkDeIncluirDocumento,
+  abrirTelaDeDocumentoExterno,
   enviarDocumentoExterno,
   nomeParaUpload,
   type Codificadores,
@@ -237,24 +237,13 @@ async function lerParametrosUpload(): Promise<{
     const processo = processoAberto();
     if (!processo) return null;
 
-    const entrada = acharLinkDeIncluirDocumento(await lerHtmlDaArvore(processo, false));
-    if (!entrada) return null;
-
-    const resposta = await fetch(noControlador(entrada, processo), { credentials: "same-origin" });
-    if (!resposta.ok) return null;
-    const html = await lerTexto(resposta);
-
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const link = doc.querySelector<HTMLAnchorElement>(
-      'a[href*="acao=documento_receber"]',
-    );
-    if (!link) return null;
-
-    const tela = await fetch(noControlador(link.getAttribute("href")!, processo), {
-      credentials: "same-origin",
+    // Mesmo caminho autorizado de escolha de tipo que o envio; não inclui nem grava documento.
+    const { html } = await abrirTelaDeDocumentoExterno({
+      buscar: (url, init) => fetch(noControlador(url, processo), init),
+      lerTexto,
+      htmlDaArvore: () => lerHtmlDaArvore(processo, false),
     });
-    if (!tela.ok) return null;
-    return extrairParametros(await lerTexto(tela));
+    return extrairParametros(html);
   } catch {
     // Falhar aqui NAO e erro: significa apenas que seguimos com os limites
     // tipicos, e a interface diz de onde eles vieram. Um numero inventado com

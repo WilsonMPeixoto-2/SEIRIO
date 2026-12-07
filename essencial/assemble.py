@@ -2098,9 +2098,22 @@ def suspender_atividades_legadas(out, manifest):
     for nome in ('getConfigValue', 'verifyConfigValue', 'checkConfigValue'):
         patch(out, 'js/sei-functions-pro.js', f'function {nome}(name) {{', f"function {nome}(name) {{\n    if (name === 'gerenciaratividades') return false;")
     patch(out, 'js/sei-pro-arvore.js', '        initAtividadesProcesso();', '        // Integração externa Atividades suspensa no SEIRIO Plus.')
-    # Arquivos legados permanecem no pacote para licença e regressões históricas, mas não são injetados ou expostos.
+    # As fontes legadas permanecem na base AGPL; não distribuir scripts suspensos.
+    legados = ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js')
     for entry in manifest.get('web_accessible_resources', []):
-        entry['resources'] = [p for p in entry['resources'] if p not in ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js')]
+        entry['resources'] = [p for p in entry['resources'] if p not in legados]
+    for rel in legados:
+        if any(rel in entry.get('js', []) for entry in manifest['content_scripts']):
+            raise ValueError(f'Script suspenso ainda referenciado: {rel}')
+        (out / rel).unlink()
+
+
+def corrigir_locale_moment(out):
+    # Inicializa a configuração municipal uma vez por instância do locale;
+    # não apaga avisos globais e não redefine um locale já existente.
+    patch(out, 'js/sei-functions-pro.js',
+          "function setMomentPtBr() {\n    moment.defineLocale('pt-br', {",
+          "function setMomentPtBr() {\n    if (setMomentPtBr.localePro && moment.localeData('pt-br') === setMomentPtBr.localePro) {\n        moment.locale('pt-br');\n        return;\n    }\n    setMomentPtBr.localePro = (moment.locales().includes('pt-br') ? moment.updateLocale : moment.defineLocale)('pt-br', {")
 
 
 def install_current_overlays(destination):
@@ -2193,6 +2206,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     if atualizado:
         install_updates(out, m)
         suspender_atividades_legadas(out, m)
+        corrigir_locale_moment(out)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
@@ -2201,8 +2215,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.17'
-        m['version_name'] = '1.5.5 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.18'
+        m['version_name'] = '1.5.6 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2232,12 +2246,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.5 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.6 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.5\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.6\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'
