@@ -6,7 +6,7 @@
 <header class="top"><div class="wrap nav"><a class="brand" href="./">SEIRIO</a><a class="back" href="./">← Voltar para a central de downloads</a></div></header>
 <main class="wrap"><article class="card">
 <h1>Política de Privacidade — SEIRIO</h1>
-<p class="meta"><strong>Vigência e última atualização:</strong> <time datetime="2026-12-07">07/12/2026</time> (Brasília) · <strong>Edições cobertas:</strong> SEIRIO Plus (SEI.RIO Essencial 1.5.4 / manifesto 3.9.5.16) e SEIRIO Login (Acesso Legível 1.3.3)</p>
+<p class="meta"><strong>Vigência e última atualização:</strong> <time datetime="2026-12-07">07/12/2026</time> (Brasília) · <strong>Edições cobertas:</strong> SEIRIO Plus (SEI.RIO Essencial 1.5.5 / manifesto 3.9.5.17) e SEIRIO Login (Acesso Legível 1.3.3)</p>
 <p>O projeto <strong>SEIRIO</strong> distribui extensões independentes, gratuitas e de código aberto (<strong>GNU AGPL-3.0</strong>) para o uso exclusivo do sistema <strong>SEI.Rio</strong> da Prefeitura da Cidade do Rio de Janeiro (<code>https://prefeitura.sei.rio</code>). Esta política segue a Lei nº 13.709/2018 (LGPD) e os requisitos de transparência da Chrome Web Store.</p>
 
 <h2>1. Compromisso de coleta zero</h2>
@@ -25,25 +25,26 @@
 <li>Não coleta, não armazena e não transmite nenhum dado.</li>
 </ul>
 
-<h2>3. SEIRIO Plus (SEI.RIO Essencial 1.5.4)</h2>
+<h2>3. SEIRIO Plus (SEI.RIO Essencial 1.5.5)</h2>
 <p>Atua exclusivamente em <code>https://prefeitura.sei.rio/*</code> e declara apenas as permissões estritamente necessárias aos recursos ativados pelo servidor público:</p>
 <table>
 <thead><tr><th>Permissão no manifesto</th><th>Tipo</th><th>Finalidade técnica exata</th></tr></thead>
 <tbody>
-<tr><td data-label="Permissão no manifesto"><code>storage</code></td><td data-label="Tipo">Obrigatória</td><td data-label="Finalidade técnica exata">Salvar preferências de aparência (temas claro/escuro), módulos ativos, favoritos, histórico local, projetos, demandas e — caso configurado — chaves de IA e credenciais de Bases de Dados exclusivamente em <code>chrome.storage.local</code>.</td></tr>
+<tr><td data-label="Permissão no manifesto"><code>storage</code></td><td data-label="Tipo">Obrigatória</td><td data-label="Finalidade técnica exata">Salvar preferências de aparência, módulos ativos, favoritos, histórico, projetos, demandas e rascunhos. Conforme o recurso e a configuração, dados não credenciais podem permanecer localmente ou ser sincronizados pelo navegador. Chaves de IA e credenciais de Bases de Dados ficam exclusivamente em <code>chrome.storage.local</code>.</td></tr>
 <tr><td data-label="Permissão no manifesto"><code>sidePanel</code></td><td data-label="Tipo">Obrigatória</td><td data-label="Finalidade técnica exata">Exibir o painel lateral nativo do Chrome (Favoritos, Histórico, Projetos, Demandas e Assistente de IA).</td></tr>
 <tr><td data-label="Permissão no manifesto"><code>alarms</code></td><td data-label="Tipo">Obrigatória</td><td data-label="Finalidade técnica exata">Agendar verificações locais periódicas e rotinas configuradas pelo usuário no painel lateral.</td></tr>
 <tr><td data-label="Permissão no manifesto"><code>notifications</code></td><td data-label="Tipo">Opcional (sob clique)</td><td data-label="Finalidade técnica exata">Notificar localmente quando um processo é atribuído ao usuário (Aviso de Atribuição) ou quando uma rotina agendada termina.</td></tr>
 <tr><td data-label="Permissão no manifesto"><code>idle</code></td><td data-label="Tipo">Opcional (sob clique)</td><td data-label="Finalidade técnica exata">Usada exclusivamente pelo <strong>Aviso de Atribuição</strong> (<code>aviso-atribuicao</code>) para verificar se o computador está ativo antes de recarregar a lista de processos.</td></tr>
 <tr><td data-label="Permissão no manifesto"><code>downloads</code></td><td data-label="Tipo">Opcional (sob clique)</td><td data-label="Finalidade técnica exata">Gravar na pasta Downloads PDFs editados/exportados localmente ou anexos baixados por solicitação expressa do usuário.</td></tr>
-<tr><td data-label="Permissão no manifesto">Origens opcionais (<code>https://*/*</code>, <code>localhost</code>)</td><td data-label="Tipo">Opcional (sob clique)</td><td data-label="Finalidade técnica exata">Permitir que o navegador consulte diretamente um provedor de IA (Gemini, OpenAI, serviço compatível) ou conector MCP/Ollama local escolhido pelo usuário.</td></tr>
+<tr><td data-label="Permissão no manifesto">Origens opcionais (<code>https://*/*</code>, <code>http://localhost/*</code>, <code>http://127.0.0.1/*</code>)</td><td data-label="Tipo">Opcional (sob clique)</td><td data-label="Finalidade técnica exata">Permitir que o navegador consulte diretamente um provedor de IA (Gemini, OpenAI, serviço compatível) ou conector MCP/Ollama local escolhido pelo usuário.</td></tr>
 </tbody>
 </table>
 
 <h3>Armazenamento local e processamento de documentos</h3>
 <ul>
-<li><strong>Chaves de API de IA e credenciais de Bases de Dados (<code>KEY_USER</code>, <code>API_KEY</code>):</strong> gravadas exclusivamente em <code>chrome.storage.local</code> (nunca em <code>chrome.storage.sync</code>, nunca em backups <code>config.json</code> exportados, nunca no console e <strong>nunca</strong> gravadas no <code>localStorage</code> da página do SEI). Credenciais legadas encontradas no <code>sync</code> ou no <code>localStorage</code> são higienizadas automaticamente — mesmo com o módulo opcional <strong>Gerenciar Atividades</strong> ativo, apenas metadados não sensíveis (<code>baseName</code>, <code>baseTipo</code>, <code>conexaoTipo</code>, <code>URL_API</code>, <code>CLIENT_ID</code>) ficam visíveis à página.</li>
+<li><strong>Chaves de API de IA e credenciais de Bases de Dados (<code>KEY_USER</code>, <code>API_KEY</code>):</strong> guardadas exclusivamente em <code>chrome.storage.local</code> (nunca em <code>chrome.storage.sync</code>, em exportações <code>config.json</code>, no console ou no <code>localStorage</code> da página do SEI). Credenciais legadas encontradas no <code>sync</code> são migradas para o armazenamento local da extensão e as entradas legadas na página são higienizadas. A integração externa legada <strong>Gerenciar Atividades</strong> e seu painel legado de Projetos estão temporariamente suspensos, sem projeção de perfis na página. Perfis e credenciais permanecem na extensão; Projetos e Demandas locais continuam disponíveis.</li>
 <li><strong>Memória local, conectores MCP e rotinas autônomas:</strong> a memória do Assistente (<code>lembrancas</code>) permanece <strong>estritamente local</strong> (<code>chrome.storage.local</code>, nunca espelhada para <code>chrome.storage.sync</code>). Chamadas a provedores de IA e conectores MCP bloqueiam redirecionamentos HTTP (<code>redirect: "error"</code>) para impedir o reenvio de tokens a terceiros. Alterar a URL (origem ou caminho) de um conector MCP na interface ou via sincronização descarta o token anterior, limpa o consentimento e rebaixa permissões <code>"sempre"</code> para <code>"aprovar"</code>; alterações materiais em rotinas autônomas revogam a execução autônoma para revisão explícita; alteração de endpoint de provedor <code>compativel</code> via sincronização não redireciona a chave local.</li>
+<li><strong>Conversas do Assistente:</strong> armazenadas em <code>chrome.storage.session</code> ou localmente conforme a configuração de histórico, acessíveis às páginas internas da extensão. A memória permanece local.</li>
 <li><strong>Zero rede externa silenciosa:</strong> o editor de imagem (Filerobot 4.2.0) desativa traduções remotas (<code>useBackendTranslations: false</code>) e a cotação do dólar só é consultada após o usuário cadastrar uma chave de IA.</li>
 <li><strong>Ferramentas de PDF e OCR:</strong> executam <strong>100% localmente</strong> no navegador via PDF.js, pdf-lib e Tesseract.js empacotados em WebAssembly — nenhum documento PDF é enviado a servidores externos. O tarjamento higieniza estruturas internas (incluindo o catálogo do documento) antes de copiar páginas preservadas e exige aprovação <em>fail-closed</em> em 4 provas independentes (<code>estrutura</code>, <code>bytes</code>, <code>geometria</code> e <code>termos</code> — incluindo cancelamento em curso, falha de extração de texto e termos fragmentados por <em>kerning</em> em tarjas manuais) antes de liberar o arquivo final.</li>
 <li><strong>Serviços externos opcionais (desligados por padrão):</strong> o Assistente de IA envia apenas o texto solicitado explicitamente pelo usuário ao provedor escolhido (OpenRouter, Gemini, OpenAI ou servidor local/compatível). As funções opcionais Legística / Link Legis (herdadas do SEI Pro) consultam <code>legis.seipro.app</code> apenas com tipo/número/ano ou termos de normas públicas, sem enviar texto de processos. <strong>Atenção institucional:</strong> antes de enviar conteúdos de processos a provedores externos de IA, observe as normas de sigilo e LGPD da Prefeitura do Rio de Janeiro.</li>
@@ -51,7 +52,7 @@
 
 <h2>4. Declarações da Chrome Web Store</h2>
 <ul>
-<li>Não vendemos nem transferimos dados de usuários a terceiros.</li>
+<li>O projeto não vende nem comercializa dados dos usuários. Nos recursos externos opcionais configurados e autorizados pelo usuário, o navegador comunica diretamente com o destino escolhido, conforme descrito acima; o projeto não possui servidor intermediário de coleta.</li>
 <li>Não utilizamos dados para publicidade, perfilamento, comercialização ou determinação de capacidade de crédito.</li>
 </ul>
 
