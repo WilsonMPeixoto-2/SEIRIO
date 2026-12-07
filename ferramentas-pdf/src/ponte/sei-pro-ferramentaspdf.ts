@@ -86,7 +86,7 @@ document.addEventListener("visibilitychange", () => {
 // ---- conversa com o mundo isolado ----
 
 window.addEventListener("message", (ev: MessageEvent) => {
-  if (ev.source !== window) return;
+  if (ev.source !== window || ev.origin !== location.origin || location.origin === "null") return;
   const m = ev.data as { __marca?: string; direcao?: string; dados?: unknown };
   if (m?.__marca !== MARCA_INTERNA) return;
 
@@ -101,7 +101,7 @@ window.addEventListener("message", (ev: MessageEvent) => {
 });
 
 function enviarAoIsolado(direcao: "resposta" | "ola", dados: unknown): void {
-  window.postMessage({ __marca: MARCA_INTERNA, direcao, dados }, location.origin !== "null" ? location.origin : "*");
+  if (location.origin !== "null") window.postMessage({ __marca: MARCA_INTERNA, direcao, dados }, location.origin);
 }
 
 function montarApresentacao(): Apresentacao {

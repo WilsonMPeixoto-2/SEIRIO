@@ -2108,6 +2108,38 @@ def suspender_atividades_legadas(out, manifest):
         (out / rel).unlink()
 
 
+
+def proteger_integracoes_editor(out):
+    """Proteção municipal do bundle legado fixado: não trocar todo o editor.
+    Ao migrar o editor para o build novo, portar as duas regras para as fontes.
+    """
+    p = out / "js/editor/pagina.js"
+    if hashlib.sha256(p.read_bytes()).hexdigest() != "5f1fae1bed8d3f2cab29e52f0213fc1277421e4ca6466c308c083a4d50eb6da8":
+        raise ValueError("Bundle fixado do editor mudou: reavaliar integrações externas")
+    s = p.read_text(encoding="utf-8")
+    s = unique(s,
+        'Pt={id:"tiny-url",globais(e){let o=c=>L(e.doc,c),t=c=>(e.fetch??e.win.fetch.bind(e.win))(c);async function r(c,p,a,d){let i=new URLSearchParams({url:c});',
+        'Pt={id:"tiny-url",globais(e){let o=c=>L(e.doc,c),t=(c,p)=>(e.fetch??e.win.fetch.bind(e.win))(c,p);async function r(c,p,a,d){try{const u=new URL(c),host=u.hostname.toLowerCase().replace(/\\.$/,"");if(!["https:","http:"].includes(u.protocol)||u.username||u.password||host==="sei.rio"||host.endsWith(".sei.rio")||[...u.searchParams.keys()].some(k=>/^(infra_hash|infra_sistema|infra_unidade_atual|id_procedimento|id_documento|token|access_token|senha|password)$/i.test(k)))return o("Links internos ou assinados n\\u00e3o podem ser enviados ao TinyURL. Use apenas endere\\u00e7os p\\u00fablicos."),!1}catch{return o("Digite um link p\\u00fablico v\\u00e1lido!"),!1}if(!e.win.confirm("O TinyURL receber\\u00e1 o endere\\u00e7o integral e o nome personalizado. Confirme que s\\u00e3o p\\u00fablicos e n\\u00e3o cont\\u00eam informa\\u00e7\\u00f5es protegidas."))return!1;let i=new URLSearchParams({url:c});')
+    s = unique(s,
+        'm=await t(`https://tinyurl.com/api-create.php?${i}`)',
+        'm=await t(`https://tinyurl.com/api-create.php?${i}`,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"})')
+    s = unique(s,
+        'function n(){let a=o;if(!a)return;let d=a.texto.value;a.geracao+=1;let i=a.geracao;if(a.previa.replaceChildren(),a.pronta=!1,a.falhou=!1,d==="")return;let m=f("img",{src:`${mr}${encodeURI(d)}`});a.previa.append(m),t(m.getAttribute("src")??"").then(b=>{o!==a||a.geracao!==i||(m.setAttribute("src",b),m.className="img-base64",a.pronta=!0)},()=>{o===a&&a.geracao===i&&(a.falhou=!0)})}',
+        'function invalidar(){let a=o;if(!a)return;a.geracao+=1;a.previa.replaceChildren();a.pronta=!1;a.falhou=!1}function n(){let a=o;if(!a)return;let d=a.texto.value;invalidar();let i=a.geracao;if(d.trim()==="")return;t(`${mr}${encodeURIComponent(d)}`).then(b=>{if(o!==a||a.geracao!==i)return;if(!/^data:image\\/png;base64,/i.test(b)){a.falhou=!0;return}a.previa.append(f("img",{src:b,class:"img-base64"}));a.pronta=!0},()=>{o===a&&a.geracao===i&&(a.falhou=!0)})}')
+    s = unique(s,
+        'i.addEventListener("input",n);let m=f("div",{id:"latexPreview"',
+        'i.addEventListener("input",invalidar);let m=f("div",{id:"latexPreview"')
+    s = unique(s,
+        'conteudo:W(j("Digite a equa\\xE7\\xE3o no formato LaTeX/Mathematics:",i),m,',
+        'conteudo:W(j("Digite a equa\\xE7\\xE3o no formato LaTeX/Mathematics:",i),f("p",{},"A f\\u00f3rmula ser\\u00e1 enviada ao CodeCogs somente ao gerar a pr\\u00e9via. N\\u00e3o inclua dados protegidos."),f("button",{type:"button",class:"spro-botao",onclick:ev=>{if(ev.isTrusted)n()}},"Gerar pr\\u00e9via externa"),m,')
+    s = unique(s,
+        's!==""&&(i.value=s,n())}function p(){}return{updatePreviewLatex:n,openDialogLatex:c,getDialogLatex:p}',
+        's!==""&&(i.value=s)}function p(){}return{updatePreviewLatex:invalidar,openDialogLatex:c,getDialogLatex:p}')
+    s = unique(s,
+        'let n=new e.Image;n.crossOrigin="anonymous",n.onload=',
+        'let n=new e.Image;n.crossOrigin="anonymous",n.referrerPolicy="no-referrer",n.onload=')
+    write(p, s)
+
 def corrigir_locale_moment(out):
     # Inicializa a configuração municipal uma vez por instância do locale;
     # não apaga avisos globais e não redefine um locale já existente.
@@ -2207,6 +2239,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         install_updates(out, m)
         suspender_atividades_legadas(out, m)
         corrigir_locale_moment(out)
+        proteger_integracoes_editor(out)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'

@@ -229,23 +229,11 @@ export function conectarAoSei(): void {
 
   definirPonte(ponte);
 
-  // Avisa às abas do SEI que a página está aberta. É o que dispara a conexão:
-  // elas escutam a mudança e abrem a porta.
-  try {
-    void chrome.storage.local.set({ [CHAVE_ABERTURA]: Date.now() });
-  } catch {
-    // Sem storage a conexão não começa sozinha, mas uma aba do SEI aberta
-    // depois desta página ainda conecta.
-  }
-
-  // E retira o aviso ao sair. Sem isto, as abas do SEI continuariam tentando
-  // abrir porta para uma página que não existe mais, a cada poucos segundos,
-  // pelo resto da sessão.
+  // Reanuncia imediatamente ao voltar do BFCache; nunca repete pedidos de escrita.
+  const anunciar = () => { try { void Promise.resolve(chrome.storage.local.set({ [CHAVE_ABERTURA]: Date.now() })).catch(() => undefined); } catch { /* contexto invalidado */ } };
+  anunciar();
+  window.addEventListener("pageshow", (ev) => { if (ev.persisted) anunciar(); });
   window.addEventListener("pagehide", () => {
-    try {
-      void chrome.storage.local.remove(CHAVE_ABERTURA);
-    } catch {
-      /* nada a fazer na saída */
-    }
+    try { void Promise.resolve(chrome.storage.local.remove(CHAVE_ABERTURA)).catch(() => undefined); } catch { /* contexto invalidado */ }
   });
 }

@@ -53,9 +53,11 @@ Os recursos abaixo ficam **desligados ou inativos** até ação explícita do us
 2. **Legística / Link Legis (opcional, herdado do SEI Pro):** quando acionado, consulta `legis.seipro.app` apenas com tipo/número/ano ou termos de norma pública. Nunca envia o texto integral do processo.
 3. **Integrações opcionais de planilhas/skills (opcional):** somente quando configuradas pelo usuário (ex.: pasta pública no GitHub para skills da equipe).
 
-### Inventário complementar em revisão (pré-submissão)
+### Integrações externas opcionais e uso seguro
 
-A inspeção estática do pacote 1.5.5 encontrou também integrações herdadas: mapa OpenStreetMap (tiles e pesquisa de endereços via Nominatim), fórmulas e editor CodeCogs (a expressão pode compor a URL da imagem), TinyURL (URL integral e, se informado, alias), consulta de normas públicas em normas.leg.br e importação de documentos/planilhas públicos em docs.google.com. Chamadas do OpenRouter incluem o referenciador de aplicação `https://seipro.app/`. A disponibilidade e os disparos de cada integração no ambiente municipal ainda exigem verificação específica. Não inserir informações pessoais, URLs assinadas do SEI ou conteúdo institucional sigiloso nessas integrações. Não há autorização para exportação de documentos ao Google. Antes da submissão, alinhar a política pública aos recursos efetivamente alcançáveis e verificar consentimento/minimização.
+Mapas OpenStreetMap enviam coordenadas dos tiles exibidos; pesquisa de endereços utiliza Nominatim. A consulta de normas públicas usa Legis e pode abrir normas.leg.br. Importar documentos/planilhas públicos pode consultar docs.google.com. Chamadas do OpenRouter incluem o referenciador de aplicação `https://seipro.app/`.
+
+A candidata 1.5.6 acrescenta proteção ao encurtador TinyURL: bloqueio de endereços internos do SEI.Rio e parâmetros de sessão/documento conhecidos, e confirmação do envio da URL integral e do alias. Na ferramenta LaTeX, nenhuma expressão é enviada ao abrir ou digitar; o envio da expressão ao CodeCogs depende do clique explícito em gerar prévia. A proteção não substitui a avaliação humana do conteúdo público: não fornecer informações pessoais, endereços assinados, tokens, nem fórmulas ou dados institucionais protegidos. Não há autorização para exportação de documentos ao Google.
 
 ---
 

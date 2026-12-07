@@ -17,11 +17,13 @@
  * atravessa entre eles — é o único caminho, já que não compartilham variáveis.
  */
 
-import { CANAL, CHAVE_ABERTURA, ehDoCanal } from "@/ponte/protocolo";
+import { CANAL, CHAVE_ABERTURA, ehDoCanal, PRAZOS, type Pedido, type Resposta } from "@/ponte/protocolo";
 
 const MARCA_INTERNA = "seipro-fpdf-interno";
 
 let porta: chrome.runtime.Port | null = null;
+let pausado = false;
+const pendentes = new Map<string, chrome.runtime.Port>();
 let intervalo: ReturnType<typeof setInterval> | null = null;
 let ouvinteStorage: ((mudancas: Record<string, chrome.storage.StorageChange>, area: string) => void) | null = null;
 
@@ -35,12 +37,14 @@ function contextoAtivo(): boolean {
 
 function encerrarConexao(): void {
   if (!porta) return;
+  const anterior = porta;
+  porta = null;
+  pendentes.clear();
   try {
-    porta.disconnect();
+    anterior.disconnect();
   } catch {
     /* já estava morta */
   }
-  porta = null;
 }
 
 function pararManutencao(): void {
@@ -79,6 +83,7 @@ function desativarPorInvalidacao(): void {
  * estava respondendo, quando o SEI estava ali o tempo todo.
  */
 function conectar(trocar = false): void {
+  if (pausado) return;
   if (!contextoAtivo()) {
     desativarPorInvalidacao();
     return;
@@ -97,13 +102,17 @@ function conectar(trocar = false): void {
       } catch {
         /* contexto invalidado */
       }
-      if (porta === p) porta = null;
+      if (porta === p) { porta = null; pendentes.clear(); }
     });
 
     // Pedido vindo da página: repassa ao mundo da página e devolve a resposta.
     p.onMessage.addListener((m: unknown) => {
-      if (!ehDoCanal(m)) return;
-      window.postMessage({ __marca: MARCA_INTERNA, direcao: "pedido", dados: m }, location.origin !== "null" ? location.origin : "*");
+      if (pausado || porta !== p || !ehDoCanal(m) || location.origin === "null") return;
+      const pedido = m as Pedido;
+      if (typeof pedido.id !== "string" || !pedido.id || !Object.prototype.hasOwnProperty.call(PRAZOS, pedido.op) || pendentes.has(pedido.id)) return;
+      pendentes.set(pedido.id, p);
+      try { window.postMessage({ __marca: MARCA_INTERNA, direcao: "pedido", dados: m }, location.origin); }
+      catch { encerrarConexao(); }
     });
 
     apresentar();
@@ -119,24 +128,23 @@ function apresentar(): void {
     desativarPorInvalidacao();
     return;
   }
-  if (!porta) return;
-  window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, location.origin !== "null" ? location.origin : "*");
+  if (pausado || !porta || location.origin === "null") return;
+  window.postMessage({ __marca: MARCA_INTERNA, direcao: "apresentar" }, location.origin);
 }
 
 // Respostas e apresentações vindas do mundo da página.
 function aoReceberMensagem(ev: MessageEvent): void {
   // Só mensagens deste próprio documento: `postMessage` entre mundos tem a
   // mesma origem, então qualquer outra origem aqui é de terceiro.
-  if (ev.source !== window) return;
+  if (pausado || ev.source !== window || ev.origin !== location.origin) return;
   const m = ev.data as { __marca?: string; direcao?: string; dados?: unknown };
   if (m?.__marca !== MARCA_INTERNA) return;
 
-  if (m.direcao === "resposta" && porta) {
-    try {
-      porta.postMessage(m.dados);
-    } catch {
-      porta = null;
-    }
+  if (m.direcao === "resposta" && porta && ehDoCanal(m.dados)) {
+    const r = m.dados as Resposta;
+    if (pendentes.get(r.id) !== porta) return;
+    if (!r.progresso) pendentes.delete(r.id);
+    try { porta.postMessage(r); } catch { encerrarConexao(); }
     return;
   }
 
@@ -144,7 +152,7 @@ function aoReceberMensagem(ev: MessageEvent): void {
     try {
       porta.postMessage(m.dados);
     } catch {
-      porta = null;
+      encerrarConexao();
     }
   }
 }
@@ -159,7 +167,7 @@ try {
         return;
       }
       // Uma página NOVA abriu: trocar a porta, não manter a antiga.
-      if (area === "local" && mudancas[CHAVE_ABERTURA]) conectar(true);
+      if (area === "local" && mudancas[CHAVE_ABERTURA]?.newValue) conectar(true);
     };
     chrome.storage.onChanged.addListener(ouvinteStorage);
   }
@@ -200,6 +208,7 @@ function iniciarManutencao(): void {
 }
 
 function aoOcultarPagina(): void {
+  pausado = true;
   pararManutencao();
   encerrarConexao();
 }
@@ -210,6 +219,7 @@ function aoMostrarPagina(ev: PageTransitionEvent): void {
     return;
   }
   if (!ev.persisted && intervalo !== null) return;
+  pausado = false;
   iniciarManutencao();
   if (porta) apresentar();
   else void tentarConectarSeHaPagina();

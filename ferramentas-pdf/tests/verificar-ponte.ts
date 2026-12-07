@@ -161,7 +161,7 @@ const isoladoLimpo = semComentarios(isolado);
 checar(
   "o mundo isolado verifica contextoAtivo, protege corrida de onDisconnect e limpa listeners/timer em invalidacao e bfcache",
   /function contextoAtivo/.test(isoladoLimpo)
-    && /if\s*\(\s*porta\s*===\s*p\s*\)\s*porta\s*=\s*null/.test(isoladoLimpo)
+    && /if\s*\(\s*porta\s*===\s*p\s*\)\s*\{\s*porta\s*=\s*null;\s*pendentes\.clear\(\)/.test(isoladoLimpo)
     && /removeListener/.test(isoladoLimpo)
     && /removeEventListener/.test(isoladoLimpo)
     && /pagehide/.test(isoladoLimpo)
@@ -502,6 +502,7 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
     desconectada: boolean;
     enviadas: unknown[];
     onDisconnect: Ouvinte[];
+    onMessage: Ouvinte[];
   }
   const portas: PortaSimulada[] = [];
   const postadas: unknown[] = [];
@@ -526,12 +527,12 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
       get id() { return contextoId; },
       lastError: undefined,
       connect: () => {
-        const p: PortaSimulada = { id: portas.length + 1, desconectada: false, enviadas: [], onDisconnect: [] };
+        const p: PortaSimulada = { id: portas.length + 1, desconectada: false, enviadas: [], onDisconnect: [], onMessage: [] };
         portas.push(p);
         return {
           disconnect: () => { p.desconectada = true; },
           postMessage: (m: unknown) => { p.enviadas.push(m); },
-          onMessage: { addListener: () => {} },
+          onMessage: { addListener: (fn: Ouvinte) => { p.onMessage.push(fn); } },
           onDisconnect: { addListener: (fn: Ouvinte) => { p.onDisconnect.push(fn); } },
         };
       },
@@ -571,13 +572,23 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
   await new Promise((r) => setTimeout(r, 0));
   checar("pageshow inicial (persisted=false) nao duplica leitura de storage", leiturasStorage === leiturasAntes);
 
+  const antigo = { canal: CANAL, id: "antigo", op: "contexto" };
+  for (const fn of portas[0].onMessage) fn(antigo);
   // Troca de porta + onDisconnect tardio da porta 1 NAO pode derrubar a porta 2.
   for (const fn of [...storageOuvintes]) fn({ [CHAVE_ABERTURA]: { newValue: 2 } }, "local");
   checar("novo aviso abre porta 2 e desconecta porta 1", portas.length === 2 && portas[0].desconectada);
   for (const fn of portas[0].onDisconnect) fn();
-  disparar(winEventos, "message", { source: mockWindow, data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
+  disparar(winEventos, "message", { source: mockWindow, origin: "https://prefeitura.sei.rio", data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
   checar("onDisconnect tardio da porta 1 nao invalida a porta 2", portas[1]?.enviadas.length === 1);
 
+  const responder = (id: string, origin = "https://prefeitura.sei.rio") => disparar(winEventos, "message", { source: mockWindow, origin, data: { __marca: "seipro-fpdf-interno", direcao: "resposta", dados: { canal: CANAL, id, carga: {} } } });
+  responder("antigo");
+  checar("resposta de pedido da porta substituída não chega à nova", portas[1].enviadas.length === 1);
+  for (const fn of portas[1].onMessage) fn({ canal: CANAL, id: "novo", op: "contexto" });
+  responder("novo", "https://terceiro.invalid");
+  checar("resposta de outra origem não chega à porta", portas[1].enviadas.length === 1);
+  responder("novo"); responder("novo");
+  checar("resposta correta é entregue uma vez", portas[1].enviadas.length === 2);
   // BFCache: pagehide pausa timer e desconecta; pageshow(persisted=true) retoma e reconecta.
   disparar(winEventos, "pagehide", { persisted: true });
   checar("pagehide limpa intervalo e desconecta porta ativa", intervalosAtivos.size === 0 && portas[1]?.desconectada === true);
@@ -686,6 +697,7 @@ console.log("\n== lista de anexos sempre atualizada quando a arvore muda externa
     for (const fn of winOuvintes.get("message") ?? []) {
       fn({
         source: mockWindow,
+        origin: "https://sei.exemplo.gov.br",
         data: {
           __marca: "seipro-fpdf-interno",
           direcao: "pedido",

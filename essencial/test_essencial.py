@@ -241,6 +241,11 @@ class TestAssembly(unittest.TestCase):
             target.write_bytes((ROOT / path).read_bytes())
             verify_build(temp, expected)
 
+    @unittest.skipUnless(ATUALIZADO, 'Protecoes municipais do editor')
+    def test_external_editor_integrations_require_intent(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_integracoes_editor.cjs')), str(ROOT / 'js/editor/pagina.js')], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
         self.assertIn('tipo:"abrirAgente"',s)
@@ -530,12 +535,21 @@ class TestBrowser(unittest.TestCase):
         for library in ('jquery-ui.min.js', 'chosen.jquery.min.js', 'jquery.maskedinput.min.js',
                         'jquery.tagsinput-revisited.js', 'jquery-table-edit.min.js'):
             self.add_library(library)
-        # Testa os validadores do código realmente empacotado, não uma cópia da regra no teste.
-        code = (ROOT / 'js' / 'sei-pro-atividades.js').read_text(encoding='utf-8')
-        validators = re.findall(r'SetEditableClass\("[^"]+",\s*\{\s*validation:\s*(function \(v\) \{ return [^{}]+; \}),', code)
-        self.assertEqual(len(validators), 7)
-        self.assertEqual(len(set(validators)), 1)
-        self.page.add_script_tag(content='window.validarAtividade = ' + validators[0] + ';')
+        # Testa os widgets que permanecem instalados e, quando presente, a regra do módulo opcional.
+        atividades = ROOT / 'js' / 'sei-pro-atividades.js'
+        if atividades.exists():
+            code = atividades.read_text(encoding='utf-8')
+            validators = re.findall(r'SetEditableClass\("[^"]+",\s*\{\s*validation:\s*(function \(v\) \{ return [^{}]+; \}),', code)
+            self.assertEqual(len(validators), 7)
+            self.assertEqual(len(set(validators)), 1)
+            self.page.add_script_tag(content='window.validarAtividade = ' + validators[0] + ';')
+        else:
+            # A integração externa foi suspensa; nenhum recurso ativo pode referir-se ao script removido.
+            manifest = (ROOT / 'manifest.json').read_text(encoding='utf-8')
+            self.assertNotIn('js/sei-pro-atividades.js', manifest)
+            self.assertNotIn('js/sei-pro-projetos.js', manifest)
+            self.assertFalse((ROOT / 'js/sei-pro-projetos.js').exists())
+            self.page.add_script_tag(content='window.validarAtividade = jQuery.isNumeric;')
         mismatch = self.page.evaluate('''() => {
             const values = [0, 10, -1, 1.5, NaN, Infinity, -Infinity, '', ' ', '42', '-4.5',
                 '1e3', '0x10', '0b10', '12abc', 'Infinity', '1,5', null, undefined, true, false,
@@ -544,6 +558,7 @@ class TestBrowser(unittest.TestCase):
                 .filter(([, a, b]) => a !== b);
         }''')
         self.assertEqual(mismatch, [])
+        self.assertEqual(self.page.evaluate("() => [0,10,-1,1.5,NaN,Infinity,-Infinity,'',' ','42','-4.5','1e3','0x10','0b10','12abc','Infinity','1,5',null,undefined,true,false,[],[42],['42'],{},new Number(42),42n,Symbol('x')].map((v,i)=>validarAtividade(v)?i:-1).filter(i=>i>=0)"), [0,1,2,3,9,10,11,12,13])
         self.page.evaluate('''() => {
             jQuery('#assunto').chosen({width:'220px'});
             jQuery('#codigo').mask('999-999');
@@ -820,6 +835,42 @@ class TestBrowser(unittest.TestCase):
         frame.evaluate('window.dispatchEvent(new Event("focus"))')
         self.page.wait_for_timeout(150)
         self.assertEqual(f.locator('#sr-tree-order-panel').count(), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'Ponte Modelo Limpo recompilada')
+    def test_modelo_limpo_nao_reaplica_nem_sobrescreve_rascunho(self):
+        url = 'https://fixture.invalid/controlador.php?acao=editor_montar&id_documento=200&id_procedimento=100'
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html', body='<div class="ck-editor__editable_inline"></div>'))
+        script = (ROOT / 'js/modelo-limpo-pagina.js').read_text(encoding='utf-8')
+        for modo in ('normal', 'editado_antes', 'editado_depois', 'outro_documento', 'pagehide', 'origem_errada', 'raiz_protegida'):
+            with self.subTest(modo=modo):
+                self.page.goto(url)
+                r = self.page.evaluate('''async ({script, modo}) => {
+                    const origin=location.origin, token='synthetic-request';
+                    let html=modo==='editado_antes'?'<p>rascunho</p>':'<p>modelo</p>', writes=0;
+                    const roots=[{rootName:'main',isAttached:()=>true}];
+                    const ed={state:'ready',model:{document:{roots,version:10}},data:{
+                      get:()=>html,parse:v=>v,stringify:v=>v,set:v=>{html=v.main;writes++;}
+                    }};
+                    window.INFRA_EDITOR_CONFIG={sei:{idProcedimento:'100'},initialData:{main:'<p>modelo</p>'},rootsAttributes:{main:{somenteLeitura:modo==='raiz_protegida'}}};
+                    document.querySelector('.ck-editor__editable_inline').ckeditorInstance=ed;
+                    const s=document.createElement('script');s.dataset.token=token;s.dataset.documento=modo==='outro_documento'?'201':'200';s.dataset.processo='100';s.textContent=script;
+                    const respostas=[];window.addEventListener('message',ev=>{if(ev.data?.op==='resposta')respostas.push(ev.data.resposta);});document.body.append(s);
+                    const m={__marca:'seipro-modelo-limpo',token,op:'preparar',secoes:{main:'<p>limpo</p>'}};
+                    const esperar=()=>new Promise(r=>setTimeout(r,50));
+                    if(modo==='origem_errada')window.dispatchEvent(new MessageEvent('message',{source:window,origin:'https://other.invalid',data:m}));
+                    else window.postMessage(m,origin);
+                    await esperar();
+                    if(modo==='editado_depois'){html='<p>alterado</p>';ed.model.document.version++;}
+                    if(modo==='pagehide')window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+                    window.postMessage({...m,op:'aplicar'},origin);await esperar();
+                    if(modo==='normal'){html='<p>revisado</p>';ed.model.document.version++;}
+                    window.postMessage({...m,op:'aplicar'},origin);await esperar();
+                    return {writes,html,pronta:respostas.some(x=>x.ok&&x.pronta),aplicada:respostas.some(x=>x.ok&&x.raizes?.includes('main'))};
+                }''', {'script':script,'modo':modo})
+                self.assertEqual(r['writes'], 1 if modo=='normal' else 0, r)
+                self.assertEqual(r['html'], {'normal':'<p>revisado</p>','editado_antes':'<p>rascunho</p>','editado_depois':'<p>alterado</p>'}.get(modo,'<p>modelo</p>'), r)
+                self.assertEqual(r['aplicada'], modo=='normal', r)
+                if modo in ('normal','editado_depois','pagehide'): self.assertTrue(r['pronta'], r)
 
     @unittest.skipUnless(ATUALIZADO, 'Locale municipal atualizado')
     def test_moment_locale_idempotente(self):

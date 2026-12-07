@@ -77,8 +77,17 @@ export class PontePainel {
     // Avisa as abas que o painel abriu (e renova, para abas que carregarem depois).
     const anunciar = () => chrome.storage.local.set({ [CHAVE_ABERTURA]: { id: this.abridor, quando: Date.now() } satisfies Abertura }).catch(() => undefined);
     await anunciar();
-    setInterval(anunciar, 60_000);
-    addEventListener("pagehide", () => void chrome.storage.local.remove(CHAVE_ABERTURA).catch(() => undefined));
+    let renovacao = setInterval(anunciar, 60_000);
+    addEventListener("pagehide", () => {
+      clearInterval(renovacao);
+      void chrome.storage.local.remove(CHAVE_ABERTURA).catch(() => undefined);
+    });
+    addEventListener("pageshow", (ev) => {
+      if (!ev.persisted) return;
+      clearInterval(renovacao);
+      void anunciar();
+      renovacao = setInterval(anunciar, 60_000);
+    });
   }
 
   aoMudar(f: () => void): void {
