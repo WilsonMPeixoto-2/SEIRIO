@@ -13,7 +13,7 @@ import { validarItem } from "../arquivo/validar";
 import { guardarConectores, listarConectores, type Conector } from "../mcp/conectores";
 import { guardarFluxos, listarFluxos, type Fluxo } from "../fluxos/modelo";
 import { aplicarDoSync, espelhar, ESPELHOS, unirNaPrimeiraVez } from "./espelho";
-import { guardarMemoria, listarMemoria, type Lembranca } from "./memoria";
+import { listarMemoria, type Lembranca } from "./memoria";
 import { guardarRegras, listarRegras, type Regra } from "./regras";
 import { guardarRotinas, listarRotinas, type Rotina } from "./rotinas";
 import { guardarColecoes, guardarSkills, listarColecoes, listarSkills, type ColecaoSkills, type SkillUsuario } from "./skills";
@@ -51,7 +51,9 @@ export async function trazerDoSync(l: ListasEspelhadas, primeira: boolean): Prom
     n.skills = await unirNaPrimeiraVez(ESPELHOS.skills, l.skills);
     n.colecoes = await unirNaPrimeiraVez(ESPELHOS.colecoes, l.colecoes);
     n.regras = await unirNaPrimeiraVez(ESPELHOS.regras, l.regras);
-    n.memoria = await unirNaPrimeiraVez(ESPELHOS.memoria, l.memoria);
+    // Memória do assistente é estritamente local: remove eventuais chaves
+    // legadas do sync sem alterar nem apagar as lembranças locais.
+    await espelhar(ESPELHOS.memoria, []);
     n.rotinas = await unirNaPrimeiraVez(ESPELHOS.rotinas, l.rotinas);
     n.conectores = await unirNaPrimeiraVez(ESPELHOS.conectores, l.conectores);
     n.fluxos = await unirNaPrimeiraVez(ESPELHOS.fluxos, l.fluxos);
@@ -59,7 +61,7 @@ export async function trazerDoSync(l: ListasEspelhadas, primeira: boolean): Prom
     n.skills = (await aplicarDoSync(ESPELHOS.skills, l.skills)).lista;
     n.colecoes = (await aplicarDoSync(ESPELHOS.colecoes, l.colecoes)).lista;
     n.regras = (await aplicarDoSync(ESPELHOS.regras, l.regras)).lista;
-    n.memoria = (await aplicarDoSync(ESPELHOS.memoria, l.memoria)).lista;
+    await espelhar(ESPELHOS.memoria, []);
     n.rotinas = (await aplicarDoSync(ESPELHOS.rotinas, l.rotinas)).lista;
     n.conectores = (await aplicarDoSync(ESPELHOS.conectores, l.conectores)).lista;
     n.fluxos = (await aplicarDoSync(ESPELHOS.fluxos, l.fluxos)).lista;
@@ -69,7 +71,6 @@ export async function trazerDoSync(l: ListasEspelhadas, primeira: boolean): Prom
     guardarSkills(n.skills),
     guardarColecoes(n.colecoes),
     guardarRegras(n.regras),
-    guardarMemoria(n.memoria),
     guardarRotinas(n.rotinas),
     guardarConectores(n.conectores),
     guardarFluxos(n.fluxos),
@@ -100,7 +101,7 @@ export async function espelharListas(l: ListasEspelhadas): Promise<void> {
   await espelhar(ESPELHOS.skills, l.skills);
   await espelhar(ESPELHOS.colecoes, l.colecoes);
   await espelhar(ESPELHOS.regras, l.regras);
-  await espelhar(ESPELHOS.memoria, l.memoria);
+  await espelhar(ESPELHOS.memoria, []);
   await espelhar(ESPELHOS.rotinas, l.rotinas);
   await espelhar(ESPELHOS.conectores, l.conectores);
   await espelhar(ESPELHOS.fluxos, l.fluxos);

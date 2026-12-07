@@ -281,7 +281,9 @@ async function lerParametrosUpload(): Promise<{
 async function listarDocumentos(): Promise<
   { id: string; nome: string; numero?: string; nativo: boolean; baixavel: boolean }[]
 > {
-  const docs = await lerDocumentosDaArvore();
+  // Sempre lê a árvore atualizada no SEI: documentos podem ter sido incluídos
+  // ou cancelados fora desta extensão (na própria aba do SEI ou por outra pessoa).
+  const docs = await lerDocumentosDaArvore(true);
   return docs
     .filter((d) => !d.cancelado)
     .map((d) => ({
@@ -294,15 +296,21 @@ async function listarDocumentos(): Promise<
     }));
 }
 
-/** Cache por processo: a árvore não muda no meio de uma escolha de documentos. */
+/**
+ * Cache curto apenas para o download imediato de anexos após uma listagem:
+ * `listarDocumentos()` força nova leitura da árvore a cada consulta, evitando
+ * exibir listas desatualizadas quando o processo recebe novos documentos.
+ */
 let cacheDocumentos: { idProcedimento: string; docs: DocumentoDaArvore[] } | null = null;
 
-async function lerDocumentosDaArvore(): Promise<DocumentoDaArvore[]> {
+async function lerDocumentosDaArvore(forcarAtualizacao = false): Promise<DocumentoDaArvore[]> {
   const processo = processoAberto();
   if (!processo) throw new ErroSei("SEI_SEM_PROCESSO");
   const { idProcedimento } = processo;
 
-  if (cacheDocumentos?.idProcedimento === idProcedimento) return cacheDocumentos.docs;
+  if (!forcarAtualizacao && cacheDocumentos?.idProcedimento === idProcedimento) {
+    return cacheDocumentos.docs;
+  }
 
   const extrair = window.setDataDocs;
   if (typeof extrair !== "function") throw new ErroSei("SEI_INDISPONIVEL", "setDataDocs ausente");
@@ -466,8 +474,12 @@ async function baixarDocumento(
 ): Promise<{ nome: string; base64: string }> {
   const processo = processoAberto();
   if (!processo) throw new ErroSei("SEI_SEM_PROCESSO");
-  const docs = await lerDocumentosDaArvore();
-  const doc = docs.find((d) => String(d.id_documento) === String(id));
+  let docs = await lerDocumentosDaArvore(false);
+  let doc = docs.find((d) => String(d.id_documento) === String(id));
+  if (!doc) {
+    docs = await lerDocumentosDaArvore(true);
+    doc = docs.find((d) => String(d.id_documento) === String(id));
+  }
 
   if (!doc) throw new ErroSei("SEI_DOCUMENTO_AUSENTE", id);
   if (!doc.externo) throw new ErroSei("SEI_DOCUMENTO_NATO", doc.nome);
@@ -560,28 +572,28 @@ async function enviarAoProcesso(
     { type: "application/pdf" },
   );
 
-  const resultado = await enviarDocumentoExterno(
-    { idProcedimento, nome: dados.nome, arquivo, tipoDocumentoId: dados.tipoDocumentoId },
-    {
-      buscar: (url, init) => fetch(noControlador(url, processo), init),
-      postarArquivo: (url, anexo, progresso) =>
-        postarArquivo(noControlador(url, processo), anexo, progresso),
-      lerTexto,
-      htmlDaArvore: () => lerHtmlDaArvore(processo, false),
-      formatarTamanho: (b) => window.infraFormatarTamanhoBytes?.(b) ?? String(b),
-      codificadores: codificadoresDoSeiPro(),
-      config: {
-        getConfigValue: window.getConfigValue,
-        checkConfigValue: window.checkConfigValue,
+  try {
+    return await enviarDocumentoExterno(
+      { idProcedimento, nome: dados.nome, arquivo, tipoDocumentoId: dados.tipoDocumentoId },
+      {
+        buscar: (url, init) => fetch(noControlador(url, processo), init),
+        postarArquivo: (url, anexo, progresso) =>
+          postarArquivo(noControlador(url, processo), anexo, progresso),
+        lerTexto,
+        htmlDaArvore: () => lerHtmlDaArvore(processo, false),
+        formatarTamanho: (b) => window.infraFormatarTamanhoBytes?.(b) ?? String(b),
+        codificadores: codificadoresDoSeiPro(),
+        config: {
+          getConfigValue: window.getConfigValue,
+          checkConfigValue: window.checkConfigValue,
+        },
       },
-    },
-    aoProgredir,
-  );
-
-  // A árvore mudou: o cache seria devolvido sem o documento recém-incluído.
-  cacheDocumentos = null;
-
-  return resultado;
+      aoProgredir,
+    );
+  } finally {
+    // A árvore pode ter mudado mesmo em desfecho indeterminado: invalida sempre.
+    cacheDocumentos = null;
+  }
 }
 
 /**

@@ -24,6 +24,8 @@ export function mensagemDaPonte(e: unknown): string {
       return "A sessão do SEI expirou. Entre de novo no SEI e repita. O arquivo continua aqui: use Baixar para não perder o trabalho.";
     case "SEI_ENVIO_RECUSADO":
       return "O SEI recusou o envio. Confira o tamanho e a extensão aceitos pelo seu órgão.";
+    case "SEI_ENVIO_INDETERMINADO":
+      return "Não foi possível confirmar se o documento foi cadastrado no SEI. Confira a árvore do processo antes de tentar enviar novamente para evitar duplicidade. Use Baixar para preservar o arquivo.";
     case "SEI_DOCUMENTO_AUSENTE":
       return "Este documento não está mais na árvore do processo. Recarregue a página do SEI e tente de novo.";
     case "SEI_DOCUMENTO_NATO":
@@ -35,7 +37,7 @@ export function mensagemDaPonte(e: unknown): string {
     case "SEI_ENVIO_CANCELADO":
       return "Envio cancelado na escolha do tipo: o arquivo não foi incluído no processo.";
     case "SEI_TEMPO_ESGOTADO":
-      return "O SEI demorou demais para responder. Use Baixar para não perder o trabalho e tente de novo.";
+      return "O SEI demorou demais para responder. Confira a árvore do processo antes de repetir a operação para evitar duplicidade, e use Baixar para não perder o trabalho.";
     default:
       return "Não foi possível falar com o SEI. Use Baixar para não perder o trabalho.";
   }

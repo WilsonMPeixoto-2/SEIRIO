@@ -28,7 +28,7 @@
 import type { Conector, Permissao } from "../mcp/conectores";
 import type { ColecaoFluxos } from "../fluxos/colecao";
 import type { Fluxo, Ignorados } from "../fluxos/modelo";
-import { configDoSync, configParaSync } from "../painel/espelho";
+import { configDoSync, configParaSync, mesmoEndpoint, rotinaMudouMaterialmente } from "../painel/espelho";
 import type { ConversaSalva } from "../painel/historico";
 import type { Config } from "../painel/main";
 import type { Lembranca } from "../painel/memoria";
@@ -151,15 +151,6 @@ function conectorParaArquivo(c: Conector): Conector {
   return limpo({ ...c, auth });
 }
 
-/** A origem (`esquema://host:porta`) do endereço, ou `null` se não for URL. */
-function origem(url: unknown): string | null {
-  try {
-    return typeof url === "string" ? new URL(url).origin : null;
-  } catch {
-    return null;
-  }
-}
-
 const RIGOR: Record<Permissao, number> = { sempre: 0, aprovar: 1, bloqueado: 2 };
 
 /** A mais restritiva das duas (bloqueado > aprovar > sempre); valor desconhecido conta como "aprovar". */
@@ -169,30 +160,24 @@ function maisRestrita(a: Permissao, b: Permissao): Permissao {
   return RIGOR[pa] >= RIGOR[pb] ? pa : pb;
 }
 
-/** Os dois endereços são do mesmo servidor (URL inválida nunca é). */
-function mesmaOrigem(a: unknown, b: unknown): boolean {
-  const oa = origem(a);
-  return oa !== null && oa === origem(b);
-}
-
 /**
  * Remonta o conector do arquivo com o segredo que já existe aqui.
  *
  * O arquivo mora numa pasta de nuvem que outra pessoa pode editar: um
- * registro adulterado que troque o endereço do conector levaria o token
- * daqui para outro servidor na próxima chamada. Então o segredo daqui só é
- * reaproveitado quando a ORIGEM do endereço não mudou; se mudou, o conector
- * chega sem segredo e o usuário digita de novo.
+ * registro adulterado que troque o endereço ou o caminho do conector levaria o
+ * token daqui para outro servidor ou outro endpoint na próxima chamada. Então o
+ * segredo daqui só é reaproveitado quando o ENDPOINT (origem + caminho + query)
+ * não mudou; se mudou, o conector chega sem segredo e o usuário digita de novo.
  *
  * O mesmo vale para o que o conector PODE FAZER: ligá-lo, consentir que dados
  * saiam para ele e liberar ferramentas sem pedir aprovação são decisões da
- * pessoa, neste computador. Conector novo aqui, ou de outro servidor, entra
+ * pessoa, neste computador. Conector novo aqui, ou de outro endpoint, entra
  * DESLIGADO, sem consentimento e só com restrições (ferramenta bloqueada
  * continua bloqueada). Conector conhecido só pode ser desligado ou restringido
  * pelo arquivo, nunca ligado nem liberado (desligar propaga; ligar, não).
  */
 function conectorDoArquivo(vindo: Conector, localQualquer: Conector | undefined): Conector {
-  const local = localQualquer && mesmaOrigem(vindo.url, localQualquer.url) ? localQualquer : undefined;
+  const local = localQualquer && mesmoEndpoint(vindo.url, localQualquer.url) ? localQualquer : undefined;
   const auth: Conector["auth"] =
     vindo.auth?.tipo === "token"
       ? {
@@ -285,15 +270,14 @@ function doArquivo(tipo: TipoLista, dadoDeLa: unknown, local: unknown): unknown 
 /**
  * Rotina autônoma altera o SEI sozinha: quem a liga é a pessoa, neste
  * computador. A que chega do arquivo nova aqui, ou que passa a ser autônoma,
- * ou que ganha ferramenta autorizada que a daqui não tinha, entra DESLIGADA.
- * Sem ampliar nada, só fica ligada se estiver ligada aqui e lá (desligar
- * propaga; ligar, não).
+ * ou que altera materialmente prompt, skills, agenda, teto ou ferramentas
+ * autorizadas, entra DESLIGADA para revisão explícita. Sem alteração material,
+ * só fica ligada se estiver ligada aqui e lá (desligar propaga; ligar, não).
  */
 function rotinaDoArquivo(vinda: Rotina, local: Rotina | undefined): Rotina {
   if (vinda.alcance !== "autonoma") return vinda;
-  const daqui = local?.alcance === "autonoma" ? new Set(local.autorizadas ?? []) : null;
-  const amplia = daqui === null || (vinda.autorizadas ?? []).some((t) => !daqui.has(t));
-  return { ...vinda, ativa: amplia ? false : Boolean(local?.ativa && vinda.ativa) };
+  const invalida = !local || local.alcance !== "autonoma" || rotinaMudouMaterialmente(vinda, local);
+  return { ...vinda, ativa: invalida ? false : Boolean(local.ativa && vinda.ativa) };
 }
 
 const hash = (dado: unknown): string => JSON.stringify(dado);
@@ -630,9 +614,9 @@ export function mesclar(
     const regsConector = new Map((lido?.registros.conectores ?? []).map((r) => [r.id, r]));
     listas.conectores = (listas.conectores as Conector[]).map((c) => {
       const token = tokens[c.id];
-      // Só no conector do mesmo servidor do registro do arquivo: o token de lá
-      // nunca vai para um endereço que o arquivo não indicou para ele.
-      if (!token || !mesmaOrigem(c.url, (regsConector.get(c.id)?.dado as Partial<Conector> | undefined)?.url)) return c;
+      // Só no conector do mesmo endpoint do registro do arquivo: o token de lá
+      // nunca vai para outro servidor nem outro caminho/endpoint.
+      if (!token || !mesmoEndpoint(c.url, (regsConector.get(c.id)?.dado as Partial<Conector> | undefined)?.url)) return c;
       if (c.auth.tipo === "token" && !c.auth.valor) return { ...c, auth: { ...c.auth, valor: token } };
       if (c.auth.tipo === "nenhuma") {
         // Chegou pelo `storage.sync` como "sem autenticação" (lá o token não

@@ -92,6 +92,7 @@ export class ErroPonte extends Error {
       | "SEI_SEM_PERMISSAO"
       | "SEI_SESSAO_EXPIRADA"
       | "SEI_ENVIO_RECUSADO"
+      | "SEI_ENVIO_INDETERMINADO"
       | "SEI_TEMPO_ESGOTADO"
       // Falhas ao TRAZER um documento. Antes reusavam SEI_SEM_PERMISSAO, cuja
       // mensagem fala em INCLUIR documento -- e mandava o usuário conferir se o

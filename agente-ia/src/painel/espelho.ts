@@ -84,12 +84,13 @@ const regras: Espelhada<Regra> = {
 };
 
 const memoria: Espelhada<Lembranca> = {
-  // Uma chave por lembrança: trinta lembranças de 240 caracteres passam dos
-  // 8 KB de um item só.
+  // Memória do assistente é estritamente local (`chrome.storage.local`):
+  // nunca sobe para `chrome.storage.sync` para evitar que anotações operacionais
+  // saiam do equipamento via sincronização de perfil do navegador.
   prefixo: "spro_lembranca_",
   id: (l) => l.id,
-  paraSync: (l) => ({ ...l }),
-  doSync: (b) => b as unknown as Lembranca,
+  paraSync: () => null,
+  doSync: () => null,
 };
 
 const RIGOR: Record<Permissao, number> = { sempre: 0, aprovar: 1, bloqueado: 2 };
@@ -100,17 +101,46 @@ function maisRestrita(a: Permissao | undefined, b: Permissao | undefined): Permi
   return RIGOR[pa] >= RIGOR[pb] ? pa : pb;
 }
 
-function origemDe(url: unknown): string | null {
+/** Endpoint canônico (`origem + caminho sem barra final + query`), ou `null` se URL inválida. */
+export function endpointDe(url: unknown): string | null {
   try {
-    return typeof url === "string" && url.trim() ? new URL(url.trim()).origin : null;
+    if (typeof url !== "string" || !url.trim()) return null;
+    const u = new URL(url.trim());
+    const caminho = u.pathname.replace(/\/+$/, "") || "/";
+    return `${u.origin}${caminho}${u.search}`;
   } catch {
     return null;
   }
 }
 
-function mesmaOrigem(a: unknown, b: unknown): boolean {
-  const oa = origemDe(a);
-  return oa !== null && oa === origemDe(b);
+export function mesmoEndpoint(a: unknown, b: unknown): boolean {
+  const ea = endpointDe(a);
+  return ea !== null && ea === endpointDe(b);
+}
+
+function listaNormalizada(itens: readonly string[] | undefined): string {
+  return JSON.stringify([...(itens ?? [])].map((s) => s.trim()).filter(Boolean).sort());
+}
+
+/**
+ * Verdadeiro quando algum campo material da execução de uma rotina autônoma
+ * mudou em relação à versão já autorizada neste computador (prompt, skills,
+ * agenda, teto de gasto ou ampliação de ferramentas autorizadas).
+ */
+export function rotinaMudouMaterialmente(vinda: Rotina, local: Rotina): boolean {
+  if (vinda.pergunta !== local.pergunta) return true;
+  if (listaNormalizada(vinda.skills) !== listaNormalizada(local.skills)) return true;
+  if ((vinda.teto ?? 0) !== (local.teto ?? 0)) return true;
+  if (
+    vinda.frequencia !== local.frequencia ||
+    vinda.hora !== local.hora ||
+    (vinda.diaSemana ?? null) !== (local.diaSemana ?? null) ||
+    (vinda.diaMes ?? null) !== (local.diaMes ?? null)
+  ) {
+    return true;
+  }
+  const locais = new Set(local.autorizadas ?? []);
+  return (vinda.autorizadas ?? []).some((t) => !locais.has(t));
 }
 
 const rotinas: Espelhada<Rotina> = {
@@ -134,22 +164,21 @@ const rotinas: Espelhada<Rotina> = {
     }),
   doSync: (b, local) => {
     const vindo = b as unknown as Rotina;
-    // Rotina autônoma nova ou com elevação de escopo/ferramentas nunca ativa
-    // silenciosamente via storage.sync neste computador.
+    // Rotina autônoma nova ou com alteração material (prompt, skills, agenda,
+    // teto ou ampliação de ferramentas) perde a autorização autônoma ao chegar
+    // via storage.sync e exige revisão local antes de voltar a executar sozinha.
     let alcance = vindo.alcance;
     let ativa = Boolean(vindo.ativa);
     let autorizadas = vindo.alcance === "autonoma" ? vindo.autorizadas : undefined;
     if (alcance === "autonoma") {
-      if (!local || local.alcance !== "autonoma") {
+      if (!local || local.alcance !== "autonoma" || rotinaMudouMaterialmente(vindo, local)) {
         alcance = "aprovar";
         ativa = false;
         autorizadas = undefined;
       } else {
         const locais = new Set(local.autorizadas ?? []);
         const filtradas = (vindo.autorizadas ?? []).filter((t) => locais.has(t));
-        const ampliou = (vindo.autorizadas ?? []).some((t) => !locais.has(t));
         autorizadas = filtradas.length ? filtradas : undefined;
-        if (ampliou) ativa = false;
       }
     }
     return {
@@ -185,10 +214,10 @@ const conectores: Espelhada<Conector> = {
   doSync: (b, localQualquer) => {
     const vindo = b as unknown as Conector;
     // Mesmo contrato restritivo de `arquivo/envelope.ts`: segredo, consentimento
-    // e permissões locais só sobrevivem quando a ORIGEM (esquema://host:porta)
-    // do conector permanece idêntica. Conector novo ou de outra origem chega
+    // e permissões locais só sobrevivem quando o ENDPOINT (origem + caminho + query)
+    // do conector permanece idêntico. Conector novo ou com endereço alterado chega
     // desligado, sem segredo, sem consentimento e sem liberações "sempre".
-    const local = localQualquer && mesmaOrigem(vindo.url, localQualquer.url) ? localQualquer : undefined;
+    const local = localQualquer && mesmoEndpoint(vindo.url, localQualquer.url) ? localQualquer : undefined;
     const auth =
       vindo.auth?.tipo === "token"
         ? {
@@ -260,13 +289,13 @@ export function configParaSync(c: Config): Omit<Config, "chave"> {
 export function configDoSync(bruto: Record<string, unknown>, local: Config): Config {
   const vindo = bruto as Partial<Config>;
   const outroServico = Boolean(vindo.servico) && vindo.servico !== local.servico;
-  const outraOrigem =
+  const outroEndpoint =
     local.servico === "compativel" &&
     typeof vindo.url === "string" &&
     vindo.url.trim() !== "" &&
-    !mesmaOrigem(vindo.url, local.url);
+    !mesmoEndpoint(vindo.url, local.url);
   const preservar: Partial<Config> =
-    (outroServico || outraOrigem) && local.chave
+    (outroServico || outroEndpoint) && local.chave
       ? { servico: local.servico, url: local.url, modelo: local.modelo, modeloAuxiliar: local.modeloAuxiliar }
       : {};
   return { ...local, ...vindo, ...preservar, chave: local.chave };

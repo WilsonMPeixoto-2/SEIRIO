@@ -1,4 +1,5 @@
 import type { Area } from "@comum/armazenamento/area";
+import { coordenarExclusivo, type GerenteDeTravas } from "@comum/sincronia/trava";
 import { PREFIXO_CHAVE, TETO, VALIDADE_LOTE_MS } from "./modelo/constantes";
 import type { LinhaDocumento } from "./modelo/destinos";
 import type { ConfigLote } from "./modelo/lote";
@@ -122,20 +123,19 @@ function semTextoDoModelo(config: ConfigLote): ConfigLote {
 
 /**
  * Um lote em andamento por instalação (chave `docslote/lote`); `carregar` só o entrega ao mesmo host e login.
- * As escritas desta instância são enfileiradas (o read-modify-write do `marcar` não se perde). Outra aba não é
- * serializada: assume-se um único escritor por vez; o app usa `atualizadoEm` e JANELA_OUTRA_ABA_MS para avisar.
+ * Todas as operações de escrita e transferência de posse passam por coordenação exclusiva via Web Locks (entre abas)
+ * e fila por chave/área (no mesmo contexto), impedindo que duas abas assumam ou gravem simultaneamente o mesmo lote.
  */
 export class RepositorioLote {
-  private fila: Promise<unknown> = Promise.resolve();
+  private readonly trava = `seipro:${CHAVE}`;
   constructor(
     private readonly area: Area,
     private readonly agora: () => number = Date.now,
+    private readonly locks?: GerenteDeTravas | null,
   ) {}
 
   private enfileirar<T>(tarefa: () => Promise<T>): Promise<T> {
-    const r = this.fila.then(tarefa, tarefa);
-    this.fila = r.catch(() => undefined);
-    return r;
+    return coordenarExclusivo(this.area, this.trava, tarefa, this.locks);
   }
 
   private async ler(): Promise<LoteDocumentos | null> {
@@ -186,10 +186,9 @@ export class RepositorioLote {
   }
 
   /**
-   * Retomada: troca o id do lote guardado por `idNovo`, a partir do registro FRESCO, e o devolve. Outra aba que ainda
-   * execute o lote com o id antigo perde o `marcar` (false) e para antes do próximo pedido. null: o guardado não é
-   * mais `idEsperado` (outra aba o descartou ou assumiu). Entre abas a releitura e a escrita não são atômicas; o
-   * aviso de "lote recente" estreita essa janela.
+   * Retomada atômica: sob trava exclusiva entre abas, troca o id do lote guardado por `idNovo`, a partir do registro
+   * FRESCO, e o devolve. Outra aba concorrente que tente assumir o mesmo `idEsperado` aguarda a trava e recebe `null`;
+   * qualquer aba antiga ainda executando perde o `marcar` (`false`) e para antes do próximo pedido.
    */
   assumir(idEsperado: string, idNovo: string): Promise<LoteDocumentos | null> {
     return this.enfileirar(async () => {

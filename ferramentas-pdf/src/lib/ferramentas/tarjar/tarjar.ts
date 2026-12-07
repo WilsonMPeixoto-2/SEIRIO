@@ -76,8 +76,8 @@ import {
 import { criarFonteMarcador, quantidadeDeBlocos } from "./fonteMarcador";
 import type { ConteudoDeTexto } from "./textoPagina";
 import { construirTextoPagina } from "./textoPagina";
-import type { ResultadoVerificacao } from "./verificarTarja";
-import { verificarTarja } from "./verificarTarja";
+import type { LeitorDeTexto, ResultadoVerificacao } from "./verificarTarja";
+import { normalizarParaConferencia, verificarTarja } from "./verificarTarja";
 
 /** Uma área a suprimir. Coordenadas em pontos do espaço do usuário. */
 export interface RetanguloTarja {
@@ -143,9 +143,18 @@ export interface FonteDoDocumento {
   destruir?: () => Promise<void> | void;
 }
 
+export interface LeitorDeSaida {
+  lerTexto: LeitorDeTexto;
+  destruir?: () => Promise<void> | void;
+}
+
 export interface OpcoesTarja {
   tarjas: RetanguloTarja[];
   fonte: FonteDoDocumento;
+  /** Abre o PDF final para executar as provas de geometria e extração de texto. */
+  abrirLeitorDeTexto?: (bytes: Uint8Array) => Promise<LeitorDeSaida>;
+  /** Quando verdadeiro, exige que as provas de geometria e texto também rodem. */
+  exigirVerificacaoCompleta?: boolean;
   perfil?: NomePerfil;
   /** Reescrever o texto não tarjado como camada invisível. Padrão: true. */
   camadaDeTexto?: boolean;
@@ -353,6 +362,80 @@ function conferirEixo(
   }
 }
 
+/**
+ * Allowlist estrita de entradas de página necessárias para renderizar uma página
+ * preservada sem arrastar `/Annots`, `/StructParents`, `/AA`, `/B`, `/Thumb`,
+ * `/PieceInfo`, `/Metadata` ou qualquer referência a páginas tarjadas durante
+ * o `copyPages`.
+ */
+const CHAVES_SEGURAS_PAGINA_INTACTA = new Set([
+  "/Type",
+  "/Parent",
+  "/MediaBox",
+  "/CropBox",
+  "/BleedBox",
+  "/TrimBox",
+  "/ArtBox",
+  "/Rotate",
+  "/UserUnit",
+  "/Resources",
+  "/Contents",
+  "/Group",
+]);
+
+const CHAVES_MINIMAS_PAGINA_TARJADA = new Set(["/Type", "/Parent", "/MediaBox"]);
+
+function higienizarOrigemAntesDeCopiar(origem: PDFDocument, paginasTarjadas: Set<number>): void {
+  const total = origem.getPageCount();
+  for (let i = 0; i < total; i += 1) {
+    const numero = i + 1;
+    const node = origem.getPage(i).node;
+    const permitidas = paginasTarjadas.has(numero)
+      ? CHAVES_MINIMAS_PAGINA_TARJADA
+      : CHAVES_SEGURAS_PAGINA_INTACTA;
+    for (const chave of [...node.keys()]) {
+      if (!permitidas.has(chave.toString())) {
+        node.delete(chave);
+      }
+    }
+  }
+}
+
+function coletarTermosDaAreaTarjada(
+  conteudo: ConteudoDeTexto,
+  numeroDaPagina: number,
+  tarjasManuais: Caixa[],
+  todasAsTarjas: Caixa[],
+): { cobertos: string[]; preservados: string } {
+  const tp = construirTextoPagina(numeroDaPagina, conteudo);
+  const cobertos: string[] = [];
+  const partesPreservadas: string[] = [];
+  for (const item of tp.itens) {
+    const texto = item.str.trim();
+    if (!texto) continue;
+    const caixa = item.caixa;
+    if (!caixa) continue;
+    const encostaManual = tarjasManuais.some((t) => {
+      const testada = tarjaDilatada(t, item.alturaFonte);
+      conferirInvarianteDeMargem(t, testada);
+      return seIntersectam(testada, caixa);
+    });
+    if (encostaManual) {
+      if (texto.length >= 4) cobertos.push(texto);
+      continue;
+    }
+    const encostaAlguma = todasAsTarjas.some((t) => {
+      const testada = tarjaDilatada(t, item.alturaFonte);
+      conferirInvarianteDeMargem(t, testada);
+      return seIntersectam(testada, caixa);
+    });
+    if (!encostaAlguma) {
+      partesPreservadas.push(texto);
+    }
+  }
+  return { cobertos, preservados: partesPreservadas.join(" ") };
+}
+
 export async function tarjarPdf(
   entrada: { nome: string; bytes: Uint8Array; senha?: string },
   opcoes: OpcoesTarja,
@@ -360,6 +443,8 @@ export async function tarjarPdf(
   const {
     tarjas,
     fonte,
+    abrirLeitorDeTexto,
+    exigirVerificacaoCompleta = false,
     perfil = "padrao",
     camadaDeTexto = true,
     marcadorBloco = true,
@@ -391,11 +476,38 @@ export async function tarjarPdf(
     const refFonteMarcador = marcadorBloco ? criarFonteMarcador(destino) : null;
 
     const total = origem.getPageCount();
+    const paginasTarjadasSet = new Set(tarjas.map((t) => t.pagina));
+    // Captura a geometria das páginas tarjadas ANTES de higienizar a árvore de
+    // `origem`, garantindo que nenhum `/Contents`, `/Resources`, `/Annots` ou
+    // `/StructParents` das páginas tarjadas possa ser clonado por alcance ao
+    // copiar páginas preservadas.
+    const geometriaTarjadas = new Map<
+      number,
+      {
+        mb: ReturnType<ReturnType<PDFDocument["getPage"]>["getMediaBox"]>;
+        cb: ReturnType<ReturnType<PDFDocument["getPage"]>["getCropBox"]>;
+        giro: ReturnType<ReturnType<PDFDocument["getPage"]>["getRotation"]>;
+      }
+    >();
+    for (let i = 0; i < total; i += 1) {
+      const numero = i + 1;
+      if (!paginasTarjadasSet.has(numero)) continue;
+      const original = origem.getPage(i);
+      geometriaTarjadas.set(numero, {
+        mb: original.getMediaBox(),
+        cb: original.getCropBox(),
+        giro: original.getRotation(),
+      });
+    }
+    higienizarOrigemAntesDeCopiar(origem, paginasTarjadasSet);
+
     const paginasRasterizadas: number[] = [];
     const dpiEfetivoPorPagina: Record<number, number> = {};
     let paginasIntactas = 0;
     let itensDescartados = 0;
     let itensReescritos = 0;
+    const candidatosManuais: string[] = [];
+    const partesMantidas: string[] = [];
 
     aoProgredir?.(0, total);
 
@@ -406,12 +518,22 @@ export async function tarjarPdf(
 
       if (daPagina.length === 0) {
         const [copia] = await destino.copyPages(origem, [i]);
-        // `copyPages` copia por alcançabilidade, e `/Annots` é uma entrada como
-        // outra qualquer: um widget de formulário arrastaria o valor `/V` do
-        // campo, que sobrevive à raspagem do visual. Removemos sempre.
+        // Defesa em profundidade: garante a ausência de chaves de ligação mesmo
+        // que tenham sido herdadas na cópia.
         copia.node.delete(PDFName.of("Annots"));
         copia.node.delete(PDFName.of("StructParents"));
+        copia.node.delete(PDFName.of("PieceInfo"));
+        copia.node.delete(PDFName.of("AA"));
+        copia.node.delete(PDFName.of("B"));
+        copia.node.delete(PDFName.of("Thumb"));
+        copia.node.delete(PDFName.of("Metadata"));
         destino.addPage(copia);
+        if (verificar && tarjas.some((t) => !t.textoSuprimido?.trim())) {
+          const textoIntacta = await fonte.lerTexto(numero);
+          if (textoIntacta) {
+            partesMantidas.push(construirTextoPagina(numero, textoIntacta).texto);
+          }
+        }
         paginasIntactas += 1;
         aoProgredir?.(numero, total);
         continue;
@@ -426,12 +548,11 @@ export async function tarjarPdf(
       });
       conferirCancelamento(cancelado);
 
-      const original = origem.getPage(i);
-      const mb = original.getMediaBox();
-      const cb = original.getCropBox();
-      const giro = original.getRotation();
+      const geom = geometriaTarjadas.get(numero)!;
+      const { mb, cb, giro } = geom;
 
       const nova = destino.addPage();
+      nova.node.delete(PDFName.of("Annots"));
       nova.setMediaBox(mb.x, mb.y, mb.width, mb.height);
       if (cb && (cb.x !== mb.x || cb.y !== mb.y || cb.width !== mb.width || cb.height !== mb.height)) {
         nova.setCropBox(cb.x, cb.y, cb.width, cb.height);
@@ -462,20 +583,28 @@ export async function tarjarPdf(
         });
       }
 
-      if (camadaDeTexto) {
-        const conteudo = await fonte.lerTexto(numero);
-        if (conteudo) {
-          const r = escreverCamadaInvisivel({
-            pagina: nova,
-            fonteHelvetica,
-            conteudo,
-            numeroDaPagina: numero,
-            tarjas: caixas,
-          });
-          itensReescritos += r.escritos;
-          itensDescartados += r.descartados;
-          conferirEixo(raster, r.descartadosPorTarja, caixas, numero);
-        }
+      const precisaLerTexto =
+        camadaDeTexto || (verificar && daPagina.some((t) => !t.textoSuprimido?.trim()));
+      const conteudo = precisaLerTexto ? await fonte.lerTexto(numero) : null;
+
+      if (conteudo && verificar && daPagina.some((t) => !t.textoSuprimido?.trim())) {
+        const caixasManuais = daPagina.filter((t) => !t.textoSuprimido?.trim()).map((t) => t.caixa);
+        const col = coletarTermosDaAreaTarjada(conteudo, numero, caixasManuais, caixas);
+        candidatosManuais.push(...col.cobertos);
+        if (col.preservados) partesMantidas.push(col.preservados);
+      }
+
+      if (camadaDeTexto && conteudo) {
+        const r = escreverCamadaInvisivel({
+          pagina: nova,
+          fonteHelvetica,
+          conteudo,
+          numeroDaPagina: numero,
+          tarjas: caixas,
+        });
+        itensReescritos += r.escritos;
+        itensDescartados += r.descartados;
+        conferirEixo(raster, r.descartadosPorTarja, caixas, numero);
       }
 
       if (refFonteMarcador) {
@@ -509,19 +638,43 @@ export async function tarjarPdf(
 
     let verificacao: ResultadoVerificacao | null = null;
     if (verificar) {
-      const termos = tarjas
-        .map((t) => t.textoSuprimido?.trim())
-        .filter((t): t is string => Boolean(t && t.length >= 4));
-
-      verificacao = await verificarTarja(bytes, {
-        alvos: paginasRasterizadas.map((p) => ({
-          pagina: p,
-          tarjas: caixasDaPagina(tarjas, p),
-        })),
-        termos,
-        totalDePaginas: total,
-        cancelado,
+      const mantidoNormalizado = normalizarParaConferencia(partesMantidas.join("\n"));
+      const termosManuais = candidatosManuais.filter((t) => {
+        const norm = normalizarParaConferencia(t);
+        return norm.length >= 4 && !mantidoNormalizado.includes(norm);
       });
+      const termos = [
+        ...new Set([
+          ...tarjas
+            .map((t) => t.textoSuprimido?.trim())
+            .filter((t): t is string => Boolean(t && t.length >= 4)),
+          ...termosManuais,
+        ]),
+      ];
+
+      let leitorSaida: LeitorDeSaida | null = null;
+      try {
+        if (abrirLeitorDeTexto) {
+          leitorSaida = await abrirLeitorDeTexto(bytes);
+        }
+        verificacao = await verificarTarja(bytes, {
+          alvos: paginasRasterizadas.map((p) => ({
+            pagina: p,
+            tarjas: caixasDaPagina(tarjas, p),
+          })),
+          termos,
+          totalDePaginas: total,
+          lerTexto: leitorSaida?.lerTexto,
+          exigirVerificacaoCompleta,
+          cancelado,
+        });
+      } finally {
+        try {
+          await leitorSaida?.destruir?.();
+        } catch {
+          /* melhor esforço */
+        }
+      }
 
       // Reprovou: NÃO entrega. Entregar com aviso seria pior do que não ter a
       // ferramenta, porque o usuário protocola assim mesmo.

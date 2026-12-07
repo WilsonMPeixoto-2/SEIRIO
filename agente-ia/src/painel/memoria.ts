@@ -9,9 +9,10 @@
  *
  * O que NÃO entra aqui: dado de processo específico, conteúdo de documento,
  * nome de pessoa. Memória é sobre como a unidade trabalha — o resto se lê no
- * SEI, que é a fonte da verdade e muda sem avisar.
+ * SEI, que é a fonte da verdade e muda sem avisar. Permanece apenas no
+ * armazenamento local do navegador (`chrome.storage.local`), sem sincronizar
+ * automaticamente para `chrome.storage.sync`.
  */
-import { ESPELHOS, espelhar } from "./espelho";
 
 
 export interface Lembranca {
@@ -42,7 +43,6 @@ export async function listarMemoria(): Promise<Lembranca[]> {
 export async function guardarMemoria(lista: Lembranca[]): Promise<void> {
   const guardada = lista.slice(-MAX_LEMBRANCAS);
   await chrome.storage.local.set({ [CHAVE]: guardada });
-  void espelhar(ESPELHOS.memoria, guardada);
 }
 
 const normalizar = (t: string) =>

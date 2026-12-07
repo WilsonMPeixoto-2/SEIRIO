@@ -1,10 +1,28 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.2
+# SEIRIO Plus — SEI.RIO Essencial 1.5.3
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-A versão **1.5.2** (manifesto `3.9.5.14`) aprofunda a auditoria completa de acessibilidade WCAG 2.1 AA/1.4.11, ciclo de vida MV3 (bfcache e invalidação de contexto), segurança/privacidade e limpeza de artefatos sobre a base atualizada da `1.5.1`. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.2) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
+A versão **1.5.3** (manifesto `3.9.5.15`) corrige todas as falhas operacionais e de segurança identificadas na auditoria independente da `1.5.2`: vazamento de objetos internos no tarjamento de PDF (**P0**), confirmação rígida e reconciliação de envio de documentos ao SEI, atualização imediata da lista de anexos, protocolo/cancelamento do cliente MCP, concorrência atômica entre abas em operações em lote, revogação de autorizações em rotinas/conectores editados, isolamento estritamente local da memória do Assistente e eliminação integral de `KEY_USER` do `localStorage` da página. [Baixar o instalador e conferir o SHA-256](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.3) · [Central pública e privacidade](https://sei-rio-extensoes.vercel.app/) · [Estado atual e roteiro](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md)
 
-## O que mudou na 1.5.2
+## O que mudou na 1.5.3
+
+- **Tarjamento de PDF — correção crítica (P0) contra recuperação de conteúdo tarjado (`ferramentas-pdf`):**
+  - `tarjar.ts`: higieniza o documento de origem **antes** de `destino.copyPages(...)`, desacoplando `/Contents`, `/Resources` e metadados das páginas tarjadas e aplicando allowlist estrita de renderização às páginas preservadas (removendo `/Annots`, `/StructParents`, `/AA`, `/B`, `/Thumb`, `/PieceInfo`, `/Metadata` antes da cópia), eliminando o arraste de streams de páginas tarjadas por referências cruzadas (ex.: links `/Dest` ou ações `/GoTo`).
+  - `verificarTarja.ts`, `rasterizar.ts` e `ui/apps/tarjar.ts`: ativa no navegador a verificação completa de **4 provas independentes** (`estrutura`, `bytes`, `geometria` e `termos`, em modo fail-closed via `criarLeitorTextoPdfJs`), coleta automaticamente o texto coberto por tarjas desenhadas manualmente (excluindo termos repetidos no texto preservado) e veta qualquer objeto `/Type /Page` órfão ou chave proibida no PDF final.
+- **Envio de documentos ao processo e lista de anexos (`ferramentas-pdf`):**
+  - `enviarDocumento.ts`, `cliente.ts`, `ponteSei.ts`, `enviarAoProcesso.ts` e `mensagens.ts`: interpreta a URL de redirecionamento via `URLSearchParams` (independente da ordem dos parâmetros), exige HTTP `2xx`, conferência exata do `id_procedimento` de destino e `id_documento` numérico válido; separa claramente **confirmado**, **recusado** (`SEI_ENVIO_RECUSADO`), **sessão expirada** (`SEI_SESSAO_EXPIRADA`) e **resultado indeterminado** (`SEI_ENVIO_INDETERMINADO`, cobrindo HTTP `5xx`, falhas de rede, timeouts, processo divergente ou ausência de `id_documento`); reconcilia automaticamente contra a árvore do processo em casos incertos e exige conferência da árvore antes de repetir envio para evitar duplicidades.
+  - `sei-pro-ferramentaspdf.ts`: `listarDocumentos()` passa a consultar sempre a árvore atualizada do SEI (eliminando lista de anexos desatualizada por cache quando documentos entram fora da ferramenta), mantendo o cache curto apenas para o download imediato subsequente com fallback automático e invalidação em `finally`.
+- **Cliente MCP, rotinas autônomas, credenciais de conectores e memória do Assistente (`agente-ia`):**
+  - `mcp/cliente.ts`: interrompe imediatamente antes de qualquer chamada `fetch` quando `AbortSignal` já está acionado; exige correspondência exata do `id` JSON-RPC (eliminando o fallback indevido `lista[0]`); normaliza quebras `\r\n`/`\r`, comentários SSE (`: ...`), `id:`, `retry:`, `Content-Type: text/event-stream` e múltiplas linhas `data:` conforme a especificação SSE.
+  - `painel/espelho.ts` e `arquivo/envelope.ts`: qualquer alteração material em rotina autônoma recebida via sincronização ou arquivo (`pergunta`, `skills`, `teto`, `frequencia`, `hora`, `diaSemana`, `diaMes` ou ampliação de `autorizadas`) revoga a autorização autônoma e desativa a rotina para revisão explícita.
+  - `painel/mcp-ui.ts`, `painel/espelho.ts` e `arquivo/envelope.ts`: compara conectores pelo endpoint canônico completo (`origem + caminho + query`, não apenas `origin`); alterar host ou caminho/endpoint de um conector limpa o token anterior (nunca reenviando a credencial antiga ao novo endereço), zera consentimento/catálogo e rebaixa permissões `"sempre"` para `"aprovar"` (preservando apenas `"bloqueado"`). O mesmo endurecimento de endpoint aplica-se ao provedor de IA `compativel` com chave local.
+  - `painel/memoria.ts`, `painel/espelho.ts` e `painel/sincronia-listas.ts`: a memória do Assistente (`lembrancas`) permanece **estritamente local** em `chrome.storage.local`, sem espelhamento automático para `chrome.storage.sync` (com remoção automática de eventuais chaves legadas `spro_lembranca_*` do `sync`).
+- **Operações em lote — posse atômica entre abas (`sei-comum`, `processos-lote`, `documentos-lote`):**
+  - `sei-comum/src/sincronia/trava.ts` e `sei-comum/src/armazenamento/area.ts`: adiciona `coordenarExclusivo` sobre Web Locks (`navigator.locks`, com escopo compartilhado `chrome:local` entre abas e fila local isolada por instância em memória como fallback), garantindo exclusão mútua real em `assumir`, `marcar`, `gravar` e `descartar`/`apagar` nos dois repositórios de lote (impossibilitando dupla posse simultânea por duas abas).
+- **Zero credenciais no `localStorage` da página do SEI (`js/init.js` e `js/init_db.js`):**
+  - Remove integralmente `KEY_USER` (além de `API_KEY`) de `localStorage.configBasePro` e `localStorage.configBasePro_atividades` mesmo com `gerenciaratividades` ativo (projetando apenas metadados não sensíveis e higienizando eventuais chaves legadas), validado em Chromium MV3 por `test_extensao_instalada.py`.
+
+## Destaques preservados da 1.5.2
 
 - **Contraste WCAG 2.1 AA e 1.4.11 (correções em 5 camadas):**
   - `sei-comum/src/ui/base.css` e `sei-comum/src/tema/tokens.ts`: corrige `--spro-fraco` em `@media (prefers-color-scheme: dark)` (`#767e87` → `#a8b0b9`, `6,07–7,71:1`) e ajusta `--spro-aviso` (`#b45c0a` → `#9c4e04`) e `--spro-ok` (`#12805c` → `#0e7452`) no tema claro para `>= 5,00:1` em todas as 4 superfícies base.
@@ -82,9 +100,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 
 ## Fonte, licença e validação
 
-O **SEIRIO Plus 1.5.2** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **06/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1` e as correções de auditoria da `1.5.2`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus 1.5.3** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio, publicada em **07/12/2026 (Brasília)** sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1`, a auditoria WCAG/MV3 da `1.5.2` e as correções operacionais e de segurança da `1.5.3`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
-[Baixar fonte e montagem da 1.5.2](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.2/SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.2) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
+[Baixar fonte e montagem da 1.5.3](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.3/SEI_RIO_ESSENCIAL_1_5_3_FONTE_TESTES.zip) · [Código da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.3) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
@@ -98,7 +116,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_2.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_3.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado

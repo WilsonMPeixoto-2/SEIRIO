@@ -1,4 +1,5 @@
 import type { Area } from "@comum/armazenamento/area";
+import { coordenarExclusivo, type GerenteDeTravas } from "@comum/sincronia/trava";
 import { TETO } from "./modelo/constantes";
 import type { LinhaLote } from "./modelo/linhas";
 
@@ -69,28 +70,28 @@ function loteValido(v: unknown): v is LoteEmAndamento {
 
 /**
  * Um lote em andamento por `host|login`: e o que o app oferece como "Continuar de onde parou".
- * As escritas desta instancia sao enfileiradas (read-modify-write do `marcar` nao se perde). Escritores de OUTRA
- * instancia ou aba NAO sao serializados: assume-se um unico escritor por escopo; a releitura estreita essa janela,
- * mas nao a fecha.
+ * Todas as operacoes de escrita e transferencia de posse (`gravar`, `marcar`, `assumir`, `descartar`) passam por
+ * coordenacao exclusiva via Web Locks (entre abas) e fila por chave/area (no mesmo contexto), impedindo que duas abas
+ * assumam ou gravem simultaneamente o mesmo lote.
  */
 export class RepositorioLote {
   private readonly chave: string;
-  private fila: Promise<unknown> = Promise.resolve();
+  private readonly trava: string;
   constructor(
     private readonly area: Area,
     escopo: string,
     private readonly agora: () => number = Date.now,
+    private readonly locks?: GerenteDeTravas | null,
   ) {
     const i = escopo.indexOf("|");
     if (!(i > 0 && i < escopo.length - 1)) throw new Error(`escopo invalido (esperado host|login): "${escopo}"`);
     this.chave = `lote/${escopo}/atual`;
+    this.trava = `seipro:${this.chave}`;
   }
 
-  /** Encadeia sem quebrar a fila apos um erro; quem chamou ainda recebe o proprio resultado ou erro. */
+  /** Serializa read-modify-write no mesmo contexto e entre abas sem quebrar a fila apos um erro. */
   private enfileirar<T>(tarefa: () => Promise<T>): Promise<T> {
-    const r = this.fila.then(tarefa, tarefa);
-    this.fila = r.catch(() => undefined);
-    return r;
+    return coordenarExclusivo(this.area, this.trava, tarefa, this.locks);
   }
 
   gravar(l: LoteEmAndamento): Promise<void> {
@@ -125,13 +126,9 @@ export class RepositorioLote {
   }
 
   /**
-   * Retomada: troca o `id` do lote gravado (se ainda for `idEsperado`) e devolve o registro fresco. Outra aba que
-   * ainda execute o lote antigo passa a receber `false` do `marcar` e para antes do proximo POST.
-   *
-   * Nao e atomico entre abas: o `chrome.storage` nao tem compare-and-set, entao entre a releitura e a gravacao
-   * fica uma janela de milissegundos em que um `marcar` da outra aba ainda pode gravar (e postar) sobre o id
-   * antigo, ou duas abas assumirem juntas (a ultima gravacao vence). A releitura e o aviso de "lote recente" na
-   * tela estreitam essa janela; nao a eliminam.
+   * Retomada atomica: sob trava exclusiva entre abas, troca o `id` do lote gravado (se ainda for `idEsperado`) e
+   * devolve o registro fresco. Outra aba concorrente que tente assumir o mesmo `idEsperado` espera a trava e recebe
+   * `null`; qualquer aba antiga ainda executando recebe `false` no proximo `marcar` e para antes do proximo POST.
    */
   assumir(idEsperado: string, idNovo: string): Promise<LoteEmAndamento | null> {
     return this.enfileirar(async () => {

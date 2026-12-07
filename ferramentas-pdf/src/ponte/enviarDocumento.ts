@@ -378,15 +378,102 @@ export function montarHdnAnexos(
   return hdn;
 }
 
+export type DesfechoEnvio =
+  | { estado: "confirmado"; idDocumento: string }
+  | { estado: "processo_divergente"; idProcedimentoObtido: string | null }
+  | { estado: "sem_id_documento" }
+  | { estado: "nao_concluido" };
+
+function parsearUrlSei(urlFinal: string): URL | null {
+  if (!urlFinal) return null;
+  try {
+    return new URL(urlFinal, "https://sei.local/");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Interpreta a URL final do POST de documento externo sem depender da ordem
+ * dos parâmetros na query string, conferindo ação, origem, processo de destino
+ * e identificador numérico do documento cadastrado.
+ */
+export function analisarDesfechoEnvio(
+  urlFinal: string,
+  idProcedimentoEsperado?: string,
+): DesfechoEnvio {
+  const url = parsearUrlSei(urlFinal);
+  if (!url) return { estado: "nao_concluido" };
+
+  const acao = url.searchParams.get("acao");
+  const acaoOrigem = url.searchParams.get("acao_origem");
+  if (acao !== "arvore_visualizar" || acaoOrigem !== "documento_receber") {
+    return { estado: "nao_concluido" };
+  }
+
+  if (idProcedimentoEsperado) {
+    const idProc = url.searchParams.get("id_procedimento");
+    if (idProc !== String(idProcedimentoEsperado)) {
+      return { estado: "processo_divergente", idProcedimentoObtido: idProc };
+    }
+  }
+
+  const idDoc = url.searchParams.get("id_documento");
+  if (!idDoc || !/^\d+$/.test(idDoc)) {
+    return { estado: "sem_id_documento" };
+  }
+
+  return { estado: "confirmado", idDocumento: idDoc };
+}
+
 /** O envio deu certo? O SEI diz isso pela URL para onde redirecionou. */
-export function envioConcluido(urlFinal: string): boolean {
-  return urlFinal.includes("acao=arvore_visualizar&acao_origem=documento_receber");
+export function envioConcluido(urlFinal: string, idProcedimentoEsperado?: string): boolean {
+  return analisarDesfechoEnvio(urlFinal, idProcedimentoEsperado).estado === "confirmado";
 }
 
 /** Id do documento recém-criado, lido da URL final. */
 export function idDoDocumento(urlFinal: string): string | null {
-  const achado = /[?&]id_documento=(\d+)/.exec(urlFinal);
-  return achado ? achado[1] : null;
+  const idDoc = parsearUrlSei(urlFinal)?.searchParams.get("id_documento") ?? null;
+  return idDoc && /^\d+$/.test(idDoc) ? idDoc : null;
+}
+
+function urlTemAcao(urlFinal: string, acaoEsperada: string): boolean {
+  return parsearUrlSei(urlFinal)?.searchParams.get("acao") === acaoEsperada;
+}
+
+function extrairDocumentosDaArvore(htmlArvore: string): Map<string, string> {
+  const docs = new Map<string, string>();
+  const re = /new\s+infraArvoreNo\(\s*(['"])DOCUMENTO\1\s*,\s*(['"])(\d+)\2([\s\S]*?)\)\s*;/gi;
+  for (const m of htmlArvore.matchAll(re)) {
+    docs.set(m[3], m[4] ?? "");
+  }
+  return docs;
+}
+
+async function tentarReconciliarNaArvore(
+  amb: AmbienteDeEnvio,
+  arvoreAntes: string,
+  nomeDocumento: string,
+): Promise<string | null> {
+  const antes = extrairDocumentosDaArvore(arvoreAntes);
+  let arvoreDepois = "";
+  try {
+    arvoreDepois = await amb.htmlDaArvore();
+  } catch {
+    return null;
+  }
+  const depois = extrairDocumentosDaArvore(arvoreDepois);
+  const alvo = normalizar(nomeDocumento);
+  if (!alvo) return null;
+
+  const candidatos: string[] = [];
+  for (const [id, linha] of depois.entries()) {
+    if (antes.has(id)) continue;
+    if (normalizar(linha).includes(alvo)) {
+      candidatos.push(id);
+    }
+  }
+  return candidatos.length === 1 ? candidatos[0] : null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -401,6 +488,7 @@ export class ErroEnvio extends Error {
       | "SEI_SEM_PERMISSAO"
       | "SEI_SESSAO_EXPIRADA"
       | "SEI_ENVIO_RECUSADO"
+      | "SEI_ENVIO_INDETERMINADO"
       | "SEI_TIPO_INDEFINIDO",
     readonly detalhe?: string,
     /** Com `SEI_TIPO_INDEFINIDO`: os tipos oferecidos, para a página perguntar. */
@@ -459,7 +547,7 @@ export async function enviarDocumentoExterno(
 ): Promise<{ id: string }> {
   if (!pedido.idProcedimento) throw new ErroEnvio("SEI_SEM_PROCESSO");
 
-  const html = await abrirTelaDeDocumentoExterno(amb);
+  const { html, arvoreAntes } = await abrirTelaDeDocumentoExterno(amb);
   const form = lerFormularioExterno(html);
   if (!form) {
     // Sem o formulário não dá para distinguir falta de permissão de sessão
@@ -490,33 +578,87 @@ export async function enviarDocumentoExterno(
     throw new ErroEnvio("SEI_ENVIO_RECUSADO", resposta[0]?.slice(0, 120));
   }
 
+  const nomeDocumento = montarNomeDoDocumento(pedido.nome, serie.nome);
   const campos = { ...form.campos };
   preencherCampos(campos, amb.config, {
     serie,
-    nomeDocumento: montarNomeDoDocumento(pedido.nome, serie.nome),
+    nomeDocumento,
     hdnAnexos: montarHdnAnexos(resposta, form.usuario, form.unidade, amb.formatarTamanho),
   });
 
-  const final = await amb.buscar(form.acaoForm, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1" },
-    body: montarCorpoDoPost(campos, amb.codificadores),
-  });
+  let final: Response;
+  try {
+    final = await amb.buscar(form.acaoForm, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=ISO-8859-1" },
+      body: montarCorpoDoPost(campos, amb.codificadores),
+    });
+  } catch (erroRede) {
+    const reconciliado = await tentarReconciliarNaArvore(amb, arvoreAntes, nomeDocumento);
+    if (reconciliado) return { id: reconciliado };
+    throw new ErroEnvio(
+      "SEI_ENVIO_INDETERMINADO",
+      erroRede instanceof Error ? erroRede.message : "falha de rede após o envio do formulário",
+    );
+  }
 
-  if (!envioConcluido(final.url)) {
-    // A sessão expirada devolve a TELA DE LOGIN com status 200, e o formulário
-    // recusado devolve a própria tela de cadastro. Nos dois casos o SEI não
-    // redireciona para a árvore; separar um do outro evita mandar o usuário
-    // conferir a unidade quando o que houve foi a sessão cair.
-    const corpo = await amb.lerTexto(final);
+  if (!final.ok) {
+    let corpo = "";
+    try {
+      corpo = await amb.lerTexto(final);
+    } catch {
+      corpo = "";
+    }
     if (/frmLogin|sei_login/i.test(corpo) && !corpo.includes("frmDocumentoCadastro")) {
       throw new ErroEnvio("SEI_SESSAO_EXPIRADA");
     }
-    throw new ErroEnvio("SEI_ENVIO_RECUSADO", motivoDaRecusa(corpo));
+    const status = typeof final.status === "number" ? final.status : undefined;
+    if (status !== undefined && status >= 400 && status < 500 && status !== 408) {
+      throw new ErroEnvio("SEI_ENVIO_RECUSADO", motivoDaRecusa(corpo) ?? `HTTP ${status}`);
+    }
+    const reconciliado = await tentarReconciliarNaArvore(amb, arvoreAntes, nomeDocumento);
+    if (reconciliado) return { id: reconciliado };
+    throw new ErroEnvio(
+      "SEI_ENVIO_INDETERMINADO",
+      status !== undefined ? `HTTP ${status}` : "resposta HTTP sem confirmação",
+    );
   }
 
-  return { id: idDoDocumento(final.url) ?? "" };
+  const desfecho = analisarDesfechoEnvio(final.url, pedido.idProcedimento);
+  if (desfecho.estado === "confirmado") {
+    return { id: desfecho.idDocumento };
+  }
+  if (desfecho.estado === "processo_divergente") {
+    throw new ErroEnvio(
+      "SEI_ENVIO_INDETERMINADO",
+      `processo retornado (${desfecho.idProcedimentoObtido ?? "ausente"}) difere do solicitado (${pedido.idProcedimento})`,
+    );
+  }
+  if (desfecho.estado === "sem_id_documento") {
+    const reconciliado = await tentarReconciliarNaArvore(amb, arvoreAntes, nomeDocumento);
+    if (reconciliado) return { id: reconciliado };
+    throw new ErroEnvio(
+      "SEI_ENVIO_INDETERMINADO",
+      "redirecionamento sem identificador do documento cadastrado",
+    );
+  }
+
+  // A sessão expirada devolve a TELA DE LOGIN com status 200, e o formulário
+  // recusado devolve a própria tela de cadastro. Nos dois casos o SEI não
+  // redireciona para a árvore; separar um do outro evita mandar o usuário
+  // conferir a unidade quando o que houve foi a sessão cair.
+  const corpo = await amb.lerTexto(final);
+  if (/frmLogin|sei_login/i.test(corpo) && !corpo.includes("frmDocumentoCadastro")) {
+    throw new ErroEnvio("SEI_SESSAO_EXPIRADA");
+  }
+  const motivo = motivoDaRecusa(corpo);
+  if (corpo.includes("frmDocumentoCadastro") || urlTemAcao(final.url, "documento_receber") || motivo) {
+    throw new ErroEnvio("SEI_ENVIO_RECUSADO", motivo);
+  }
+  const reconciliado = await tentarReconciliarNaArvore(amb, arvoreAntes, nomeDocumento);
+  if (reconciliado) return { id: reconciliado };
+  throw new ErroEnvio("SEI_ENVIO_INDETERMINADO", "resposta inesperada após o envio do formulário");
 }
 
 /**
@@ -580,7 +722,9 @@ function temOpcaoExterno(doc: Document): {
  * que diz se o usuário tem a permissão `documento_receber`; sem ela o POST
  * volta a própria tela de escolha e o envio travaria sem dizer por quê.
  */
-async function abrirTelaDeDocumentoExterno(amb: AmbienteDeEnvio): Promise<string> {
+async function abrirTelaDeDocumentoExterno(
+  amb: AmbienteDeEnvio,
+): Promise<{ html: string; arvoreAntes: string }> {
   const arvore = await amb.htmlDaArvore();
   const entrada = acharLinkDeIncluirDocumento(arvore);
   if (!entrada) {
@@ -623,11 +767,12 @@ async function abrirTelaDeDocumentoExterno(amb: AmbienteDeEnvio): Promise<string
   }
 
   if (estado.direto) {
-    return amb.lerTexto(
+    const tela = await amb.lerTexto(
       await amb.buscar(semEntidades(estado.direto.getAttribute("href") ?? ""), {
         credentials: "same-origin",
       }),
     );
+    return { html: tela, arvoreAntes: arvore };
   }
 
   if (!estado.temExterno || !estado.formEscolha) {
@@ -638,7 +783,7 @@ async function abrirTelaDeDocumentoExterno(amb: AmbienteDeEnvio): Promise<string
   const corpo = coletarOcultos(estado.formEscolha);
   corpo.set("hdnIdSerie", "-1");
 
-  return amb.lerTexto(
+  const tela = await amb.lerTexto(
     await amb.buscar(semEntidades(estado.formEscolha.getAttribute("action") ?? ""), {
       method: "POST",
       credentials: "same-origin",
@@ -646,6 +791,7 @@ async function abrirTelaDeDocumentoExterno(amb: AmbienteDeEnvio): Promise<string
       body: corpo.toString(),
     }),
   );
+  return { html: tela, arvoreAntes: arvore };
 }
 
 /**

@@ -145,7 +145,12 @@ export function conectarAoSei(): void {
     return new Promise<T>((resolver, rejeitar) => {
       const temporizador = window.setTimeout(() => {
         pendentes.delete(id);
-        rejeitar(new ErroPonte("SEI_TEMPO_ESGOTADO", op));
+        rejeitar(
+          new ErroPonte(
+            op === "enviarAoProcesso" ? "SEI_ENVIO_INDETERMINADO" : "SEI_TEMPO_ESGOTADO",
+            op,
+          ),
+        );
       }, PRAZOS[op]);
       pendentes.set(id, {
         resolver: resolver as (v: unknown) => void,

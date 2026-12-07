@@ -299,12 +299,17 @@ for (const codigo of codigosDeDownload) {
 // A escolha do tipo: quem desiste precisa saber que NADA entrou no processo, e
 // a recusa por tipo nao pode cair na mensagem generica de "nao foi possivel
 // falar com o SEI", que manda conferir a conexao.
-for (const codigo of ["SEI_TIPO_INDEFINIDO", "SEI_ENVIO_CANCELADO"]) {
+for (const codigo of ["SEI_TIPO_INDEFINIDO", "SEI_ENVIO_CANCELADO", "SEI_ENVIO_INDETERMINADO"]) {
   checar(
     `${codigo} tem mensagem própria`,
     mensagemDaPonte({ codigo }) !== mensagemDaPonte({ codigo: "__desconhecido__" }),
   );
 }
+checar(
+  "SEI_ENVIO_INDETERMINADO orienta conferir a árvore para evitar duplicidade",
+  /árvore do processo/i.test(mensagemDaPonte({ codigo: "SEI_ENVIO_INDETERMINADO" })) &&
+    /duplicidade/i.test(mensagemDaPonte({ codigo: "SEI_ENVIO_INDETERMINADO" })),
+);
 checar(
   "o cancelamento diz que o arquivo não foi incluído",
   /não foi incluído no processo/.test(mensagemDaPonte({ codigo: "SEI_ENVIO_CANCELADO" })),
@@ -549,6 +554,121 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
       && storageOuvintes.size === 0
       && (winEventos.get("focus")?.size ?? 0) === 0
       && postadas.length === postadasAntes,
+  );
+}
+
+console.log("\n== lista de anexos sempre atualizada quando a arvore muda externamente ==");
+{
+  const { DOMParser: DOMParserLinked } = await import("linkedom");
+  const bundleGlue = buildSync({
+    entryPoints: [fileURLToPath(new URL("../src/ponte/sei-pro-ferramentaspdf.ts", import.meta.url))],
+    bundle: true,
+    write: false,
+    format: "iife",
+    target: "es2022",
+  }).outputFiles[0].text;
+
+  type Ouvinte = (...args: unknown[]) => void;
+  const winOuvintes = new Map<string, Set<Ouvinte>>();
+  const respostasPost: Array<{ direcao?: string; dados?: { id?: string; carga?: unknown; erro?: unknown } }> = [];
+  let versaoArvore = 1;
+  let requisicoesArvore = 0;
+
+  const mockWindow: Record<string, unknown> = {
+    location: {
+      href: "https://sei.exemplo.gov.br/sei/controlador.php?acao=procedimento_trabalhar&id_procedimento=99",
+      host: "sei.exemplo.gov.br",
+      origin: "https://sei.exemplo.gov.br",
+    },
+    addEventListener: (t: string, fn: Ouvinte) => {
+      if (!winOuvintes.has(t)) winOuvintes.set(t, new Set());
+      winOuvintes.get(t)!.add(fn);
+    },
+    postMessage: (m: { direcao?: string; dados?: { id?: string; carga?: unknown; erro?: unknown } }) => {
+      respostasPost.push(m);
+    },
+    setDataDocs: (html: string) => {
+      if (html.includes("DOC_2")) {
+        return [
+          { id_documento: "101", nome: "Anexo 1", externo: true, src: "controlador.php?acao=exibir_arquivo&id=101" },
+          { id_documento: "102", nome: "Anexo 2", externo: true, src: "controlador.php?acao=exibir_arquivo&id=102" },
+        ];
+      }
+      return [
+        { id_documento: "101", nome: "Anexo 1", externo: true, src: "controlador.php?acao=exibir_arquivo&id=101" },
+      ];
+    },
+  };
+  const mockIframe = {
+    getAttribute: (attr: string) =>
+      attr === "src"
+        ? "controlador.php?acao=procedimento_visualizar&id_procedimento=99&infra_hash=abc"
+        : null,
+    contentWindow: {
+      location: {
+        href: "https://sei.exemplo.gov.br/sei/controlador.php?acao=procedimento_visualizar&id_procedimento=99&infra_hash=abc",
+      },
+    },
+  };
+  const mockDocument = {
+    hidden: false,
+    addEventListener: () => {},
+    querySelector: (sel: string) => (sel === "#ifrArvore" ? mockIframe : null),
+  };
+
+  vm.runInNewContext(bundleGlue, {
+    window: mockWindow,
+    document: mockDocument,
+    location: mockWindow.location,
+    URL,
+    TextDecoder,
+    DOMParser: DOMParserLinked,
+    fetch: async () => {
+      requisicoesArvore += 1;
+      const html =
+        versaoArvore === 1
+          ? "<html><body><div class='infraArvoreNo'>DOC_1</div></body></html>"
+          : "<html><body><div class='infraArvoreNo'>DOC_1 DOC_2</div></body></html>";
+      const bytes = new TextEncoder().encode(html);
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+        arrayBuffer: async () => bytes.buffer,
+      };
+    },
+  });
+
+  async function pedirLista(id: string) {
+    const antes = respostasPost.length;
+    for (const fn of winOuvintes.get("message") ?? []) {
+      fn({
+        source: mockWindow,
+        data: {
+          __marca: "seipro-fpdf-interno",
+          direcao: "pedido",
+          dados: { canal: CANAL, id, op: "listarDocumentos" },
+        },
+      });
+    }
+    for (let i = 0; i < 20; i += 1) {
+      await new Promise((r) => setTimeout(r, 5));
+      const resp = respostasPost.slice(antes).find((m) => m.direcao === "resposta" && m.dados?.id === id);
+      if (resp) return resp.dados?.carga as Array<{ id: string; nome: string }>;
+    }
+    return [];
+  }
+
+  const primeira = await pedirLista("req-1");
+  checar("primeira consulta devolve 1 documento", primeira.length === 1 && primeira[0].id === "101", JSON.stringify(primeira));
+
+  // Outro processo/aba incluiu um segundo anexo na arvore do SEI.
+  versaoArvore = 2;
+  const segunda = await pedirLista("req-2");
+  checar(
+    "segunda consulta reconsulta a arvore e devolve os 2 documentos atualizados",
+    segunda.length === 2 && segunda[1].id === "102" && requisicoesArvore === 2,
+    `docs=${JSON.stringify(segunda)} reqs=${requisicoesArvore}`,
   );
 }
 

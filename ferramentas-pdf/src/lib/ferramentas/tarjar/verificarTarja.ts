@@ -26,7 +26,7 @@
  * Por isso `variantesDeCodificacao` existe, e por isso ela é testada.
  */
 
-import { PDFDocument, PDFRawStream, decodePDFRawStream } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "@cantoo/pdf-lib";
 
 import type { Caixa } from "./geometria";
 import { caixaDoItemDeTexto, seIntersectam } from "./geometria";
@@ -37,6 +37,7 @@ export type MotivoFalha =
   | "TEXTO_NA_AREA"
   | "TERMO_SOBREVIVEU"
   | "BYTES_SOBREVIVERAM"
+  | "OBJETO_ORFAO"
   | "SEM_TEXTO_EXTRAIVEL";
 
 export interface FalhaVerificacao {
@@ -106,38 +107,88 @@ function contemSequencia(palheiro: Uint8Array, agulha: Uint8Array): boolean {
   return false;
 }
 
+const CHAVES_PROIBIDAS_NA_PAGINA = [
+  "Annots",
+  "StructParents",
+  "PieceInfo",
+  "AA",
+  "B",
+  "Thumb",
+  "Metadata",
+] as const;
+
 /**
- * PROVA 3 — varredura dos bytes.
+ * Conferência estrutural + varredura dos bytes num único parse do PDF final.
  *
- * Independente do pdf.js e da geometria. Devolve os índices dos termos que
- * sobreviveram; o conteúdo deles não sai desta função, e nada disso pode ir
- * para telemetria.
+ * Além de procurar termos nos streams descomprimidos e dicionários, verifica
+ * que nenhum objeto `/Type /Page` órfão foi arrastado para o contexto (por
+ * exemplo, por uma anotação ou referência inter-página copiada antes da
+ * higienização) e que nenhuma página preservou `/Annots` ou `/StructParents`.
  */
-export async function varrerBytes(
+async function inspecionarPdfFinal(
   bytes: Uint8Array,
   termos: string[],
-): Promise<number[]> {
+  totalDePaginas?: number,
+): Promise<{ sobreviveram: number[]; falhasEstruturais: FalhaVerificacao[] }> {
   const uteis = termos
     .map((t, i) => ({ i, t: t.trim() }))
     .filter(({ t }) => t.length >= 4);
-  if (uteis.length === 0) return [];
 
   const variantes = uteis.map(({ i, t }) => ({ i, formas: variantesDeCodificacao(t) }));
   const encontrados = new Set<number>();
+  const falhasEstruturais: FalhaVerificacao[] = [];
 
   const doc = await PDFDocument.load(bytes, {
     updateMetadata: false,
     ignoreEncryption: true,
   });
 
+  if (typeof totalDePaginas === "number" && doc.getPageCount() !== totalDePaginas) {
+    falhasEstruturais.push({
+      pagina: null,
+      motivo: "OBJETO_ORFAO",
+      detalhe: `contagem de páginas divergente (${doc.getPageCount()} != ${totalDePaginas})`,
+    });
+  }
+
+  const paginasVivas = new Set(doc.getPages().map((p) => p.ref.toString()));
+  doc.getPages().forEach((pagina, idx) => {
+    for (const chave of CHAVES_PROIBIDAS_NA_PAGINA) {
+      const nome = PDFName.of(chave);
+      if (!pagina.node.has(nome)) continue;
+      if (chave === "Annots") {
+        const valor = pagina.node.lookup(nome);
+        if (valor instanceof PDFArray && valor.size() === 0) continue;
+      }
+      falhasEstruturais.push({
+        pagina: idx + 1,
+        motivo: "OBJETO_ORFAO",
+        detalhe: `chave proibida /${chave} sobreviveu na página ${idx + 1}`,
+      });
+    }
+  });
+
   const conferir = (dados: Uint8Array) => {
+    if (variantes.length === 0) return;
     for (const { i, formas } of variantes) {
       if (encontrados.has(i)) continue;
       if (formas.some((f) => contemSequencia(dados, f))) encontrados.add(i);
     }
   };
 
-  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (
+      obj instanceof PDFDict &&
+      obj.get(PDFName.of("Type"))?.toString() === "/Page" &&
+      !paginasVivas.has(ref.toString())
+    ) {
+      falhasEstruturais.push({
+        pagina: null,
+        motivo: "OBJETO_ORFAO",
+        detalhe: `objeto /Page órfão (${ref.toString()}) presente nos objetos indiretos`,
+      });
+    }
+
     if (obj instanceof PDFRawStream) {
       let dados: Uint8Array;
       try {
@@ -160,7 +211,26 @@ export async function varrerBytes(
   const info = doc.context.trailerInfo?.Info;
   if (info) conferir(Uint8Array.from(String(info), (c) => c.charCodeAt(0) & 0xff));
 
-  return [...encontrados];
+  return { sobreviveram: [...encontrados], falhasEstruturais };
+}
+
+/**
+ * PROVA 3 — varredura dos bytes.
+ *
+ * Independente do pdf.js e da geometria. Devolve os índices dos termos que
+ * sobreviveram; o conteúdo deles não sai desta função, e nada disso pode ir
+ * para telemetria.
+ */
+export async function varrerBytes(
+  bytes: Uint8Array,
+  termos: string[],
+): Promise<number[]> {
+  const uteis = termos
+    .map((t, i) => ({ i, t: t.trim() }))
+    .filter(({ t }) => t.length >= 4);
+  if (uteis.length === 0) return [];
+  const { sobreviveram } = await inspecionarPdfFinal(bytes, termos);
+  return sobreviveram;
 }
 
 /**
@@ -187,6 +257,8 @@ export interface OpcoesVerificacao {
   totalDePaginas: number;
   /** Ausente, as provas 1 e 2 não rodam e isso fica registrado em `provas`. */
   lerTexto?: LeitorDeTexto;
+  /** Quando verdadeiro, ausência de `lerTexto` reprova a verificação (fail-closed). */
+  exigirVerificacaoCompleta?: boolean;
   cancelado?: () => boolean;
 }
 
@@ -200,13 +272,18 @@ export async function verificarTarja(
   bytesSaida: Uint8Array,
   opcoes: OpcoesVerificacao,
 ): Promise<ResultadoVerificacao> {
-  const { alvos, termos, lerTexto } = opcoes;
+  const { alvos, termos, lerTexto, exigirVerificacaoCompleta = false } = opcoes;
   const falhas: FalhaVerificacao[] = [];
   const provas: string[] = [];
 
-  // ---- PROVA 3: bytes crus ----
-  const sobreviveram = await varrerBytes(bytesSaida, termos);
-  provas.push("bytes");
+  // ---- PROVA ESTRUTURAL + PROVA 3 (bytes crus) ----
+  const { sobreviveram, falhasEstruturais } = await inspecionarPdfFinal(
+    bytesSaida,
+    termos,
+    opcoes.totalDePaginas,
+  );
+  provas.push("estrutura", "bytes");
+  falhas.push(...falhasEstruturais);
   for (const i of sobreviveram) {
     falhas.push({
       pagina: null,
@@ -216,7 +293,13 @@ export async function verificarTarja(
   }
 
   // ---- PROVAS 1 e 2: dependem de extrair o texto da SAÍDA ----
-  if (lerTexto) {
+  if (!lerTexto && exigirVerificacaoCompleta) {
+    falhas.push({
+      pagina: null,
+      motivo: "SEM_TEXTO_EXTRAIVEL",
+      detalhe: "leitor de texto da saída indisponível para provas de geometria e termos",
+    });
+  } else if (lerTexto) {
     const porPagina = new Map<number, Caixa[]>();
     for (const alvo of alvos) {
       porPagina.set(alvo.pagina, [...(porPagina.get(alvo.pagina) ?? []), ...alvo.tarjas]);
@@ -240,7 +323,11 @@ export async function verificarTarja(
 
       // Nesta prova a margem é ZERO: aqui o teste é estrito de propósito, para
       // não herdar a mesma folga que o motor usou ao decidir o descarte.
+      // Itens compostos apenas pelo marcador de bloco U+2588 (`█`) e espaços
+      // são gerados pela própria ferramenta para sinalizar supressão e não
+      // carregam dado original.
       for (const item of tp.itens) {
+        if (!item.str || /^[\u2588\s]+$/.test(item.str)) continue;
         const caixa = item.caixa ?? caixaDoItemDeTexto(item);
         if (!caixa) continue;
         if (tarjas.some((t) => seIntersectam(t, caixa))) {
