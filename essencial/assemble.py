@@ -2098,9 +2098,54 @@ def suspender_atividades_legadas(out, manifest):
     for nome in ('getConfigValue', 'verifyConfigValue', 'checkConfigValue'):
         patch(out, 'js/sei-functions-pro.js', f'function {nome}(name) {{', f"function {nome}(name) {{\n    if (name === 'gerenciaratividades') return false;")
     patch(out, 'js/sei-pro-arvore.js', '        initAtividadesProcesso();', '        // Integração externa Atividades suspensa no SEIRIO Plus.')
-    # Arquivos legados permanecem no pacote para licença e regressões históricas, mas não são injetados ou expostos.
+    # As fontes legadas permanecem na base AGPL; não distribuir scripts suspensos.
+    legados = ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js')
     for entry in manifest.get('web_accessible_resources', []):
-        entry['resources'] = [p for p in entry['resources'] if p not in ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js')]
+        entry['resources'] = [p for p in entry['resources'] if p not in legados]
+    for rel in legados:
+        if any(rel in entry.get('js', []) for entry in manifest['content_scripts']):
+            raise ValueError(f'Script suspenso ainda referenciado: {rel}')
+        (out / rel).unlink()
+
+
+
+def proteger_integracoes_editor(out):
+    """Proteção municipal do bundle legado fixado: não trocar todo o editor.
+    Ao migrar o editor para o build novo, portar as duas regras para as fontes.
+    """
+    p = out / "js/editor/pagina.js"
+    if hashlib.sha256(p.read_bytes()).hexdigest() != "5f1fae1bed8d3f2cab29e52f0213fc1277421e4ca6466c308c083a4d50eb6da8":
+        raise ValueError("Bundle fixado do editor mudou: reavaliar integrações externas")
+    s = p.read_text(encoding="utf-8")
+    s = unique(s,
+        'Pt={id:"tiny-url",globais(e){let o=c=>L(e.doc,c),t=c=>(e.fetch??e.win.fetch.bind(e.win))(c);async function r(c,p,a,d){let i=new URLSearchParams({url:c});',
+        'Pt={id:"tiny-url",globais(e){let o=c=>L(e.doc,c),t=(c,p)=>(e.fetch??e.win.fetch.bind(e.win))(c,p);async function r(c,p,a,d){try{const u=new URL(c),host=u.hostname.toLowerCase().replace(/\\.$/,"");if(!["https:","http:"].includes(u.protocol)||u.username||u.password||host==="sei.rio"||host.endsWith(".sei.rio")||[...u.searchParams.keys()].some(k=>/^(infra_hash|infra_sistema|infra_unidade_atual|id_procedimento|id_documento|token|access_token|senha|password)$/i.test(k)))return o("Links internos ou assinados n\\u00e3o podem ser enviados ao TinyURL. Use apenas endere\\u00e7os p\\u00fablicos."),!1}catch{return o("Digite um link p\\u00fablico v\\u00e1lido!"),!1}if(!e.win.confirm("O TinyURL receber\\u00e1 o endere\\u00e7o integral e o nome personalizado. Confirme que s\\u00e3o p\\u00fablicos e n\\u00e3o cont\\u00eam informa\\u00e7\\u00f5es protegidas."))return!1;let i=new URLSearchParams({url:c});')
+    s = unique(s,
+        'm=await t(`https://tinyurl.com/api-create.php?${i}`)',
+        'm=await t(`https://tinyurl.com/api-create.php?${i}`,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"})')
+    s = unique(s,
+        'function n(){let a=o;if(!a)return;let d=a.texto.value;a.geracao+=1;let i=a.geracao;if(a.previa.replaceChildren(),a.pronta=!1,a.falhou=!1,d==="")return;let m=f("img",{src:`${mr}${encodeURI(d)}`});a.previa.append(m),t(m.getAttribute("src")??"").then(b=>{o!==a||a.geracao!==i||(m.setAttribute("src",b),m.className="img-base64",a.pronta=!0)},()=>{o===a&&a.geracao===i&&(a.falhou=!0)})}',
+        'function invalidar(){let a=o;if(!a)return;a.geracao+=1;a.previa.replaceChildren();a.pronta=!1;a.falhou=!1}function n(){let a=o;if(!a)return;let d=a.texto.value;invalidar();let i=a.geracao;if(d.trim()==="")return;t(`${mr}${encodeURIComponent(d)}`).then(b=>{if(o!==a||a.geracao!==i)return;if(!/^data:image\\/png;base64,/i.test(b)){a.falhou=!0;return}a.previa.append(f("img",{src:b,class:"img-base64"}));a.pronta=!0},()=>{o===a&&a.geracao===i&&(a.falhou=!0)})}')
+    s = unique(s,
+        'i.addEventListener("input",n);let m=f("div",{id:"latexPreview"',
+        'i.addEventListener("input",invalidar);let m=f("div",{id:"latexPreview"')
+    s = unique(s,
+        'conteudo:W(j("Digite a equa\\xE7\\xE3o no formato LaTeX/Mathematics:",i),m,',
+        'conteudo:W(j("Digite a equa\\xE7\\xE3o no formato LaTeX/Mathematics:",i),f("p",{},"A f\\u00f3rmula ser\\u00e1 enviada ao CodeCogs somente ao gerar a pr\\u00e9via. N\\u00e3o inclua dados protegidos."),f("button",{type:"button",class:"spro-botao",onclick:ev=>{if(ev.isTrusted)n()}},"Gerar pr\\u00e9via externa"),m,')
+    s = unique(s,
+        's!==""&&(i.value=s,n())}function p(){}return{updatePreviewLatex:n,openDialogLatex:c,getDialogLatex:p}',
+        's!==""&&(i.value=s)}function p(){}return{updatePreviewLatex:invalidar,openDialogLatex:c,getDialogLatex:p}')
+    s = unique(s,
+        'let n=new e.Image;n.crossOrigin="anonymous",n.onload=',
+        'let n=new e.Image;n.crossOrigin="anonymous",n.referrerPolicy="no-referrer",n.onload=')
+    write(p, s)
+
+def corrigir_locale_moment(out):
+    # Inicializa a configuração municipal uma vez por instância do locale;
+    # não apaga avisos globais e não redefine um locale já existente.
+    patch(out, 'js/sei-functions-pro.js',
+          "function setMomentPtBr() {\n    moment.defineLocale('pt-br', {",
+          "function setMomentPtBr() {\n    if (setMomentPtBr.localePro && moment.localeData('pt-br') === setMomentPtBr.localePro) {\n        moment.locale('pt-br');\n        return;\n    }\n    setMomentPtBr.localePro = (moment.locales().includes('pt-br') ? moment.updateLocale : moment.defineLocale)('pt-br', {")
 
 
 def install_current_overlays(destination):
@@ -2193,6 +2238,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     if atualizado:
         install_updates(out, m)
         suspender_atividades_legadas(out, m)
+        corrigir_locale_moment(out)
+        proteger_integracoes_editor(out)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
@@ -2201,8 +2248,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.17'
-        m['version_name'] = '1.5.5 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.18'
+        m['version_name'] = '1.5.6 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2232,12 +2279,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.5 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.6 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.5\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.6\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'

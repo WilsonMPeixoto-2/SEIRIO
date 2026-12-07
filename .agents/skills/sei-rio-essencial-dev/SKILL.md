@@ -30,7 +30,7 @@ Use this runbook whenever working on `WilsonMPeixoto-2/SEIRIO` (GitHub repo ID `
 - The validated municipal release is canonical; **never** wholesale-replace it with a new upstream `SEI-Pro/sei-pro` release.
 - Evaluate each upstream change for actual utility in SEI.Rio 5.0.5, dependencies, WCAG contrast, keyboard accessibility, interaction states, privacy, and risk — then **incorporate, adapt, reimplement, or reject**.
 - **Out of scope unless explicitly requested:** server-side PHP modules, Google Docs export / unauthorized external document transfer, upstream login styling (`init_estilo_login.js`), and unauthorized permission widening.
-- Preserve AGPL-3.0 credits/licenses and **never** bundle commercially licensed assets (e.g., Font Awesome Pro) into open-source releases (use Font Awesome Free 5.15.0 `.woff2` only).
+- Preserve AGPL-3.0 credits/licenses and **never** bundle commercially licensed assets (e.g., Font Awesome Pro) into open-source releases (use Font Awesome Free 5.15.4 `.woff2` only).
 - A failing test blocks the release; **never weaken a test** to make CI green.
 
 ## 3. Build Parity & Zero-Drift Architecture

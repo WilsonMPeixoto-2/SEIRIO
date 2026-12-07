@@ -8,11 +8,11 @@
  */
 
 import { h } from '../../sei-comum/src/ui/dom';
-import { CHAVE_PEDIDO, type Pedido } from './pedido';
+import { registrarPedido, retirarPedido, type Pedido } from './pedido';
 
 const ROTULO = 'Salvar com modelo limpo';
 const DICA =
-  'Gera o documento a partir do modelo e, ao abrir o editor, limpa a formatação herdada (estilos do Google Docs ou do editor antigo), mantendo negritos, títulos, tabelas e os estilos do órgão. Nada é salvo sem você revisar.';
+  'Gera o documento a partir do modelo e oferece a limpeza da formatação no editor de destino. Confirme antes de editar; revise e salve pelo SEI.';
 
 export function ehTelaGerar(doc: Document): boolean {
   return !!doc.getElementById('frmDocumentoCadastro') && !!doc.getElementById('optProtocoloDocumentoTextoBase') && !!doc.querySelector('button[name="btnSalvar"]');
@@ -31,8 +31,10 @@ export function montarBotoes(doc: Document): () => void {
   const opcaoModelo = doc.getElementById('optProtocoloDocumentoTextoBase') as HTMLInputElement;
   const campoModelo = doc.getElementById('txtProtocoloDocumentoTextoBase') as HTMLInputElement | null;
   const salvar = [...doc.querySelectorAll<HTMLButtonElement>('button[name="btnSalvar"]')];
+  let enviando = false;
+  let desmontado = false;
   const botoes = salvar.map((original) => {
-    const b = h('button', { type: 'button', class: 'infraButton', title: DICA, 'data-spro-modelo-limpo': '', onclick: () => acionar(original) }, ROTULO);
+    const b = h('button', { type: 'button', class: 'infraButton', title: DICA, 'data-spro-modelo-limpo': '', onclick: (ev) => { if (ev.isTrusted) void acionar(original); } }, ROTULO);
     b.style.marginLeft = '0.4em';
     original.after(b);
     return b;
@@ -65,23 +67,53 @@ export function montarBotoes(doc: Document): () => void {
       window.alert('Não foi possível identificar o processo nesta tela. Use o Salvar do SEI.');
       return;
     }
-    const pedido: Pedido = { idProcedimento, modelo, criadoEm: Date.now() };
-    await chrome.storage.local.set({ [CHAVE_PEDIDO]: pedido });
+    if (enviando) return;
+    enviando = true;
+    for (const b of botoes) b.disabled = true;
+    const pedido: Pedido = { idProcedimento, modelo, criadoEm: Date.now(), nonce: crypto.randomUUID() };
+    try {
+      if (!await registrarPedido(pedido)) throw new Error('Há outra limpeza pendente. Conclua-a antes de criar outro documento com modelo limpo.');
+    } catch (e) {
+      enviando = false;
+      for (const b of botoes) b.disabled = false;
+      window.alert(e instanceof Error ? e.message : 'Não foi possível preparar a limpeza. Use o Salvar do SEI.');
+      return;
+    }
+    if (desmontado || !original.isConnected || original.disabled || !opcaoModelo.checked || campoModelo?.value.trim() !== modelo ||
+        (doc.getElementById('optSigiloso') as HTMLInputElement | null)?.checked ||
+        (doc.getElementById('hdnIdProcedimento') as HTMLInputElement | null)?.value !== idProcedimento) {
+      await retirarPedido(pedido, false).catch(() => undefined);
+      enviando = false;
+      for (const b of botoes) b.disabled = false;
+      return;
+    }
     // Validação do SEI recusou (campo obrigatório, por exemplo) e a tela ficou: o pedido não pode sobrar
     // para um documento gerado depois sem o botão.
     let saiu = false;
     const sair = () => {
       saiu = true;
     };
-    window.addEventListener('beforeunload', sair, { once: true });
     window.addEventListener('pagehide', sair, { once: true });
-    original.click();
+    try { original.click(); } catch {
+      window.removeEventListener('pagehide', sair);
+      await retirarPedido(pedido, false).catch(() => undefined);
+      enviando = false;
+      for (const b of botoes) b.disabled = false;
+      window.alert('Não foi possível acionar o Salvar. Confira o documento antes de repetir.');
+      return;
+    }
     setTimeout(() => {
-      if (!saiu) void chrome.storage.local.remove(CHAVE_PEDIDO);
+      if (!saiu) {
+        window.removeEventListener('pagehide', sair);
+        void retirarPedido(pedido, false).catch(() => undefined);
+        enviando = false;
+        for (const b of botoes) b.disabled = false;
+      }
     }, 10_000);
   }
 
   return () => {
+    desmontado = true;
     doc.removeEventListener('click', aoMudar, true);
     doc.removeEventListener('change', aoMudar, true);
     for (const b of botoes) b.remove();

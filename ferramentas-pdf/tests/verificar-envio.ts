@@ -46,6 +46,7 @@ const {
   montarNomeDoDocumento,
   nomeParaUpload,
   enviarDocumentoExterno,
+  abrirTelaDeDocumentoExterno,
   acharLinkDeIncluirDocumento,
   paraLatin1,
   codificarLatin1,
@@ -619,6 +620,19 @@ function pedido(extra: Record<string, unknown> = {}) {
     arquivo: ARQUIVO,
     ...extra,
   } as Parameters<typeof enviarDocumentoExterno>[0];
+}
+
+/* --- consulta de limites: só abre a tela, não envia nem grava --- */
+{
+  const { amb, chamadas } = ambienteFalso((c) => {
+    if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+    if (c.metodo === "POST" && c.corpo?.includes("hdnIdSerie=-1")) return respostaFalsa(TELA_EXTERNO);
+    throw new Error("Consulta disparou operação inesperada");
+  });
+  const r = await abrirTelaDeDocumentoExterno(amb);
+  checar("consulta reutiliza escolha SEI 5 e não envia arquivo", r.html === TELA_EXTERNO && chamadas.length === 3 && !chamadas.some(c => c.metodo === "POST-arquivo" || c.url.includes("acao=documento_receber")));
+  const falha = ambienteFalso(c => c.url.includes("infra_hash=ASSINADO123") ? respostaFalsa(ESCOLHA_SEI5) : respostaFalsa(TELA_EXTERNO, "", false, 403));
+  checar("HTML de erro não é tratado como tela de upload", await abrirTelaDeDocumentoExterno(falha.amb).then(() => false, () => true));
 }
 
 /* --- caminho feliz no SEI 5 --- */

@@ -17,7 +17,7 @@ import vm from "node:vm";
 import { buildSync } from "esbuild";
 import { CANAL, CHAVE_ABERTURA, deBase64, paraBase64, type Pedido } from "@/ponte/protocolo";
 import { conectarAoSei } from "@/ponte/cliente";
-import { ponte } from "@/ui/contexto";
+import { ponte, perfilDestino } from "@/ui/contexto";
 import { mensagemDaPonte } from "@/ui/mensagens";
 import { localizarProcesso } from "@/ponte/processoAberto";
 
@@ -36,6 +36,9 @@ function checar(nome: string, condicao: boolean, detalhe?: string) {
 
 const MB = 1024 * 1024;
 
+checar("limite decimal com ponto não é multiplicado por dez", extrairParametros("Tamanho máximo: 1.5 MB")?.bytesPorArquivo === 1.5 * MB);
+checar("número ambíguo não inventa limite", extrairParametros("Tamanho máximo: 1.2,3 MB") === null);
+checar("decimal brasileiro com milhares", extrairParametros("Tamanho máximo: 1.024,5 KB")?.bytesPorArquivo === Math.round(1024.5 * 1024));
 console.log("\n== lista de extensoes aceitas ==");
 
 const comExtensoes = `
@@ -158,7 +161,7 @@ const isoladoLimpo = semComentarios(isolado);
 checar(
   "o mundo isolado verifica contextoAtivo, protege corrida de onDisconnect e limpa listeners/timer em invalidacao e bfcache",
   /function contextoAtivo/.test(isoladoLimpo)
-    && /if\s*\(\s*porta\s*===\s*p\s*\)\s*porta\s*=\s*null/.test(isoladoLimpo)
+    && /if\s*\(\s*porta\s*===\s*p\s*\)\s*\{\s*porta\s*=\s*null;\s*pendentes\.clear\(\)/.test(isoladoLimpo)
     && /removeListener/.test(isoladoLimpo)
     && /removeEventListener/.test(isoladoLimpo)
     && /pagehide/.test(isoladoLimpo)
@@ -397,6 +400,10 @@ function simularAba(idProcedimento: string | undefined, ativoEm: number) {
     onMessage: { addListener: (f: (m: unknown) => void) => mensagens.push(f) },
     onDisconnect: { addListener: (f: () => void) => desconexoes.push(f) },
     postMessage(pedido: Pedido) {
+      if (pedido.op === "parametrosUpload") {
+        mensagens.forEach((f) => f({ canal: CANAL, id: pedido.id, carga: { bytesPorArquivo: 7 * MB, extensoes: ["pdf"] } }));
+        return;
+      }
       enviados.push(pedido);
       mensagens.forEach((f) => f({ canal: CANAL, id: pedido.id, carga: { id: idProcedimento } }));
     },
@@ -414,6 +421,8 @@ const primeiro = simularAba("123", 1);
 const recente = simularAba("456", 2);
 const controle = simularAba(undefined, 3);
 checar("processo mais recente tem preferência sobre outra aba e sobre a listagem", (await ponte().contexto())?.idProcedimento === "456");
+await Promise.resolve();
+checar("a apresentação da aba apura os limites, não mantém o perfil genérico", perfilDestino().confianca === "apurado" && perfilDestino().limites.bytesPorArquivo === 7 * MB);
 await ponte().enviarAoProcesso({ nome: "anexo.pdf", bytes: new Uint8Array([37, 80, 68, 70]) });
 checar("somente o destino escolhido recebe o PDF", recente.enviados[0]?.op === "enviarAoProcesso" && primeiro.enviados.length === 0 && controle.enviados.length === 0);
 primeiro.anunciar(4);
@@ -426,6 +435,39 @@ checar("o reenvio com mudança de destino é interrompido antes de enviar",
   recusa === "SEI_PROCESSO_ALTERADO" && primeiro.enviados.length === 0 && recente.enviados.length === 1);
 primeiro.fechar();
 checar("ao fechar a aba ativa, usa outro processo aberto", (await ponte().contexto())?.idProcedimento === "456");
+
+console.log("\n== isolamento dos pedidos PDF por porta ==");
+{
+  function portaControlada(id: string, ativoEm: number) {
+    const mensagens: Array<(m: unknown) => void> = [];
+    const desconexoes: Array<() => void> = [];
+    const pedidos: Pedido[] = [];
+    const emitir = (m: unknown) => mensagens.forEach((f) => f(m));
+    const porta = {
+      name: CANAL,
+      onMessage: { addListener: (f: (m: unknown) => void) => mensagens.push(f) },
+      onDisconnect: { addListener: (f: () => void) => desconexoes.push(f) },
+      postMessage: (p: Pedido) => {
+        if (p.op === "parametrosUpload") emitir({ canal: CANAL, id: p.id, carga: { bytesPorArquivo: MB } });
+        else pedidos.push(p);
+      },
+    };
+    conexoes.forEach((f) => f(porta));
+    emitir({ canal: CANAL, tipo: "ola", origem: id, host: "https://prefeitura.sei.rio", idProcedimento: id, ativoEm });
+    return { emitir, pedidos, fechar: () => desconexoes.forEach((f) => f()) };
+  }
+  const a = portaControlada("789", 10);
+  const b = portaControlada("790", 9);
+  const leitura = ponte().listarDocumentos();
+  const id = a.pedidos.at(-1)?.id;
+  b.emitir({ canal: CANAL, id, carga: [{ id: "errado" }] });
+  a.emitir({ canal: CANAL, id, carga: [{ id: "certo" }] });
+  checar("resposta de outra porta não conclui a leitura", (await leitura)[0]?.id === "certo");
+  const envio = ponte().enviarAoProcesso({ nome: "teste.pdf", bytes: new Uint8Array([37, 80]) }).then(() => "OK", (e: { codigo: string }) => e.codigo);
+  a.fechar();
+  checar("desconexão encerra envio imediatamente como indeterminado", await envio === "SEI_ENVIO_INDETERMINADO");
+  b.fechar();
+}
 
 console.log("\n== ciclo de vida real do content script (bfcache, corrida de porta e invalidacao) ==");
 {
@@ -460,6 +502,7 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
     desconectada: boolean;
     enviadas: unknown[];
     onDisconnect: Ouvinte[];
+    onMessage: Ouvinte[];
   }
   const portas: PortaSimulada[] = [];
   const postadas: unknown[] = [];
@@ -484,12 +527,12 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
       get id() { return contextoId; },
       lastError: undefined,
       connect: () => {
-        const p: PortaSimulada = { id: portas.length + 1, desconectada: false, enviadas: [], onDisconnect: [] };
+        const p: PortaSimulada = { id: portas.length + 1, desconectada: false, enviadas: [], onDisconnect: [], onMessage: [] };
         portas.push(p);
         return {
           disconnect: () => { p.desconectada = true; },
           postMessage: (m: unknown) => { p.enviadas.push(m); },
-          onMessage: { addListener: () => {} },
+          onMessage: { addListener: (fn: Ouvinte) => { p.onMessage.push(fn); } },
           onDisconnect: { addListener: (fn: Ouvinte) => { p.onDisconnect.push(fn); } },
         };
       },
@@ -529,13 +572,23 @@ console.log("\n== ciclo de vida real do content script (bfcache, corrida de port
   await new Promise((r) => setTimeout(r, 0));
   checar("pageshow inicial (persisted=false) nao duplica leitura de storage", leiturasStorage === leiturasAntes);
 
+  const antigo = { canal: CANAL, id: "antigo", op: "contexto" };
+  for (const fn of portas[0].onMessage) fn(antigo);
   // Troca de porta + onDisconnect tardio da porta 1 NAO pode derrubar a porta 2.
   for (const fn of [...storageOuvintes]) fn({ [CHAVE_ABERTURA]: { newValue: 2 } }, "local");
   checar("novo aviso abre porta 2 e desconecta porta 1", portas.length === 2 && portas[0].desconectada);
   for (const fn of portas[0].onDisconnect) fn();
-  disparar(winEventos, "message", { source: mockWindow, data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
+  disparar(winEventos, "message", { source: mockWindow, origin: "https://prefeitura.sei.rio", data: { __marca: "seipro-fpdf-interno", direcao: "ola", dados: { ok: 1 } } });
   checar("onDisconnect tardio da porta 1 nao invalida a porta 2", portas[1]?.enviadas.length === 1);
 
+  const responder = (id: string, origin = "https://prefeitura.sei.rio") => disparar(winEventos, "message", { source: mockWindow, origin, data: { __marca: "seipro-fpdf-interno", direcao: "resposta", dados: { canal: CANAL, id, carga: {} } } });
+  responder("antigo");
+  checar("resposta de pedido da porta substituída não chega à nova", portas[1].enviadas.length === 1);
+  for (const fn of portas[1].onMessage) fn({ canal: CANAL, id: "novo", op: "contexto" });
+  responder("novo", "https://terceiro.invalid");
+  checar("resposta de outra origem não chega à porta", portas[1].enviadas.length === 1);
+  responder("novo"); responder("novo");
+  checar("resposta correta é entregue uma vez", portas[1].enviadas.length === 2);
   // BFCache: pagehide pausa timer e desconecta; pageshow(persisted=true) retoma e reconecta.
   disparar(winEventos, "pagehide", { persisted: true });
   checar("pagehide limpa intervalo e desconecta porta ativa", intervalosAtivos.size === 0 && portas[1]?.desconectada === true);
@@ -644,6 +697,7 @@ console.log("\n== lista de anexos sempre atualizada quando a arvore muda externa
     for (const fn of winOuvintes.get("message") ?? []) {
       fn({
         source: mockWindow,
+        origin: "https://sei.exemplo.gov.br",
         data: {
           __marca: "seipro-fpdf-interno",
           direcao: "pedido",

@@ -16,6 +16,8 @@ import type { PresetProtocolo } from "@/lib/ferramentas/protocolo/tipos";
 
 let atual: PonteSei = PONTE_AUSENTE;
 let perfil: PresetProtocolo = PERFIL_SEI_GENERICO;
+let pararPonte: (() => void) | undefined;
+let geracao = 0;
 const ouvintesPerfil = new Set<(p: PresetProtocolo) => void>();
 
 export function ponte(): PonteSei {
@@ -23,7 +25,9 @@ export function ponte(): PonteSei {
 }
 
 export function definirPonte(nova: PonteSei): void {
+  pararPonte?.();
   atual = nova;
+  pararPonte = nova.aoMudar(() => void atualizarPerfil());
   void atualizarPerfil();
 }
 
@@ -46,24 +50,22 @@ export function aoMudarPerfil(ouvinte: (p: PresetProtocolo) => void): () => void
  * selo de apurado seria muito pior -- gera documento recusado no protocolo.
  */
 async function atualizarPerfil(): Promise<void> {
+  const vez = ++geracao;
+  const origem = atual;
+  // Nunca exibir como apurado o limite de um contexto que acabou de mudar.
+  perfil = PERFIL_SEI_GENERICO;
+  for (const o of ouvintesPerfil) o(perfil);
+  if (!origem.disponivel()) return;
+  let novo = PERFIL_SEI_GENERICO;
   try {
-    if (!atual.disponivel()) {
-      perfil = PERFIL_SEI_GENERICO;
-    } else {
-      const [limites, contexto] = await Promise.all([
-        atual.parametrosUpload(),
-        atual.contexto(),
-      ]);
-      perfil = limites
-        ? perfilDoSei({
-            bytesPorArquivo: limites.bytesPorArquivo,
-            extensoes: limites.extensoes,
-            host: contexto?.host,
-          })
-        : PERFIL_SEI_GENERICO;
+    const [limites, contexto] = await Promise.all([origem.parametrosUpload(), origem.contexto()]);
+    if (limites && (limites.bytesPorArquivo || limites.extensoes?.length)) {
+      novo = perfilDoSei({ bytesPorArquivo: limites.bytesPorArquivo, extensoes: limites.extensoes, host: contexto?.host });
     }
   } catch {
-    perfil = PERFIL_SEI_GENERICO;
+    /* sem informação apurada */
   }
+  if (vez !== geracao || origem !== atual || !origem.disponivel()) return;
+  perfil = novo;
   for (const o of ouvintesPerfil) o(perfil);
 }
