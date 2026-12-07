@@ -63,7 +63,7 @@ def check_release(c):
     # Paginação: duas famílias de tags. Não confundir a última release global com Login.
     found = {}
     page = 1
-    while len(found) < 2:
+    while True:
         batch = gh(f"repos/{REPO}/releases?per_page=100&page={page}")
         if not batch:
             break
@@ -99,7 +99,14 @@ def check_release(c):
     for ref in ("master", "sei-rio-essencial-1-4"):
         for path in ("CREDITOS.md", "docs/LICENCA-E-FONTES.md", "docs/PRIVACIDADE_SEI_RIO.md"):
             has(get_text(ref, path), [p["version"], l["version"]], ref + "/" + path)
-    has(get_text(p["branch"], "essencial/README.md"), [p["version"], p["manifest"], p["source"]["url"]], "README técnico Plus")
+    notes = get_text(p["branch"], "essencial/README.md")
+    has(notes, [p["version"], p["manifest"], p["source"]["url"]], "README técnico Plus")
+    require(notes.splitlines()[0].endswith(p["version"]) and "quando publicada" not in notes and "disponível após aprovação e publicação" not in notes, "README técnico Plus: estado de publicação incorreto")
+    for path in ("CREDITOS.md", "docs/LICENCA-E-FONTES.md", "docs/PRIVACIDADE_SEI_RIO.md"):
+        require(get_text("master", path) == get_text(p["branch"], path), path + ": cópias vigentes divergem")
+    for ref in ("master", p["branch"], l["branch"], "publicacao-sei-rio"):
+        has(get_text(ref, "PRIVACY_POLICY.md").splitlines()[0], ["/blob/master/docs/PRIVACIDADE_SEI_RIO.md"], ref + ": aviso de política herdada")
+        has(get_text(ref, "pages/INSTALACAO.md").splitlines()[0], [PORTAL], ref + ": aviso de instalação herdada")
     has(get_text(l["branch"], "acesso-legivel/README.md"), [l["version"], p["version"]], "README técnico Login")
     has(get_text(p["branch"], "docs/continuity/README.md"), [p["version"], p["installer"]["sha256"], str(p["ci"])], "continuidade")
     has(get_text("publicacao-sei-rio", "site/README.md"), [p["version"], l["version"], p["source"]["url"]], "README portal")

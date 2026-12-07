@@ -1,3 +1,5 @@
+> **Dossiê histórico de preparação da loja.** A adequação exclusiva à Chrome Web Store está fora do escopo atual. Este documento descreve a versão indicada no seu texto, não uma aprovação de loja nem a política municipal vigente. Consulte o [catálogo publicado](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json) e a [política atual](https://sei-rio-extensoes.vercel.app/privacidade.html).
+
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
 Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.4`, manifesto `3.9.5.16`) e **SEIRIO Login** (`1.3.3`).

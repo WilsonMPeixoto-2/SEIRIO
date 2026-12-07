@@ -18,6 +18,7 @@ As releases públicas não rascunho, não pré-release do GitHub, selecionadas s
 | site/index.html, site/privacidade.html, site/README.md | publicacao-sei-rio | Versão, nomes, hashes, fonte, descrição, privacidade, CI e limitações; sem alteração visual desnecessária |
 | Domínio oficial da Vercel | produção | HTTP 200, paridade dos arquivos HTML publicados com o commit, seis cabeçalhos preservados, links de download da release atual |
 | Dossiê de loja | quando aplicável | Estado real; adequações exclusivas da Chrome Web Store estão fora do escopo atual; não afirmar aprovação |
+| Avisos em manuais e políticas herdados | todas as branches | Identificar conteúdo original/histórico e apontar para a política e instalação municipais vigentes. |
 | Links e referências novas | todos os arquivos afetados | Conferir links para tags, downloads, documentos e âncoras; documentação herdada, planos datados, snapshots e notas de versões anteriores são históricos, não devem ser renumerados |
 
 ## Procedimento obrigatório em toda mudança de versão
