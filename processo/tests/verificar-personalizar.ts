@@ -1057,7 +1057,7 @@ export async function verificarPersonalizar(): Promise<void> {
     );
     checar(
       "configFlashMenuPro chama a guarda na primeira linha",
-      /function configFlashMenuPro\(arrayLinksArvore\) \{ \n\s+if \(abrirPersonalizarMenuNovoPro\(\)\) return;/.test(fonte),
+      /function configFlashMenuPro\(arrayLinksArvore\) \{ \r?\n\s+if \(abrirPersonalizarMenuNovoPro\(\)\) return;/.test(fonte),
     );
     const rodar = (modulo: "presente" | "ausente" | "semQuadro"): { retorno: boolean; eventos: string[]; sobrou: boolean } => {
       const eventos: string[] = [];

@@ -34,7 +34,7 @@ No **Login 1.3.3**, a tag `acesso-legivel-v1.3.3` inclui `acesso-legivel/assembl
   - `SEI_RIO_ESSENCIAL_1_5_2_FONTE_TESTES.zip` (`30,72 MiB` / `32.210.622 B`): SHA-256 `be4fad1cba49911e1e3f4030997ce291f3e0afd52b5bb287e8fc494a0e63530c`
 - **SEIRIO Login 1.3.3 (PR #22, commit `d80ab786`):** validado e publicado pelo workflow [`47714488485`](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47714488485) na release [`acesso-legivel-v1.3.3`](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.3) com **13 testes Playwright MV3 no Chromium** e paridade byte a byte de `login.js` (`fcc0d03c`) e `login.css` (`cf09a38a`):
   - `SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip` (`26.125 B`): SHA-256 `5df0322ce762948f817289399706529fa77a586fe7ca893df9bb925ced030d9d`
-- **Portal Público Vercel (`publicacao-sei-rio` @ `5e429905`, deploy `dpl_9vGzoPi9AV4rxTxCM3dpVovwowfM`):** verificado ao vivo em `https://sei-rio-extensoes.vercel.app/` (`30.847 B`, SHA-256 `4d4866d364d0fc4f13bbe05e63787e1e14aed49679678701e4721bcb16a6e3d3`) e `/privacidade.html` (`10.832 B`, SHA-256 `75b4a1c87d5f3ad3c6464860e89ad70dcb5f3da796a1e05730148705b9dec640`) com HTTP 200 e todos os 6 cabeçalhos de segurança ativos.
+- **Portal Público Vercel (`publicacao-sei-rio` @ `9e40d9ae`, deploy `dpl_E8ow385gxnFToXrcco8hLgvjMkCQ`):** verificado ao vivo em `https://sei-rio-extensoes.vercel.app/` (`30.847 B`, SHA-256 `4d4866d364d0fc4f13bbe05e63787e1e14aed49679678701e4721bcb16a6e3d3`) e `/privacidade.html` (`12.266 B`, SHA-256 `e7500054e841ec4f9bfad118499f660fcf03785933cb356048446b6c37b046d8`) com HTTP 200, todos os 6 cabeçalhos de segurança ativos e layout responsivo validado em Chrome desktop/mobile.
 
 ## Evidência da revisão de 05/12/2026 (Plus 1.4.9 e Login 1.3.1)
 

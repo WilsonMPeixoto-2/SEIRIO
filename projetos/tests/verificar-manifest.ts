@@ -68,7 +68,7 @@ export async function verificarManifest(): Promise<void> {
     "sei-pro-projetos.js continua so ASCII",
     legado.every((b) => b <= 0x7f),
   );
-  const fonte = texto.match(/function servidorAtividadesConfiguradoPro\(\) \{[\s\S]*?\n {12}\}\n/)?.[0] ?? "";
+  const fonte = texto.match(/function servidorAtividadesConfiguradoPro\(\) \{[\s\S]*?\r?\n {12}\}\r?\n/)?.[0] ?? "";
   const servidor = (guardado: string | null): boolean => {
     const ctx = { localStorage: { getItem: () => guardado }, resultado: undefined as unknown };
     vm.runInNewContext(`${fonte}\nresultado = servidorAtividadesConfiguradoPro();`, ctx);

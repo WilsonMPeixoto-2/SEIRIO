@@ -134,12 +134,17 @@ export async function verificarMcpUi(): Promise<void> {
         abrirModal,
         aviso: () => undefined,
       });
-      botao(secaoUI.elemento, "Novo conector")!.click();
-      const dlg = ultimo()!;
+      const btnNovo = botao(secaoUI.elemento, "Novo conector");
+      if (!btnNovo) throw new Error("Botao Novo conector nao encontrado");
+      btnNovo.click();
+      const dlg = ultimo();
+      if (!dlg) throw new Error("Dialogo de novo conector nao abriu");
       const campos = [...dlg.querySelectorAll("input")] as HTMLInputElement[];
       campos[0].value = "Compras";
       campos[1].value = "https://mcp.compras.gov.br/mcp";
-      botao(dlg, "Adicionar")!.click();
+      const btnAdd1 = botao(dlg, "Adicionar");
+      if (!btnAdd1) throw new Error("Botao Adicionar nao encontrado");
+      btnAdd1.click();
       await new Promise((r) => setTimeout(r, 25));
       checar(
         "permissions.request dispara sincronamente antes de gravar",
@@ -154,12 +159,16 @@ export async function verificarMcpUi(): Promise<void> {
       // Clique duplo rápido no botão Adicionar não deve duplicar conector nem permissão.
       eventos.length = 0;
       guardados = [];
-      botao(secaoUI.elemento, "Novo conector")!.click();
-      const dlg2 = ultimo()!;
+      const btnNovo2 = botao(secaoUI.elemento, "Novo conector");
+      if (!btnNovo2) throw new Error("Botao Novo conector nao encontrado (2)");
+      btnNovo2.click();
+      const dlg2 = ultimo();
+      if (!dlg2) throw new Error("Dialogo de novo conector nao abriu (2)");
       const campos2 = [...dlg2.querySelectorAll("input")] as HTMLInputElement[];
       campos2[0].value = "Portal";
       campos2[1].value = "https://mcp.portal.gov.br/mcp";
-      const btnAdd = botao(dlg2, "Adicionar")!;
+      const btnAdd = botao(dlg2, "Adicionar");
+      if (!btnAdd) throw new Error("Botao Adicionar nao encontrado (2)");
       btnAdd.click();
       btnAdd.click();
       await new Promise((r) => setTimeout(r, 25));

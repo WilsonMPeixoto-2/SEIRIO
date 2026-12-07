@@ -24,7 +24,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 | Permissão | Finalidade técnica exata |
 | --- | --- |
-| `storage` | Salvar preferências de aparência, módulos ativos, favoritos, histórico, projetos, demandas, rascunhos locais e (se configurado) a chave de IA exclusivamente no armazenamento local do navegador (`chrome.storage.local` / `sync` / `session`). |
+| `storage` | Salvar preferências de aparência, módulos ativos, favoritos, histórico, projetos, demandas, rascunhos locais e (se configurado) chaves de IA e credenciais de Bases de Dados exclusivamente em `chrome.storage.local` (sem sincronização de credenciais via `sync` ou `session`). |
 | `sidePanel` | Exibir o painel lateral integrado da extensão (Favoritos, Histórico, Projetos, Demandas e Assistente de IA). |
 | `alarms` | Agendar verificações locais periódicas e rotinas configuradas pelo usuário no painel lateral. |
 
@@ -39,7 +39,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ### Armazenamento e segurança de credenciais
 
-- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json` e nunca impressas no console). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`. Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado no `localStorage`.
+- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json` e nunca impressas no console). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`. Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado e entradas residuais são limpas.
 - **Proteção na sincronização do Assistente de IA:** conectores MCP novos ou com origem alterada chegam desligados e sem permissões automáticas; rotinas autônomas novas chegam rebaixadas para aprovação manual; alteração de origem do endpoint compatível via `sync` não redireciona chave local.
 - **Zero rede externa silenciosa:** o editor de imagem (Filerobot 4.2.0) desativa `useBackendTranslations` (sem chamadas à Scaleflex) e a cotação do dólar (PTAX/AwesomeAPI) só é consultada quando o usuário já configurou uma chave de IA.
 - **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.
