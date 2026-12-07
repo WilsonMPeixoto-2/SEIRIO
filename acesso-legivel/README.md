@@ -1,13 +1,13 @@
 # SEIRIO Login — Acesso Legível 1.3.3
 
-Extensão independente, gratuita e de **zero permissões** para melhorar a tela de login do **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`) no Chrome de computador. Compartilha byte a byte o módulo `login.js` e `login.css` com o **SEIRIO Plus 1.5.2**.
+Extensão independente, gratuita e de **zero permissões** para melhorar a tela de login do **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`) no Chrome de computador. Compartilha byte a byte o módulo `login.js` e `login.css` com o **SEIRIO Plus 1.5.5**.
 
 ## O que mudou na 1.3.3
 
 - **Troca e remoção dinâmica da imagem de CAPTCHA:** consulta dinamicamente o `<img>` atual ao clicar em **Ampliar desafio**, resincroniza posição e estado quando o SIP substitui a imagem ("Gerar outro código") sem recriar o botão e remove o botão órfão caso a imagem saia do formulário.
 - **Reanexação do botão com senha visível e aviso de Caps Lock:** permite que `bindPasswordField(false)` reanexe o botão de olho se uma mutação do DOM desconectá-lo enquanto o campo está exibido (`type="text"`), e reanexa a faixa `.sei-rio-caps` caso seja desconectada.
 - **Verificação simétrica no retorno via bfcache (`pageshow`):** também confere `#pwdSenha.masked` tardio ao retornar pelo histórico.
-- **Paridade completa com a 1.3.2:** mantém ciclo de vida `pagehide`/`pageshow`, ícones PNG `16/48/128`, pacote limpo para Chrome Web Store, proteção contra loop do `#hdnInfraCaptcha` e conversão tardia de `MaskedPassword`.
+- **Paridade completa com a 1.3.2:** mantém ciclo de vida `pagehide`/`pageshow`, ícones PNG `16/48/128`, proteção contra loop do `#hdnInfraCaptcha` e conversão tardia de `MaskedPassword`.
 
 ## O que a extensão faz (e o que não faz)
 
@@ -19,7 +19,7 @@ Extensão independente, gratuita e de **zero permissões** para melhorar a tela 
 
 ## Instalar no Chrome
 
-1. Baixe `SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip` e extraia em uma pasta permanente.
+1. Baixe [SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.3/SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip) e extraia em uma pasta permanente.
 2. Em `chrome://extensions/`, ative o **Modo do desenvolvedor** (se usar o SEIRIO Plus, não precisa instalar o Login separadamente).
 3. Clique em **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
 4. Abra `https://prefeitura.sei.rio/`.
@@ -30,7 +30,7 @@ Versão modificada **SEIRIO Login 1.3.3**, publicada em **06/12/2026 (Brasília)
 
 - [Tag e código-fonte exato (1.3.3)](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/acesso-legivel-v1.3.3/acesso-legivel)
 - [Política de privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html) · [Central pública](https://sei-rio-extensoes.vercel.app/)
-- [Dossiê Chrome Web Store](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.3/acesso-legivel/CHROMEWEBSTORE.md)
+- [Política de sincronização documental](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md)
 - [Licença AGPL-3.0](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.3/LICENSE.txt) · [Licença ISC (Lucide)](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/acesso-legivel-v1.3.3/essencial/vendor/lucide-LICENSE.txt)
 
 Para reproduzir o ZIP byte a byte a partir da tag:
