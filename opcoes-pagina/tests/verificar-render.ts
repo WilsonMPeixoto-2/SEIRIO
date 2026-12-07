@@ -1,4 +1,4 @@
-import { PREFIXO_ID } from "../src/config";
+import { aplicarConfigGeral, coletarConfigGeral, PREFIXO_ID } from "../src/config";
 import { contextoDoManifesto, montarComplementos, montarGeral, montarLinha } from "../src/render";
 import { SECOES_GERAL, todasAsOpcoes } from "../src/schema";
 import { checar, instalarDom, secao } from "./util";
@@ -72,6 +72,13 @@ export function verificarRender(): void {
       return e.querySelector("img") === null && (e.querySelector("label.rotulo")?.textContent ?? "") === o.rotulo;
     })(),
   );
+
+  const municipal = document.createElement("div");
+  municipal.append(montarComplementos(contextoDoManifesto({ short_name: "SEIRIO Plus" })));
+  const legado = municipal.querySelector<HTMLInputElement>(`#${PREFIXO_ID}gerenciaratividades`);
+  aplicarConfigGeral(municipal, [{ name: "gerenciaratividades", value: true }]);
+  checar("legado municipal fica desabilitado mesmo com configuração antiga", !!legado && legado.hasAttribute("disabled") && !legado.checked && coletarConfigGeral(municipal).some((i) => i.name === "gerenciaratividades" && i.value === false));
+  checar("suspensão não altera o produto original", !montarLinha(opcao("gerenciaratividades"), CTX).querySelector("input")?.hasAttribute("disabled"));
 
   secao("render: secoes");
   const geral = montarGeral(CTX);

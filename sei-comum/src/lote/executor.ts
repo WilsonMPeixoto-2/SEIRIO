@@ -64,8 +64,11 @@ export class ExecutorLote<E, R> {
 
   /** Resolve ao concluir, pausar ou cancelar. */
   iniciar(): Promise<void> {
-    if (this.estadoAtual === "rodando" && this.rodada) return this.rodada;
-    if (this.estadoAtual === "cancelado") return Promise.resolve();
+    if (this.estadoAtual === "cancelado") return this.rodada ?? Promise.resolve();
+    if (this.rodada) {
+      this.estadoAtual = "rodando";
+      return this.rodada;
+    }
     this.estadoAtual = "rodando";
     this.rodada = this.executar().finally(() => {
       this.rodada = null;
@@ -94,6 +97,7 @@ export class ExecutorLote<E, R> {
 
   /** Reprocessa so os itens `erro`; `nao-encontrado` e resposta definitiva. */
   repetirFalhas(): Promise<void> {
+    if (this.estadoAtual === "cancelado") return this.rodada ?? Promise.resolve();
     for (const i of this.itens) {
       if (i.situacao === "erro") {
         i.situacao = "pendente";

@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.4`, manifesto `3.9.5.16`) e **SEIRIO Login** (`1.3.3`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.5`, manifesto `3.9.5.17`) e **SEIRIO Login** (`1.3.3`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.4` / `3.9.5.16`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.5` / `3.9.5.17`)
 
 ### Ficha da loja (Store Listing)
 

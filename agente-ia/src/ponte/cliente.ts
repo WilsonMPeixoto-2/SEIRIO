@@ -59,7 +59,7 @@ export class PontePainel {
       porta.onMessage.addListener((m: unknown) => this.receber(aba, m));
       porta.onDisconnect.addListener(() => {
         if (this.abas.get(aba.id)?.porta === porta) this.abas.delete(aba.id);
-        for (const [id, p] of this.pendentes) {
+        for (const p of this.pendentes.values()) {
           if (p.aba.porta === porta) {
             p.erro(
               new ErroPonte(
@@ -67,7 +67,6 @@ export class PontePainel {
                 "A aba do SEI foi fechada ou recarregada durante a opera\u00E7\u00E3o. Se era uma escrita, ela pode ter sido conclu\u00EDda no SEI: confira o estado (leitura ou pr\u00E9via) antes de repetir.",
               ),
             );
-            this.pendentes.delete(id);
           }
         }
         this.avisar();
@@ -98,9 +97,9 @@ export class PontePainel {
       this.avisar();
       return;
     }
+    if (msg.tipo !== "resposta" || typeof msg.id !== "string" || typeof msg.ok !== "boolean") return;
     const p = this.pendentes.get(msg.id);
-    if (!p) return;
-    this.pendentes.delete(msg.id);
+    if (!p || p.aba.porta !== aba.porta) return;
     if (msg.ok) p.ok(msg.dados);
     else p.erro(new ErroPonte(msg.erro?.codigo ?? "ERRO", msg.erro?.mensagem ?? "Falha na aba do SEI.", msg.erro?.detalhe));
   }
@@ -129,6 +128,7 @@ export class PontePainel {
   }
 
   executar(op: string, args: Record<string, unknown>, sinal?: AbortSignal): Promise<unknown> {
+    if (sinal?.aborted) return Promise.reject(new ErroPonte("CANCELADO", "Operação cancelada antes do envio."));
     const doEditor = op.startsWith("editor.");
     const aba = doEditor
       ? (this.lista().filter((a) => a.papel === "editor" && (!args.numero || a.documento === args.numero)).sort((a, b) => b.foco - a.foco)[0] ?? null)
@@ -142,25 +142,39 @@ export class PontePainel {
     }
     const id = crypto.randomUUID();
     return new Promise((ok, erro) => {
-      const prazo = setTimeout(() => {
+      const limpar = () => {
         this.pendentes.delete(id);
-        aba.porta.postMessage({ canal: CANAL, tipo: "cancelar", id });
-        erro(new ErroPonte("SEI_TEMPO", "O SEI demorou demais para responder."));
-      }, prazoDe(op));
-      const fim = <T>(f: (v: T) => void) => (v: T) => (clearTimeout(prazo), f(v));
-      this.pendentes.set(id, { ok: fim(ok), erro: fim(erro), aba });
-      sinal?.addEventListener(
-        "abort",
-        () => {
-          if (!this.pendentes.has(id)) return;
-          this.pendentes.delete(id);
-          clearTimeout(prazo);
+        clearTimeout(prazo);
+        sinal?.removeEventListener("abort", aoAbortar);
+      };
+      const concluir = <T>(f: (v: T) => void) => (v: T) => {
+        if (!this.pendentes.has(id)) return;
+        limpar();
+        f(v);
+      };
+      const cancelar = (codigo: string, mensagem: string) => {
+        if (!this.pendentes.has(id)) return;
+        limpar();
+        try {
           aba.porta.postMessage({ canal: CANAL, tipo: "cancelar", id });
-          erro(new ErroPonte("CANCELADO", "Opera\u00E7\u00E3o cancelada."));
-        },
-        { once: true },
-      );
-      aba.porta.postMessage({ canal: CANAL, tipo: "pedido", id, op, args } satisfies Pedido);
+        } catch {
+          // A porta pode ter caído entre o envio e o cancelamento.
+        }
+        erro(new ErroPonte(codigo, mensagem));
+      };
+      const aoAbortar = () => cancelar("CANCELADO", "Operação interrompida. Se era uma escrita, confira o estado no SEI antes de repetir.");
+      const prazo = setTimeout(() => cancelar("SEI_TEMPO", "O SEI demorou demais para responder. Se era uma escrita, confira o estado no SEI antes de repetir."), prazoDe(op));
+      this.pendentes.set(id, { ok: concluir(ok), erro: concluir(erro), aba });
+      sinal?.addEventListener("abort", aoAbortar, { once: true });
+      if (sinal?.aborted) {
+        concluir(erro)(new ErroPonte("CANCELADO", "Operação cancelada antes do envio."));
+        return;
+      }
+      try {
+        aba.porta.postMessage({ canal: CANAL, tipo: "pedido", id, op, args } satisfies Pedido);
+      } catch {
+        concluir(erro)(new ErroPonte("SEI_ABA_FECHADA", "A conexão com a aba do SEI falhou. Confira o estado antes de repetir uma escrita."));
+      }
     });
   }
 }

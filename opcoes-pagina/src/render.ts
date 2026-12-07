@@ -20,25 +20,27 @@ export interface Contexto {
   /** O manifesto pede "idle" como opcional: sem ela, as linhas visivelEm "com-idle" (aviso de atribuicao) nao funcionariam. */
   idle: boolean;
   homepage: string;
+  municipal?: boolean;
 }
 
 export function contextoDoManifesto(m: { short_name?: string; homepage_url?: string; optional_permissions?: string[] }): Contexto {
   const nome = m.short_name ?? "";
   return {
     lab: nome === "SEI Pro Lab" || nome === "SEIRIO Plus",
+    municipal: nome === "SEIRIO Plus",
     foraAntaq: nome !== "ANTAQ Pro" && nome !== "ANTT Pro",
     idle: (m.optional_permissions ?? []).includes("idle"),
     homepage: m.homepage_url && !m.homepage_url.includes("sei-rio-extensoes.vercel.app") ? m.homepage_url : "https://seipro.app",
   };
 }
 
-function controle(o: Opcao): HTMLElement {
+function controle(o: Opcao, suspensa = false): HTMLElement {
   const base = { id: PREFIXO_ID + o.nome, "data-name": o.nome, "data-tipo": o.tipo };
   if (o.tipo === "chave")
     return h(
       "label",
       { class: "chave" },
-      h("input", { ...base, type: "checkbox", role: "switch", checked: o.padrao === true }),
+      h("input", { ...base, type: "checkbox", role: "switch", checked: !suspensa && o.padrao === true, disabled: suspensa, "data-suspensa": suspensa }),
       h("span", { class: "trilho", "aria-hidden": "true" }),
     );
   if (o.tipo === "selecao")
@@ -66,6 +68,8 @@ function controle(o: Opcao): HTMLElement {
 }
 
 export function montarLinha(o: Opcao, ctx: Contexto): HTMLElement {
+  const suspensa = ctx.municipal === true && o.nome === "gerenciaratividades";
+  const aviso = "Integração externa legada suspensa por segurança. Os perfis foram preservados; Projetos e Demandas locais continuam disponíveis.";
   const escondida =
     o.oculta === true ||
     (o.visivelEm === "lab" && !ctx.lab) ||
@@ -76,8 +80,8 @@ export function montarLinha(o: Opcao, ctx: Contexto): HTMLElement {
     "div",
     { class: "opcao", "data-opcao": o.nome, "data-tipo": o.tipo, "data-depende": depende, hidden: escondida || undefined },
     h("i", { class: `ico ${o.icone}`, "aria-hidden": "true" }),
-    h("label", { class: "rotulo", for: PREFIXO_ID + o.nome, title: o.ajuda }, o.rotulo),
-    o.manual
+    h("label", { class: "rotulo", for: PREFIXO_ID + o.nome, title: suspensa ? aviso : o.ajuda }, suspensa ? `${o.rotulo} (legado suspenso)` : o.rotulo),
+    o.manual && !suspensa
       ? h(
           "a",
           {
@@ -91,7 +95,7 @@ export function montarLinha(o: Opcao, ctx: Contexto): HTMLElement {
           h("i", { class: "fas fa-info-circle", "aria-hidden": "true" }),
         )
       : h("span", { class: "manual vazio" }),
-    h("span", { class: "controle" }, controle(o)),
+    h("span", { class: "controle" }, controle(o, suspensa)),
   );
 }
 

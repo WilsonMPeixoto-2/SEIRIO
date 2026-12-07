@@ -30,7 +30,9 @@ export function contextoProjetos(
  * que fica vazio no login por host). Basta a URL_API preenchida: é a mesma regra da guarda do init.js
  * (`servidorAtividadesConfiguradoPro`), que decide se o legado carrega; as duas não podem divergir.
  */
-export function atividadesConfigurado(armazenamento: Pick<Storage, "getItem">): boolean {
+export function atividadesConfigurado(armazenamento: Pick<Storage, "getItem">, host = typeof location !== "undefined" ? location.hostname : ""): boolean {
+  // No SEIRIO Plus, a integração externa legada fica suspensa até haver uma ponte de credenciais protegida.
+  if (host === "prefeitura.sei.rio") return false;
   try {
     const c = JSON.parse(armazenamento.getItem("configBasePro_atividades") ?? "null") as { URL_API?: unknown } | null;
     return !!c && typeof c === "object" && typeof c.URL_API === "string" && c.URL_API !== "";

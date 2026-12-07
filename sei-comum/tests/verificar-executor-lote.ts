@@ -81,6 +81,36 @@ export async function verificarExecutorLote(): Promise<void> {
     checar("retomou sem repetir ok", vistos.join() === "0,1,2,3,4" && ex.estado === "concluido", vistos);
   }
 
+  secao("executor: repetição durante pausa com trabalho em voo");
+  {
+    const itens = criar(2);
+    const falho = itens[1];
+    if (!falho) throw new Error("fixture incompleta");
+    falho.situacao = "erro";
+    const liberar: Array<() => void> = [];
+    let ativos = 0;
+    let pico = 0;
+    const ex = new ExecutorLote<number, number>(itens, {
+      concorrencia: 1, pausaMs: () => 0, esperar: semEspera,
+      processar: async (e) => {
+        ativos += 1;
+        pico = Math.max(pico, ativos);
+        if (e === 0) await new Promise<void>((r) => liberar.push(r));
+        ativos -= 1;
+        return { situacao: "ok" };
+      },
+    });
+    const fim = ex.iniciar();
+    await tick();
+    ex.pausar();
+    const repeticao = ex.repetirFalhas();
+    await tick();
+    checar("repete na mesma rodada, sem abrir outro pool", fim === repeticao && pico === 1);
+    for (const l of liberar) l();
+    await Promise.all([fim, repeticao]);
+    checar("ambos os itens terminam uma única vez", pico === 1 && itens.every((i) => i.situacao === "ok" && i.tentativas === 1));
+  }
+
   secao("executor: saida com parar");
   {
     const itens = criar(4);

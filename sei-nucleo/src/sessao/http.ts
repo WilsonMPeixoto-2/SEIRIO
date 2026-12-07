@@ -108,6 +108,9 @@ export function verificarPagina(p: Pagina, op: OpcoesHttp = {}): Pagina {
     const msg = p.doc.querySelector<HTMLTextAreaElement>("#txaInfraValidacao")?.textContent?.trim() ?? "";
     if (msg) throw new ErroSei("SEI_VALIDACAO", msg, msg);
   }
+  if (p.status < 200 || p.status >= 300) {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI recusou a operação (HTTP ${p.status}).`);
+  }
   return p;
 }
 
@@ -134,6 +137,7 @@ export function criarHttp(base: string | URL, deps: DependenciasHttp = {}): Http
   async function requisitar(url: string, init: RequestInit, op: OpcoesHttp): Promise<Pagina> {
     return vez(async () => {
       try {
+        if (op.sinal?.aborted) throw new ErroSei("CANCELADO", "Operação cancelada antes do envio.");
         const r = await fazer(absoluta(url), { credentials: "same-origin", redirect: "follow", ...init, signal: op.sinal });
         const html = decodificarLatin1(await r.arrayBuffer());
         return verificarPagina(criarPagina(r.url || absoluta(url), r.status, html), op);
@@ -146,6 +150,7 @@ export function criarHttp(base: string | URL, deps: DependenciasHttp = {}): Http
   async function baixar(url: string, op: OpcoesHttp = {}): Promise<Arquivo> {
     return vez(async () => {
       try {
+        if (op.sinal?.aborted) throw new ErroSei("CANCELADO", "Operação cancelada antes do envio.");
         const r = await fazer(absoluta(url), { credentials: "same-origin", redirect: "follow", signal: op.sinal });
         const finalUrl = r.url || absoluta(url);
         if (/\/login\.php/i.test(finalUrl) || /[?&]acao=(?:infra_)?sair\b/.test(finalUrl)) {
@@ -160,7 +165,7 @@ export function criarHttp(base: string | URL, deps: DependenciasHttp = {}): Http
         if (r.status >= 500) {
           throw new ErroSei("SEI_EXCECAO", `O SEI respondeu com erro ${r.status}.`);
         }
-        if (r.status >= 400) {
+        if (r.status < 200 || r.status >= 300) {
           throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI recusou o download do arquivo (HTTP ${r.status}).`);
         }
         const cd = r.headers?.get("content-disposition") ?? "";

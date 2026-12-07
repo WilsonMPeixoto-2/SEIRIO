@@ -49,6 +49,28 @@ export async function verificarBase(): Promise<void> {
   checar("POST em latin1", corpoEnviado === "txt=S%E3o+Paulo" && ok.url.endsWith("acao=y"), corpoEnviado);
   checar("url relativa resolvida na raiz", http.absoluta("controlador.php?a=1&amp;b=2") === "https://h/sei/controlador.php?a=1&b=2");
 
+  // Todos os caminhos HTTP recusam status de erro, inclusive quando a tela
+  // permite inspecionar uma mensagem de validação devolvida com HTTP 200.
+  let chamadas = 0;
+  for (const status of [302, 400, 403, 404, 429, 500]) {
+    const h = criarHttp("https://h/sei/", {
+      fetch: async () => {
+        chamadas += 1;
+        return new Response("<p>Resposta sem confirmação</p>", { status, headers: { "Content-Type": "text/plain" } });
+      },
+    });
+    const esperado = status >= 500 ? "SEI_EXCECAO" : "SEI_RESPOSTA_INESPERADA";
+    checar(`GET HTTP ${status} não confirma`, (await lanca(() => h.obter("controlador.php")))?.codigo === esperado);
+    checar(`POST HTTP ${status} não confirma`, (await lanca(() => h.enviar("controlador.php", [], { aceitarValidacao: true })))?.codigo === esperado);
+    checar(`download HTTP ${status} não confirma`, (await lanca(() => h.baixar("controlador.php")))?.codigo === esperado);
+  }
+  const abortado = new AbortController();
+  abortado.abort();
+  const antes = chamadas;
+  const cancelavel = criarHttp("https://h/sei/", { fetch: async () => { chamadas += 1; return new Response("ok"); } });
+  const op = { sinal: abortado.signal };
+  checar("GET/POST/download pré-cancelados não despacham", (await lanca(() => cancelavel.obter("controlador.php", op)))?.codigo === "CANCELADO" && (await lanca(() => cancelavel.enviar("controlador.php", [], op)))?.codigo === "CANCELADO" && (await lanca(() => cancelavel.baixar("controlador.php", op)))?.codigo === "CANCELADO" && chamadas === antes);
+
   // baixar(): recusa login.php (mesmo sem text/html) e HTTP 4xx/5xx em vez de devolver corpo de erro como anexo.
   const httpBaixar = criarHttp("https://h/sei/", {
     fetch: (async (u: string) => {
