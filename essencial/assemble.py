@@ -2046,6 +2046,63 @@ def install_updates(out, manifest):
     narrow_manifest_to_host(manifest, HOST)
 
 
+def suspender_atividades_legadas(out, manifest):
+    """Contenção municipal: preservar perfis na extensão, sem autenticação no mundo da página."""
+    projeção = """function projetarConfigMunicipalPro(lista) {
+    var paraPagina = [];
+    for (var i = 0; i < lista.length; i++) {
+        var cg = lista[i] && lista[i].configGeral;
+        if (!Array.isArray(cg)) continue;
+        var opcoes = cg.filter(function(item) { return item && typeof item.name === 'string' && item.name !== 'gerenciaratividades' && ['string','number','boolean'].includes(typeof item.value); }).map(function(item) { return {name: item.name, value: item.value}; });
+        opcoes.push({name: 'gerenciaratividades', value: false});
+        paraPagina.push({configGeral: opcoes});
+    }
+    if (!paraPagina.length) paraPagina.push({configGeral: [{name: 'gerenciaratividades', value: false}]});
+    localStorage.removeItem('configBasePro_atividades');
+    localStorage.setItem('configBasePro', JSON.stringify(paraPagina));
+}
+"""
+    p = out / 'js/init.js'
+    txt = p.read_text(encoding='utf-8')
+    a = txt.index('function cacheConfigPaginaPro(texto) {')
+    a = txt.rfind('/**', 0, a)
+    b = txt.index('function mesclarSegredosLocaisPro(', a)
+    txt = txt[:a] + projeção + """function cacheConfigPaginaPro(texto) {
+    var lista = [];
+    try { var valor = JSON.parse(texto || '[]'); if (Array.isArray(valor)) lista = valor; } catch (e) {}
+    projetarConfigMunicipalPro(lista);
+}
+""" + txt[b:]
+    # Limpa inclusive cache antigo, antes de injetar scripts ou aguardar storage assíncrono.
+    txt = unique(txt, '\nouvirConfigSyncPro();', "\ntry { cacheConfigPaginaPro(localStorage.getItem('configBasePro')); } catch (e) {}\nouvirConfigSyncPro();")
+    a = txt.index('    var dataValues_AtividadesAPI =')
+    b = txt.index('    if (dataValues_OpenAI.length', a)
+    txt = txt[:a] + '    removeLocalStorageAtividades();\n' + txt[b:]
+    a = txt.index('function removeLocalStorageAtividades() {')
+    b = txt.index('function loadDataBaseProStorage(items)', a)
+    txt = txt[:a] + """function removeLocalStorageAtividades() {
+    localStorage.removeItem('configBasePro_atividades');
+}
+""" + txt[b:]
+    a = txt.index("            if (typeof loadAtividadesPro === 'undefined')")
+    b = txt.index("            if (typeof loadPrescricoesPro === 'undefined')", a)
+    txt = txt[:a] + '            // Integração externa Atividades e Projetos (Atividades) suspensa; Projetos locais continuam ativos.\n' + txt[b:]
+    write(p, txt)
+    p = out / 'js/init_db.js'
+    txt = p.read_text(encoding='utf-8')
+    a = txt.index('                var paraPagina = [];')
+    b = txt.index("localStorage.setItem('configBasePro', JSON.stringify(paraPagina));", a) + len("localStorage.setItem('configBasePro', JSON.stringify(paraPagina));")
+    txt = txt[:a] + '                projetarConfigMunicipalPro(dataValues);' + txt[b:]
+    write(p, projeção + txt)
+    # Bloqueio explícito mesmo se um cache/option antigo aparecer por outro caminho.
+    for nome in ('getConfigValue', 'verifyConfigValue', 'checkConfigValue'):
+        patch(out, 'js/sei-functions-pro.js', f'function {nome}(name) {{', f"function {nome}(name) {{\n    if (name === 'gerenciaratividades') return false;")
+    patch(out, 'js/sei-pro-arvore.js', '        initAtividadesProcesso();', '        // Integração externa Atividades suspensa no SEIRIO Plus.')
+    # Arquivos legados permanecem no pacote para licença e regressões históricas, mas não são injetados ou expostos.
+    for entry in manifest.get('web_accessible_resources', []):
+        entry['resources'] = [p for p in entry['resources'] if p not in ('js/sei-pro-atividades.js', 'js/sei-pro-projetos.js')]
+
+
 def install_current_overlays(destination):
     """Copy the current, versioned municipal overlays byte for byte."""
     source = VENDOR_DIR.parent / 'overlay'
@@ -2135,6 +2192,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         remove_legacy_pdf(out, m)
     if atualizado:
         install_updates(out, m)
+        suspender_atividades_legadas(out, m)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
@@ -2143,8 +2201,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.16'
-        m['version_name'] = '1.5.4 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.17'
+        m['version_name'] = '1.5.5 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2174,12 +2232,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.4 — versão estável publicada em 07/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.5 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.4\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.5\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'

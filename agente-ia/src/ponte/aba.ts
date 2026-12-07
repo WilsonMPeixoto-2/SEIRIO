@@ -68,6 +68,9 @@ function abrirCanal(
     if (!porta) return;
     const antiga = porta;
     porta = null;
+    for (const c of emCurso.values()) c.abort();
+    emCurso.clear();
+    aoCairAPorta?.();
     try {
       antiga.disconnect();
     } catch {
@@ -116,32 +119,36 @@ function abrirCanal(
     try {
       porta.postMessage(ola);
     } catch {
-      porta = null;
+      desconectar();
     }
   };
 
-  const responder = (r: Omit<Resposta, "canal" | "tipo">) => {
+  const responder = (origem: chrome.runtime.Port, r: Omit<Resposta, "canal" | "tipo">) => {
+    if (porta !== origem) return;
     try {
-      porta?.postMessage({ canal: CANAL, tipo: "resposta", ...r } satisfies Resposta);
+      origem.postMessage({ canal: CANAL, tipo: "resposta", ...r } satisfies Resposta);
     } catch {
-      porta = null;
+      desconectar();
     }
   };
 
-  async function atender(m: MensagemPainel): Promise<void> {
+  async function atender(origem: chrome.runtime.Port, m: MensagemPainel): Promise<void> {
+    if (porta !== origem || typeof m.id !== "string" || !m.id) return;
     if (m.tipo === "cancelar") {
       emCurso.get(m.id)?.abort();
       return;
     }
+    if (m.tipo !== "pedido" || typeof m.op !== "string" || emCurso.has(m.id)) return;
     const ctl = new AbortController();
     emCurso.set(m.id, ctl);
     try {
-      responder({ id: m.id, ok: true, dados: await executar(m.op, m.args ?? {}, ctl.signal) });
+      const dados = await executar(m.op, m.args ?? {}, ctl.signal);
+      if (!ctl.signal.aborted) responder(origem, { id: m.id, ok: true, dados });
     } catch (e) {
       const erro = ctl.signal.aborted ? new ErroSei("CANCELADO", "Opera\u00E7\u00E3o cancelada.") : comoErroSei(e);
-      responder({ id: m.id, ok: false, erro: { codigo: erro.codigo, mensagem: erro.message, detalhe: erro.detalhe } });
+      responder(origem, { id: m.id, ok: false, erro: { codigo: erro.codigo, mensagem: erro.message, detalhe: erro.detalhe } });
     } finally {
-      emCurso.delete(m.id);
+      if (emCurso.get(m.id) === ctl) emCurso.delete(m.id);
     }
   }
 
@@ -164,10 +171,11 @@ function abrirCanal(
         if (porta !== p) return;
         porta = null;
         for (const c of emCurso.values()) c.abort();
+        emCurso.clear();
         aoCairAPorta?.();
       });
       p.onMessage.addListener((m: unknown) => {
-        if (ehDoCanal(m)) void atender(m as MensagemPainel);
+        if (ehDoCanal(m)) void atender(p, m as MensagemPainel);
       });
       apresentar();
     } catch {
@@ -333,22 +341,45 @@ function iniciarEditor(): void {
   const pendentes = new Map<string, (r: { ok: boolean; dados?: unknown; erro?: string }) => void>();
   window.addEventListener("message", (ev: MessageEvent) => {
     const m = ev.data as { __marca?: string; token?: string; id?: string; resposta?: { ok: boolean; dados?: unknown; erro?: string } };
-    if (ev.source !== window || m?.__marca !== MARCA || m.token !== token || !m.resposta || !m.id) return;
+    if (ev.source !== window || ev.origin !== location.origin || m?.__marca !== MARCA || m.token !== token || !m.resposta || !m.id) return;
     pendentes.get(m.id)?.(m.resposta);
     pendentes.delete(m.id);
   });
-  const naPagina = (op: string, args: Record<string, unknown>) =>
+  const naPagina = (op: string, args: Record<string, unknown>, sinal: AbortSignal) =>
     new Promise<unknown>((ok, erro) => {
+      if (sinal.aborted) {
+        erro(new ErroSei("CANCELADO", "Operação cancelada antes do envio ao editor."));
+        return;
+      }
       const id = crypto.randomUUID();
-      pendentes.set(id, (r) => (r.ok ? ok(r.dados) : erro(new ErroSei("SEI_VALIDACAO", r.erro ?? "Falha no editor."))));
-      window.postMessage({ __marca: MARCA, token, id, op, args }, location.origin !== "null" ? location.origin : "*");
+      const limpar = () => {
+        pendentes.delete(id);
+        sinal.removeEventListener("abort", abortar);
+      };
+      const abortar = () => {
+        limpar();
+        erro(new ErroSei("CANCELADO", "Operação interrompida. Confira o conteúdo do editor antes de repetir."));
+      };
+      pendentes.set(id, (r) => {
+        limpar();
+        if (r.ok) ok(r.dados);
+        else erro(new ErroSei("SEI_VALIDACAO", r.erro ?? "Falha no editor."));
+      });
+      sinal.addEventListener("abort", abortar, { once: true });
+      if (sinal.aborted) return abortar();
+      try {
+        window.postMessage({ __marca: MARCA, token, id, op, args }, location.origin !== "null" ? location.origin : "*");
+      } catch (e) {
+        limpar();
+        erro(e);
+      }
     });
 
   // Título do editor: "SEI/ORGAO - 0104018 - Despacho".
   const documento = /\s-\s(\d{6,})\s-\s/.exec(document.title)?.[1];
-  abrirCanal("editor", documento, (op, args) => {
-    if (op === "editor.ler") return naPagina("ler", args);
-    if (op === "editor.escrever") return naPagina("escrever", args);
+  abrirCanal("editor", documento, (op, args, sinal) => {
+    if (op === "editor.ler") return naPagina("ler", args, sinal);
+    if (op === "editor.escrever") return naPagina("escrever", args, sinal);
     return Promise.reject(new ErroSei("ARGUMENTO_INVALIDO", "A janela do editor s\u00F3 atende opera\u00E7\u00F5es do editor."));
   });
 }

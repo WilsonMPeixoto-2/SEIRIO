@@ -13,8 +13,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import { abridorDe, precisaConectar } from "../src/ponte/protocolo";
-import { checar, secao } from "./util";
+import { abridorDe, CANAL, precisaConectar } from "../src/ponte/protocolo";
+import { PontePainel } from "../src/ponte/cliente";
+import { checar, lanca, secao } from "./util";
 
 export function verificarPonte(): void {
   secao("ponte: quando a aba (re)conecta");
@@ -47,4 +48,52 @@ export function verificarPonte(): void {
   checar("aba verifica contextoAtivo", /function contextoAtivo/.test(aba));
   checar("onDisconnect ignora porta antiga substituida", /if\s*\(\s*porta\s*!==\s*p\s*\)\s*return/.test(aba));
   checar("aba pausa/retoma em pagehide e pageshow", /pagehide/.test(aba) && /pageshow/.test(aba));
+}
+
+/** Portas simuladas, sem navegador ou SEI real. */
+export async function verificarPontePainel(): Promise<void> {
+  secao("ponte/painel: isolamento, cancelamento e desconexão");
+  function evento<T extends unknown[]>() {
+    const ouvintes: Array<(...args: T) => void> = [];
+    return { addListener: (fn: (...args: T) => void) => ouvintes.push(fn), emitir: (...args: T) => ouvintes.forEach((f) => f(...args)) };
+  }
+  function porta(id: number) {
+    const enviados: Array<{ tipo: string; id: string }> = [];
+    const p = { name: CANAL, sender: { tab: { id, windowId: 1 } }, onMessage: evento<[unknown]>(), onDisconnect: evento<[]>(), postMessage: (m: { tipo: string; id: string }) => enviados.push(m) };
+    return { p, enviados };
+  }
+  const conectar = evento<[unknown]>();
+  const anteriores = { chrome: globalThis.chrome, addEventListener: globalThis.addEventListener, setInterval: globalThis.setInterval };
+  Object.assign(globalThis, {
+    chrome: { windows: { getCurrent: async () => ({ id: 1 }) }, runtime: { onConnect: conectar }, storage: { local: { set: async () => {}, remove: async () => {} } } },
+    addEventListener: () => {}, setInterval: () => 0,
+  });
+  try {
+    const painel = new PontePainel();
+    await painel.iniciar();
+    const a = porta(1), b = porta(2);
+    conectar.emitir(a.p);
+    conectar.emitir(b.p);
+    painel.fixar(1);
+    const ctl = new AbortController();
+    ctl.abort();
+    checar("pré-cancelamento não envia pedido", (await lanca(() => painel.executar("ler", {}, ctl.signal)))?.codigo === "CANCELADO" && a.enviados.length === 0);
+    const promessa = painel.executar("ler", {});
+    const id = a.enviados.at(-1)?.id;
+    b.p.onMessage.emitir({ canal: CANAL, tipo: "resposta", id, ok: true, dados: "outra aba" });
+    a.p.onMessage.emitir({ canal: CANAL, tipo: "resposta", id, ok: true, dados: "aba correta" });
+    checar("resposta só é aceita da porta destinatária", (await promessa) === "aba correta");
+    const ativo = new AbortController();
+    const pendente = lanca(() => painel.executar("ler", {}, ativo.signal));
+    ativo.abort();
+    checar("cancelamento em voo envia mensagem e encerra pedido", (await pendente)?.codigo === "CANCELADO" && a.enviados.at(-1)?.tipo === "cancelar");
+    const cai = lanca(() => painel.executar("ler", {}));
+    a.p.onDisconnect.emitir();
+    checar("desconexão rejeita pedido pendente", (await cai)?.codigo === "SEI_ABA_FECHADA");
+    painel.fixar(2);
+    b.p.postMessage = () => { throw new Error("porta fechada"); };
+    checar("erro no despacho é tipado e não deixa timeout pendente", (await lanca(() => painel.executar("ler", {})))?.codigo === "SEI_ABA_FECHADA");
+  } finally {
+    Object.assign(globalThis, anteriores);
+  }
 }

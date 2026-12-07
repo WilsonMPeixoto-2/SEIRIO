@@ -130,7 +130,7 @@ export function coletarConfigGeral(raiz: ParentNode): ItemConfig[] {
   const geral = controlesDa(raiz, "geral");
   const complementos = controlesDa(raiz, "complementos");
   const chaves = (cs: Controle[]): ItemConfig[] =>
-    cs.filter((c) => tipoDe(c) === "chave").map((c) => ({ name: nomeDe(c), value: (c as HTMLInputElement).checked }));
+    cs.filter((c) => tipoDe(c) === "chave").map((c) => ({ name: nomeDe(c), value: !c.hasAttribute("data-suspensa") && (c as HTMLInputElement).checked }));
   const preenchidos = (tipo: string) => geral.filter((c) => tipoDe(c) === tipo && c.value !== "");
   const numeros = preenchidos("numero")
     .map((c) => ({ name: nomeDe(c), value: Number.parseInt(c.value, 10) }))
@@ -167,7 +167,8 @@ export function aplicarConfigGeral(raiz: ParentNode, itens: ItemConfig[]): void 
     if (!c) continue;
     const tipo = tipoDe(c);
     if (tipo === "chave") {
-      if (typeof value === "boolean") (c as HTMLInputElement).checked = value;
+      if (c.hasAttribute("data-suspensa")) (c as HTMLInputElement).checked = false;
+      else if (typeof value === "boolean") (c as HTMLInputElement).checked = value;
     } else if (tipo === "selecao") definirSelecao(c as HTMLSelectElement, name, value);
     else if (value !== null && value !== undefined) c.value = String(value);
   }

@@ -60,7 +60,7 @@ def rebuild(base, out):
     exclusions = json.loads(EXCLUSIONS.read_text(encoding="utf-8"))
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    files, kept = {}, {}
+    files, kept, divergentes = {}, {}, {}
     with tempfile.TemporaryDirectory(prefix=".sei-build-", dir=out.parent) as temp:
         build = Path(temp)
         assembled = build / "files"
@@ -78,8 +78,10 @@ def rebuild(base, out):
                 details = {"module": module, "sha256": digest, "inputs": outputs.get(path, [])}
                 if path in exclusions:
                     excluded = exclusions[path]
-                    if path not in base_paths or digest != excluded["sha256"]:
-                        raise ValueError(f"Saída mantida da base mudou e precisa de revisão: {path}")
+                    if path not in base_paths:
+                        raise ValueError(f"Saída mantida da base ausente: {path}")
+                    if digest != excluded["sha256"]:
+                        divergentes[path] = {"esperado": excluded["sha256"], "recompilado": digest}
                     kept[path] = {**details, "reason": excluded["reason"]}
                     continue
                 target = assembled / path
@@ -90,6 +92,8 @@ def rebuild(base, out):
 
         if set(exclusions) != set(kept):
             raise ValueError(f"Exclusões sem saída recompilada: {sorted(set(exclusions) - set(kept))}")
+        if divergentes:
+            raise ValueError(f"Saídas mantidas da base mudaram e precisam de revisão: {json.dumps(divergentes, sort_keys=True)}")
         inventory = {"files": files, "kept_from_base": kept}
         (assembled / BUILD_INVENTORY).write_text(json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         assembled.rename(out)

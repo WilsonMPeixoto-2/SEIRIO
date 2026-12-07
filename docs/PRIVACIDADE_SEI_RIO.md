@@ -1,7 +1,7 @@
 # Privacidade e permissões do SEIRIO
 
 **Última atualização:** 07/12/2026 (Brasília)  
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.4** (`3.9.5.16`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.5** (`3.9.5.17`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
 **Página pública da política (URL para a Chrome Web Store):** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.4)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.5)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
@@ -39,7 +39,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ### Armazenamento e segurança de credenciais
 
-- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json`, nunca impressas no console e **nunca** gravadas no `localStorage` da página do SEI). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`, e eventuais entradas legadas no `localStorage` são higienizadas automaticamente — mesmo com o módulo opcional **Gerenciar Atividades** ativo, apenas metadados não sensíveis (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `CLIENT_ID`) ficam visíveis à página.
+- **Chaves de API de IA e credenciais de Bases de Dados (`KEY_USER`, `API_KEY`):** guardadas **apenas** em `chrome.storage.local` (nunca sincronizadas em nuvem via `chrome.storage.sync`, nunca incluídas em exportações `config.json`, nunca impressas no console e **nunca** gravadas no `localStorage` da página do SEI). Credenciais legadas encontradas no `sync` são migradas automaticamente para `chrome.storage.local`, e eventuais entradas legadas no `localStorage` são higienizadas automaticamente — a integração externa legada **Gerenciar Atividades** e seu painel legado de Projetos estão temporariamente suspensos nesta edição, sem projeção de perfis na página. Perfis e credenciais continuam armazenados na extensão; Projetos e Demandas locais permanecem disponíveis.
 - **Proteção na sincronização e na edição do Assistente de IA:** a memória do Assistente (`lembrancas`) permanece **estritamente local** (`chrome.storage.local`, nunca espelhada para `chrome.storage.sync`); conectores MCP novos ou com host/caminho alterado (tanto na sincronização quanto na edição manual da interface) descartam o token anterior, reiniciam consentimento/catálogo e rebaixam permissões `"sempre"` para `"aprovar"`; rotinas autônomas novas ou com qualquer alteração material (`pergunta`, `skills`, `teto`, agenda ou ampliação de ferramentas) perdem a autorização autônoma e são desativadas para revisão explícita; alteração de endpoint (`origem + caminho`) de provedor `compativel` via `sync` não redireciona chave local; e chamadas autenticadas de IA e MCP bloqueiam redirecionamentos HTTP (`redirect: "error"`) para impedir desvio de credenciais ou conteúdo para outra origem.
 - **Zero rede externa silenciosa:** o editor de imagem (Filerobot 4.2.0) desativa `useBackendTranslations` (sem chamadas à Scaleflex) e a cotação do dólar (PTAX/AwesomeAPI) só é consultada quando o usuário já configurou uma chave de IA.
 - **Conversas do Assistente de IA:** armazenadas em `chrome.storage.session` (ou local se o usuário optar por guardar histórico) e acessíveis apenas às páginas internas da extensão.
