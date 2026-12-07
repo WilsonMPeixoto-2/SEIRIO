@@ -131,10 +131,12 @@ export class ClienteMcp {
   }
 
   private async pedir<T>(metodo: string, params: unknown, sinal: AbortSignal, prazo = PRAZO): Promise<T> {
+    if (sinal.aborted) throw new ErroMcp("rede", "Interrompido.");
     const id = this.proximoId++;
     let resposta = await this.enviar({ jsonrpc: "2.0", id, method: metodo, params }, sinal, prazo);
     // Sessão expirada: o servidor responde 404 a uma sessão que ele esqueceu.
     if (resposta.status === 404 && this.sessao) {
+      if (sinal.aborted) throw new ErroMcp("rede", "Interrompido.");
       this.sessao = null;
       if (metodo !== "initialize") await this.iniciar(sinal);
       resposta = await this.enviar({ jsonrpc: "2.0", id: this.proximoId++, method: metodo, params }, sinal, prazo);
@@ -159,7 +161,7 @@ export class ClienteMcp {
       }
       throw new ErroMcp("http", `O servidor respondeu ${resposta.status}.`, resposta.corpo.slice(0, 300));
     }
-    const msg = this.extrair<T>(resposta.corpo, resposta.id ?? id);
+    const msg = this.extrair<T>(resposta.corpo, resposta.id ?? id, resposta.sse);
     if (msg.error) throw new ErroMcp("jsonrpc", msg.error.message || "o servidor devolveu um erro", JSON.stringify(msg.error.data ?? null));
     if (msg.result === undefined) throw new ErroMcp("protocolo", "O servidor respondeu sem resultado.");
     return msg.result;
@@ -169,7 +171,8 @@ export class ClienteMcp {
     corpo: unknown,
     sinal: AbortSignal,
     limite = PRAZO,
-  ): Promise<{ ok: boolean; status: number; corpo: string; id: number; autenticacao?: string }> {
+  ): Promise<{ ok: boolean; status: number; corpo: string; id: number; sse: boolean; autenticacao?: string }> {
+    if (sinal.aborted) throw new ErroMcp("rede", "Interrompido.");
     // O navegador recusa cabeçalho malformado com um TypeError igual ao de
     // rede, antes de sair qualquer pedido: conferido aqui, para o usuário não
     // ir procurar um servidor desligado quando o defeito é o token colado.
@@ -186,6 +189,10 @@ export class ClienteMcp {
     const controlador = new AbortController();
     const parar = () => controlador.abort();
     sinal.addEventListener("abort", parar, { once: true });
+    if (sinal.aborted) {
+      sinal.removeEventListener("abort", parar);
+      throw new ErroMcp("rede", "Interrompido.");
+    }
     const prazo = setTimeout(parar, limite);
     try {
       // Solto, e não `this.buscar(...)`: o fetch do navegador recusa ser
@@ -205,8 +212,16 @@ export class ClienteMcp {
       const sessao = r.headers?.get?.("Mcp-Session-Id");
       if (sessao) this.sessao = sessao;
       const texto = r.status === 202 ? "" : await r.text();
+      const tipo = (r.headers?.get?.("Content-Type") ?? "").toLowerCase();
       const autenticacao = r.headers?.get?.("WWW-Authenticate") ?? undefined;
-      return { ok: r.ok, status: r.status, corpo: texto, id: (corpo as { id?: number }).id ?? 0, ...(autenticacao ? { autenticacao } : {}) };
+      return {
+        ok: r.ok,
+        status: r.status,
+        corpo: texto,
+        id: (corpo as { id?: number }).id ?? 0,
+        sse: tipo.includes("text/event-stream"),
+        ...(autenticacao ? { autenticacao } : {}),
+      };
     } catch (e) {
       if (controlador.signal.aborted && !sinal.aborted) throw new ErroMcp("rede", `O servidor não respondeu em ${Math.max(1, Math.round(limite / 1000))} segundos.`);
       if (sinal.aborted) throw new ErroMcp("rede", "Interrompido.");
@@ -228,28 +243,41 @@ export class ClienteMcp {
   }
 
   /** A mensagem com o `id` pedido, venha ela em JSON único ou num stream SSE. */
-  private extrair<T>(corpo: string, id: number): RespostaRpc<T> {
-    const texto = corpo.trim();
+  private extrair<T>(corpo: string, id: number, sse = false): RespostaRpc<T> {
+    const texto = corpo.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
     if (!texto) throw new ErroMcp("protocolo", "O servidor respondeu vazio.");
-    if (!texto.startsWith("event:") && !texto.startsWith("data:")) {
+    const ehSse = sse || /^(?:event:|data:|id:|retry:|:)/.test(texto);
+    if (!ehSse) {
+      let j: RespostaRpc<T> | Array<RespostaRpc<T>>;
       try {
-        const j = JSON.parse(texto) as RespostaRpc<T> | Array<RespostaRpc<T>>;
-        const lista = Array.isArray(j) ? j : [j];
-        return lista.find((m) => m.id === id) ?? lista[0];
+        j = JSON.parse(texto) as RespostaRpc<T> | Array<RespostaRpc<T>>;
       } catch {
         throw new ErroMcp("protocolo", "O servidor respondeu algo que não é JSON.", texto.slice(0, 200));
       }
+      const lista = Array.isArray(j) ? j : [j];
+      const encontrada = lista.find((m) => m && typeof m === "object" && m.id === id);
+      if (!encontrada) {
+        throw new ErroMcp(
+          "protocolo",
+          "O servidor respondeu para outro identificador de pedido.",
+          texto.slice(0, 200),
+        );
+      }
+      return encontrada;
     }
     for (const bloco of texto.split(/\n\n+/)) {
-      const dados = bloco
+      const linhasData = bloco
         .split("\n")
         .filter((l) => l.startsWith("data:"))
-        .map((l) => l.slice(5).trim())
-        .join("");
+        .map((l) => (l[5] === " " ? l.slice(6) : l.slice(5)));
+      if (!linhasData.length) continue;
+      const dados = linhasData.join("\n").trim();
       if (!dados) continue;
       try {
-        const m = JSON.parse(dados) as RespostaRpc<T>;
-        if (m.id === id) return m;
+        const parsed = JSON.parse(dados) as RespostaRpc<T> | Array<RespostaRpc<T>>;
+        const lista = Array.isArray(parsed) ? parsed : [parsed];
+        const encontrada = lista.find((m) => m && typeof m === "object" && m.id === id);
+        if (encontrada) return encontrada;
       } catch {
         continue;
       }

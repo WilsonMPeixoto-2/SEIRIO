@@ -1,10 +1,10 @@
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
-Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.2`, manifesto `3.9.5.14`) e **SEIRIO Login** (`1.3.3`).
+Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.3`, manifesto `3.9.5.15`) e **SEIRIO Login** (`1.3.3`).
 
 ---
 
-## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.2` / `3.9.5.14`)
+## 1. SEIRIO Plus — SEI.RIO Essencial (`1.5.3` / `3.9.5.15`)
 
 ### Ficha da loja (Store Listing)
 
@@ -36,7 +36,7 @@ Este documento reúne todos os textos, justificativas de permissões e declaraç
 
 ### Justificativa de cada permissão (aba Privacy)
 
-- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas e credenciais (chaves de IA e credenciais de Base de Dados `KEY_USER`/`API_KEY` isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync` nem incluídas em backups `config.json` exportados). Chaves de IA e demais bases **nunca** são gravadas no `localStorage` da página do SEI; apenas o módulo legado opcional **Gerenciar Atividades**, quando explicitamente ativo e configurado com perfil `atividades`, projeta no `localStorage` da origem do SEI os campos mínimos necessários (`baseName`, `baseTipo`, `conexaoTipo`, `URL_API`, `KEY_USER`, `CLIENT_ID`, sem `API_KEY`) para o script de página `sei-pro-atividades.js` — ao desativar `gerenciaratividades`, nenhum perfil `atividades` é espelhado e entradas residuais são limpas.
+- **`storage`:** Armazena localmente no navegador do usuário suas preferências de aparência (modo claro/escuro e paleta), módulos habilitados, favoritos, histórico local, projetos, demandas, memória do Assistente (estritamente local, sem envio ao `chrome.storage.sync`) e credenciais (chaves de IA e credenciais de Base de Dados `KEY_USER`/`API_KEY` isoladas exclusivamente em `chrome.storage.local`, nunca enviadas ao `chrome.storage.sync`, nunca incluídas em backups `config.json` exportados e **nunca** gravadas no `localStorage` da página do SEI — mesmo com `gerenciaratividades` ativo, apenas metadados não sensíveis são projetados e qualquer credencial residual legada é removida).
 - **`sidePanel`:** Exibe o painel lateral nativo do Chrome com as abas Favoritos, Histórico, Projetos, Demandas e Assistente de IA ao lado da tela do SEI.Rio.
 - **`alarms`:** Dispara periodicamente verificações locais e rotinas agendadas pelo próprio usuário no painel lateral, de forma compatível com o ciclo de vida efêmero do Service Worker MV3.
 - **Permissões opcionais (`notifications`, `downloads`, `idle`):** Solicitadas somente mediante clique explícito do usuário:

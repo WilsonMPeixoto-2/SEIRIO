@@ -558,8 +558,13 @@ interface Chamada {
   cabecalhos?: Record<string, string>;
 }
 
-function respostaFalsa(corpo: string, url = "https://sei.exemplo.gov.br/sei/x", ok = true) {
-  return { ok, url, __corpo: corpo } as unknown as Response;
+function respostaFalsa(
+  corpo: string,
+  url = "https://sei.exemplo.gov.br/sei/x",
+  ok = true,
+  status = ok ? 200 : 500,
+) {
+  return { ok, status, url, __corpo: corpo } as unknown as Response;
 }
 
 /** Monta o ambiente simulado; devolve também o registro do que foi chamado. */
@@ -1128,6 +1133,150 @@ checar(
     f?.urlUpload === "controlador.php?acao=documento_upload_anexo&infra_hash=dup",
     f?.urlUpload,
   );
+}
+
+/* --- regressões da auditoria 1.5.2: confirmação rígida e desfecho indeterminado --- */
+console.log("\n== confirmacao rigida do envio e reconciliacao ==");
+{
+  const URL_REORDENADA =
+    "https://sei.exemplo.gov.br/sei/controlador.php?id_documento=3009576&id_procedimento=99&acao_origem=documento_receber&acao=arvore_visualizar";
+  checar("URL valida com parametros reordenados e aceita", envioConcluido(URL_REORDENADA, "99"));
+  checar("URL de outro processo e recusada", !envioConcluido(URL_REORDENADA, "100"));
+  checar(
+    "URL sem id_documento e recusada",
+    !envioConcluido(
+      "https://sei.exemplo.gov.br/sei/controlador.php?acao=arvore_visualizar&acao_origem=documento_receber&id_procedimento=99",
+      "99",
+    ),
+  );
+
+  // 1) HTTP 500 mesmo com URL parecida com sucesso NAO vira sucesso.
+  {
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      return respostaFalsa("Erro interno do servidor", URL_SUCESSO, false, 500);
+    });
+    const erro = await codigoDoErro(() => enviarDocumentoExterno(pedido(), amb));
+    checar("HTTP 500 no POST final vira SEI_ENVIO_INDETERMINADO (nao sucesso)", erro === "SEI_ENVIO_INDETERMINADO", erro);
+  }
+
+  // 2) HTTP 400 (recusa clara) vira SEI_ENVIO_RECUSADO.
+  {
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      return respostaFalsa("<html><div class='infraExcecao'>Tamanho excedido</div></html>", "https://sei.exemplo.gov.br/sei/controlador.php?acao=documento_receber", false, 400);
+    });
+    const erro = await codigoDoErro(() => enviarDocumentoExterno(pedido(), amb));
+    checar("HTTP 400 no POST final vira SEI_ENVIO_RECUSADO", erro === "SEI_ENVIO_RECUSADO", erro);
+  }
+
+  // 3) Resposta referente a outro processo NAO e aceita como sucesso.
+  {
+    const URL_OUTRO_PROCESSO =
+      "https://sei.exemplo.gov.br/sei/controlador.php?acao=arvore_visualizar&acao_origem=documento_receber&id_procedimento=888&id_documento=3009576";
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      return respostaFalsa("", URL_OUTRO_PROCESSO, true, 200);
+    });
+    const erro = await codigoDoErro(() => enviarDocumentoExterno(pedido(), amb));
+    checar("redirecionamento para outro processo vira SEI_ENVIO_INDETERMINADO", erro === "SEI_ENVIO_INDETERMINADO", erro);
+  }
+
+  // 4) Redirecionamento sem id_documento NAO retorna sucesso com id vazio.
+  {
+    const URL_SEM_ID =
+      "https://sei.exemplo.gov.br/sei/controlador.php?acao=arvore_visualizar&acao_origem=documento_receber&id_procedimento=99";
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      return respostaFalsa("", URL_SEM_ID, true, 200);
+    });
+    const erro = await codigoDoErro(() => enviarDocumentoExterno(pedido(), amb));
+    checar("redirecionamento sem id_documento vira SEI_ENVIO_INDETERMINADO", erro === "SEI_ENVIO_INDETERMINADO", erro);
+  }
+
+  // 5) URL valida com parametros reordenados conclui com sucesso.
+  {
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      return respostaFalsa("", URL_REORDENADA, true, 200);
+    });
+    const r = await enviarDocumentoExterno(pedido(), amb);
+    checar("URL valida com parametros reordenados conclui e devolve o id", r.id === "3009576", r.id);
+  }
+
+  // 6) Falha de rede/timeout no POST final: sem novo documento na arvore -> INDETERMINADO;
+  //    com o documento efetivamente gravado na arvore -> reconcilia e evita duplicidade.
+  {
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      throw new Error("timeout de rede");
+    });
+    const erro = await codigoDoErro(() => enviarDocumentoExterno(pedido(), amb));
+    checar("falha de rede no POST final sem documento na arvore vira SEI_ENVIO_INDETERMINADO", erro === "SEI_ENVIO_INDETERMINADO", erro);
+  }
+  {
+    let consultasArvore = 0;
+    const ARVORE_COM_NOVO = `${ARVORE.replace("</script>", `Nos[1] = new infraArvoreNo("DOCUMENTO","3009999","683589","Oficio 32 tarjado");\n</script>`)}`;
+    const { amb } = ambienteFalso((c) => {
+      if (c.url.includes("infra_hash=ASSINADO123")) return respostaFalsa(ESCOLHA_SEI5);
+      if (c.url.includes("documento_escolher_tipo")) return respostaFalsa(TELA_EXTERNO);
+      throw new Error("timeout apos gravar");
+    });
+    amb.htmlDaArvore = async () => {
+      consultasArvore += 1;
+      return consultasArvore === 1 ? ARVORE : ARVORE_COM_NOVO;
+    };
+    const r = await enviarDocumentoExterno(pedido(), amb);
+    checar("timeout apos gravacao reconcilia pela arvore e devolve o id criado", r.id === "3009999" && consultasArvore === 2, `${r.id} (${consultasArvore})`);
+  }
+
+  // 7) enviarAoProcesso confere a arvore antes de repetir envio apos desfecho indeterminado.
+  {
+    const { enviarAoProcesso } = await import("@/ui/enviarAoProcesso");
+    const { ErroPonte } = await import("@/plataforma/ponteSei");
+    let tentativasEnvio = 0;
+    let consultasLista = 0;
+    let docsNaArvore: { id: string; nome: string; nativo: boolean; baixavel: boolean }[] = [];
+    const pFalsa = {
+      contexto: async () => ({ idProcedimento: "99", host: "prefeitura.sei.rio" }),
+      listarDocumentos: async () => {
+        consultasLista += 1;
+        return docsNaArvore;
+      },
+      enviarAoProcesso: async () => {
+        tentativasEnvio += 1;
+        if (tentativasEnvio === 1) throw new ErroPonte("SEI_ENVIO_INDETERMINADO", "timeout");
+        return { id: "777" };
+      },
+    };
+    const arq = { nome: "Parecer Unico 2026.pdf", bytes: new Uint8Array([1, 2, 3, 4]) };
+    const e1 = await codigoDoErro(() => enviarAoProcesso(arq, undefined, { ponte: () => pFalsa as never }));
+    checar("primeiro envio incerto propaga SEI_ENVIO_INDETERMINADO", e1 === "SEI_ENVIO_INDETERMINADO", e1);
+
+    // Se o documento ja apareceu na arvore, nova tentativa e barrada para evitar duplicidade.
+    docsNaArvore = [{ id: "555", nome: "Parecer Unico 2026", nativo: false, baixavel: true }];
+    const e2 = await codigoDoErro(() => enviarAoProcesso(arq, undefined, { ponte: () => pFalsa as never }));
+    checar(
+      "reenvio apos incerto consulta a arvore e barra duplicidade se documento ja existe",
+      e2 === "SEI_ENVIO_INDETERMINADO" && consultasLista === 1 && tentativasEnvio === 1,
+      `e2=${e2} lista=${consultasLista} envios=${tentativasEnvio}`,
+    );
+
+    // Se a arvore confirmou ausencia, permite repetir o envio.
+    docsNaArvore = [];
+    const r3 = await enviarAoProcesso(arq, undefined, { ponte: () => pFalsa as never });
+    checar(
+      "confirmada ausencia na arvore, reenvio prossegue normalmente",
+      r3.id === "777" && consultasLista === 2 && tentativasEnvio === 2,
+      `id=${r3.id} lista=${consultasLista} envios=${tentativasEnvio}`,
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ *

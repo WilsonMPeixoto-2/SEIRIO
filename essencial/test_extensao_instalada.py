@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.14' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.15' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -634,7 +634,8 @@ class InstalledExtension(unittest.TestCase):
         </body></html>''')
         try:
             self.page.goto(url)
-            # Aguarda js/init.js popular localStorage.configBasePro com atividades ativo (sem API_KEY).
+            # Aguarda js/init.js popular localStorage.configBasePro com metadados de atividades
+            # SEM gravar KEY_USER nem API_KEY no localStorage da página.
             self.page.wait_for_function('''() => {
                 const raw = localStorage.getItem('configBasePro');
                 return !!(raw && raw.includes('AtivTeste'));
@@ -643,7 +644,9 @@ class InstalledExtension(unittest.TestCase):
                 base: localStorage.getItem('configBasePro') || '',
                 ativ: localStorage.getItem('configBasePro_atividades') || '',
             })''')
-            self.assertIn('SEGREDO-USER', ativo_state['base'])
+            self.assertIn('AtivTeste', ativo_state['base'])
+            self.assertNotIn('SEGREDO-USER', ativo_state['base'])
+            self.assertNotIn('SEGREDO-USER', ativo_state['ativ'])
             self.assertNotIn('SEGREDO-API-PROIBIDO', ativo_state['base'])
             self.assertNotIn('SEGREDO-API-PROIBIDO', ativo_state['ativ'])
             # Aguarda chosen + chosenImage carregarem em ordem no mundo da pagina sem erro.

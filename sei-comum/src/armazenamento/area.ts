@@ -16,6 +16,8 @@ export interface Area {
   chaves?(): Promise<string[]>;
   /** Avisa mudanças feitas por QUALQUER contexto (outra aba, o app, o content script). */
   aoMudar(cb: (m: Mudancas) => void): () => void;
+  /** Escopo de coordenação exclusiva (ex.: `chrome:local` compartilhado entre abas ou id isolado em memória). */
+  readonly escopoTrava?: string;
 }
 
 /**
@@ -58,6 +60,7 @@ export function ouvirMudancasDoChrome(ouvinte: (mudancas: Record<string, chrome.
 
 export function areaChrome(area: chrome.storage.StorageArea, nome: "local" | "sync" | "session"): Area {
   return {
+    escopoTrava: `chrome:${nome}`,
     obter: async (chaves = null) => (await area.get(chaves)) as Record<string, unknown>,
     gravar: async (itens) => {
       await area.set(itens);
@@ -84,13 +87,17 @@ export function areaChrome(area: chrome.storage.StorageArea, nome: "local" | "sy
   };
 }
 
+let proximoEscopoMemoria = 0;
+
 export function areaMemoria(inicial: Record<string, unknown> = {}): Area {
+  const escopoTrava = `memoria:${++proximoEscopoMemoria}`;
   const dados = new Map<string, unknown>(Object.entries(structuredClone(inicial)));
   const ouvintes = new Set<(m: Mudancas) => void>();
   const avisar = (m: Mudancas) => {
     if (Object.keys(m).length) for (const o of [...ouvintes]) o(m);
   };
   return {
+    escopoTrava,
     async obter(chaves = null) {
       const lista = chaves === null ? [...dados.keys()] : typeof chaves === "string" ? [chaves] : chaves;
       const saida: Record<string, unknown> = {};

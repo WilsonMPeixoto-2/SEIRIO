@@ -250,4 +250,96 @@ export async function verificarMcpUi(): Promise<void> {
     const decisao = await promessa;
     checar("fechar sem escolher e recusa", decisao.permitido === false, decisao);
   }
+
+  secao("mcp/ui: editar URL do conector revoga credenciais, consentimento e permissoes");
+  {
+    const conectorBase = (): Conector => ({
+      id: "c-edit",
+      nome: "Compras",
+      url: "https://mcp.compras.gov.br/v1/mcp",
+      ativo: true,
+      auth: { tipo: "token", cabecalho: "Authorization", valor: "Bearer segredo-antigo" },
+      padrao: "sempre",
+      permissoes: { buscar: "sempre", apagar: "bloqueado" },
+      tools: [tool("buscar"), tool("apagar")],
+      servidor: { nome: "Compras", versao: "1", protocolo: "2025-06-18" },
+      verificadoEm: 123,
+      consentido: true,
+    });
+
+    // 1) Trocar host OU caminho na mesma origem sem digitar novo token limpa token anterior e permissoes
+    for (const [rotulo, novaUrl] of [
+      ["outro host", "https://mcp.outro.gov.br/v1/mcp"],
+      ["outro caminho na mesma origem", "https://mcp.compras.gov.br/v2/admin"],
+    ] as const) {
+      let guardados: Conector[] = [conectorBase()];
+      const verificados: Conector[] = [];
+      const avisos: string[] = [];
+      const { abrirModal, ultimo } = fabricarModal();
+      const secaoUI = secaoConectores({
+        conectores: () => guardados,
+        definir: async (l) => void (guardados = l),
+        abrirModal,
+        aviso: (t) => avisos.push(t),
+        verificar: async (c) => {
+          verificados.push(structuredClone(c));
+          return c;
+        },
+      });
+      ([...secaoUI.elemento.querySelectorAll("button.icone")] as HTMLButtonElement[]).find((b) => b.title === "Editar")!.click();
+      const dlg = ultimo()!;
+      const campos = [...dlg.querySelectorAll("input")] as HTMLInputElement[];
+      // Mesmo sem disparar evento input (pior caso), alterar apenas url.value não pode vazar token antigo
+      campos[1].value = novaUrl;
+      botao(dlg, "Salvar")!.click();
+      await new Promise((r) => setTimeout(r, 20));
+      const salvo = guardados[0];
+      checar(`${rotulo}: token antigo nao e salvo nem enviado ao novo endereco`, salvo.auth.tipo === "nenhuma" && verificados[0]?.auth.tipo === "nenhuma", salvo.auth);
+      checar(`${rotulo}: padrao volta para aprovar e apenas bloqueado sobrevive`, salvo.padrao === "aprovar" && !("buscar" in salvo.permissoes) && salvo.permissoes.apagar === "bloqueado", { padrao: salvo.padrao, permissoes: salvo.permissoes });
+      checar(`${rotulo}: consentimento, catalogo e servidor anteriores sao limpos`, !salvo.consentido && !salvo.tools && !salvo.servidor && !salvo.verificadoEm, salvo);
+    }
+
+    // 2) Trocar URL E informar token NOVO usa o novo token, mas ainda limpa consentimento e permissoes
+    {
+      let guardados: Conector[] = [conectorBase()];
+      const { abrirModal, ultimo } = fabricarModal();
+      const secaoUI = secaoConectores({
+        conectores: () => guardados,
+        definir: async (l) => void (guardados = l),
+        abrirModal,
+        aviso: () => undefined,
+        verificar: async (c) => c,
+      });
+      ([...secaoUI.elemento.querySelectorAll("button.icone")] as HTMLButtonElement[]).find((b) => b.title === "Editar")!.click();
+      const dlg = ultimo()!;
+      const campos = [...dlg.querySelectorAll("input")] as HTMLInputElement[];
+      campos[1].value = "https://mcp.novo.gov.br/mcp";
+      campos[3].value = "Bearer token-novo";
+      botao(dlg, "Salvar")!.click();
+      await new Promise((r) => setTimeout(r, 20));
+      const salvo = guardados[0];
+      checar("novo endereco com novo token guarda o novo token e zera consentimento/sempre", salvo.auth.tipo === "token" && salvo.auth.valor === "Bearer token-novo" && !salvo.consentido && salvo.padrao === "aprovar", salvo);
+    }
+
+    // 3) Editar apenas o nome (mesmo endpoint) preserva token, consentimento e permissoes
+    {
+      let guardados: Conector[] = [conectorBase()];
+      const { abrirModal, ultimo } = fabricarModal();
+      const secaoUI = secaoConectores({
+        conectores: () => guardados,
+        definir: async (l) => void (guardados = l),
+        abrirModal,
+        aviso: () => undefined,
+        verificar: async (c) => c,
+      });
+      ([...secaoUI.elemento.querySelectorAll("button.icone")] as HTMLButtonElement[]).find((b) => b.title === "Editar")!.click();
+      const dlg = ultimo()!;
+      const campos = [...dlg.querySelectorAll("input")] as HTMLInputElement[];
+      campos[0].value = "Compras Renomeado";
+      botao(dlg, "Salvar")!.click();
+      await new Promise((r) => setTimeout(r, 20));
+      const salvo = guardados[0];
+      checar("editar apenas o nome preserva token, consentimento e permissoes", salvo.nome === "Compras Renomeado" && salvo.auth.tipo === "token" && salvo.auth.valor === "Bearer segredo-antigo" && salvo.consentido === true && salvo.padrao === "sempre", salvo);
+    }
+  }
 }

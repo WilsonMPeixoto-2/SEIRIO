@@ -22,6 +22,7 @@ import type { PDFPageProxy } from "pdfjs-dist";
 import type { Caixa } from "./geometria";
 import type {
   FonteDoDocumento,
+  LeitorDeSaida,
   PaginaRasterizada,
   PerfilRaster,
   Rasterizador,
@@ -135,6 +136,36 @@ export async function criarFontePdfJs(
       } catch {
         // Página sem texto extraível não é erro: é digitalização. A camada
         // invisível simplesmente não tem o que reescrever ali.
+        return null;
+      } finally {
+        pag.cleanup();
+      }
+    },
+    async destruir() {
+      await tarefa.destroy();
+    },
+  };
+}
+
+/**
+ * Abre o PDF final no pdf.js apenas para leitura de texto das páginas,
+ * alimentando as provas de geometria e extração de texto em `verificarTarja`.
+ */
+export async function criarLeitorTextoPdfJs(
+  bytes: Uint8Array,
+  senha?: string,
+): Promise<LeitorDeSaida> {
+  const pdfjs = await carregarPdfJs();
+  const tarefa = pdfjs.getDocument(opcoesDocumento(new Uint8Array(bytes), senha));
+  const doc = await tarefa.promise;
+
+  return {
+    async lerTexto(pagina: number) {
+      const pag = await doc.getPage(pagina);
+      try {
+        const conteudo = await pag.getTextContent();
+        return conteudo as unknown as Awaited<ReturnType<FonteDoDocumento["lerTexto"]>>;
+      } catch {
         return null;
       } finally {
         pag.cleanup();

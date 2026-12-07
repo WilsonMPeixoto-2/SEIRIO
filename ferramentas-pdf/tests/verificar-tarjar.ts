@@ -31,7 +31,11 @@ import type {
   PaginaRasterizada,
   RetanguloTarja,
 } from "@/lib/ferramentas/tarjar/tarjar";
-import { varrerBytes, variantesDeCodificacao } from "@/lib/ferramentas/tarjar/verificarTarja";
+import {
+  varrerBytes,
+  variantesDeCodificacao,
+  verificarTarja,
+} from "@/lib/ferramentas/tarjar/verificarTarja";
 import type { ConteudoDeTexto } from "@/lib/ferramentas/tarjar/textoPagina";
 import { construirTextoPagina, caixasDoIntervalo } from "@/lib/ferramentas/tarjar/textoPagina";
 import { detectarNaPagina, TIPOS_ORDENADOS } from "@/lib/ferramentas/tarjar/deteccao";
@@ -218,6 +222,165 @@ async function main() {
             fonte,
           },
         ),
+    );
+  }
+
+  console.log("\n== regressão P0: referência inter-página (/Annots /Dest e /AA) não vaza página tarjada ==");
+  {
+    const SEGREDO_P0 = "SEGREDO-CONFIDENCIAL-99887766";
+    const doc = await PDFDocument.create();
+    const f = await doc.embedFont(StandardFonts.Helvetica);
+
+    const p1 = doc.addPage([595, 842]);
+    p1.drawText(`Informacao protegida ${SEGREDO_P0} sigilosa`, { x: 50, y: 700, size: 12, font: f });
+    p1.drawText(PUBLICO, { x: 50, y: 650, size: 12, font: f });
+
+    const p2 = doc.addPage([595, 842]);
+    p2.drawText("Segunda pagina com link interno para a primeira.", { x: 50, y: 700, size: 12, font: f });
+
+    // Anotação /Link e ação /AA na página 2 apontando diretamente para o PDFRef da página 1.
+    // Sem higienizar `origem` ANTES de `copyPages`, o pdf-lib clonava toda a página 1
+    // (incluindo seu stream original com o segredo) como objeto órfão no PDF final.
+    const annot = doc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [50, 690, 260, 715],
+      Dest: [p1.ref, PDFName.of("Fit")],
+      A: { S: "GoTo", D: [p1.ref, PDFName.of("Fit")] },
+    });
+    const annotRef = doc.context.register(annot);
+    p2.node.set(PDFName.of("Annots"), doc.context.obj([annotRef]));
+    p2.node.set(
+      PDFName.of("AA"),
+      doc.context.obj({ O: { S: "GoTo", D: [p1.ref, PDFName.of("Fit")] } }),
+    );
+    p2.node.set(PDFName.of("PieceInfo"), doc.context.obj({ Origem: { Alvo: p1.ref } }));
+
+    const bytesComReferencia = await doc.save({ useObjectStreams: false });
+    checar("controle: original contém o segredo", await contemTermo(bytesComReferencia, SEGREDO_P0));
+
+    const view: [number, number, number, number] = [0, 0, 595, 842];
+    const fonte: FonteDoDocumento = {
+      totalDePaginas: 2,
+      rasterizar: rasterizadorFalso(view),
+      lerTexto: leitorFalso({
+        1: {
+          items: [
+            item("Informacao protegida ", 50, 700, 90),
+            item(SEGREDO_P0, 165, 700, 170),
+            item(PUBLICO, 50, 650, 160),
+          ],
+        },
+        2: {
+          items: [item("Segunda pagina com link interno para a primeira.", 50, 700, 260)],
+        },
+      }),
+    };
+
+    // Tarja MANUAL (sem textoSuprimido informado): o motor ainda precisa eliminar
+    // o objeto órfão e coletar o texto sob a tarja para a conferência.
+    let destruiuLeitorSaida = false;
+    const r = await tarjarPdf(
+      { nome: "referencia-cruzada.pdf", bytes: bytesComReferencia },
+      {
+        tarjas: [{ pagina: 1, caixa: { x0: 160, y0: 694, x1: 345, y1: 714 } }],
+        fonte,
+        exigirVerificacaoCompleta: true,
+        abrirLeitorDeTexto: async () => ({
+          lerTexto: leitorFalso({
+            1: {
+              items: [
+                item("Informacao protegida ", 50, 700, 90),
+                // Simula o bloco █ escrito pela própria ferramenta sobre a tarja.
+                item("████████████", 160, 698, 170),
+                item(PUBLICO, 50, 650, 160),
+              ],
+            },
+            2: {
+              items: [item("Segunda pagina com link interno para a primeira.", 50, 700, 260)],
+            },
+          }),
+          destruir() {
+            destruiuLeitorSaida = true;
+          },
+        }),
+      },
+    );
+
+    checar("P0: segredo 100% ausente em todos os objetos do PDF final", !(await contemTermo(r.bytes, SEGREDO_P0)));
+    checar("P0: verificação completa rodou todas as 4 provas", r.verificacao?.provas.join(",") === "estrutura,bytes,geometria,termos", r.verificacao?.provas.join(","));
+    checar("P0: leitor de saída foi encerrado", destruiuLeitorSaida);
+
+    const saida = await PDFDocument.load(r.bytes, { updateMetadata: false });
+    const paginasVivas = new Set(saida.getPages().map((p) => p.ref.toString()));
+    let paginasOrfas = 0;
+    for (const [ref, obj] of saida.context.enumerateIndirectObjects()) {
+      if (obj instanceof PDFDict && obj.get(PDFName.of("Type"))?.toString() === "/Page" && !paginasVivas.has(ref.toString())) {
+        paginasOrfas += 1;
+      }
+    }
+    checar("P0: zero objetos /Page órfãos no PDF final", paginasOrfas === 0, `orfas=${paginasOrfas}`);
+    const p2Saida = saida.getPage(1).node;
+    checar(
+      "P0: página preservada sem /Annots, /AA nem /PieceInfo",
+      !p2Saida.has(PDFName.of("Annots")) &&
+        !p2Saida.has(PDFName.of("AA")) &&
+        !p2Saida.has(PDFName.of("PieceInfo")),
+    );
+
+    // Exigência fail-closed: se exigirVerificacaoCompleta=true e não há leitor, reprova.
+    await esperaErro(
+      "exigirVerificacaoCompleta sem leitor de saída falha fechado",
+      "TARJA_NAO_VERIFICADA",
+      () =>
+        tarjarPdf(
+          { nome: "referencia-cruzada.pdf", bytes: bytesComReferencia },
+          {
+            tarjas: [{ pagina: 1, caixa: { x0: 160, y0: 694, x1: 345, y1: 714 } }],
+            fonte,
+            exigirVerificacaoCompleta: true,
+          },
+        ),
+    );
+
+    // Prova de geometria: se texto real (não-bloco) permanecer sob tarja manual, reprova.
+    await esperaErro(
+      "prova de geometria veta texto real restante sob tarja manual",
+      "TARJA_NAO_VERIFICADA",
+      () =>
+        tarjarPdf(
+          { nome: "referencia-cruzada.pdf", bytes: bytesComReferencia },
+          {
+            tarjas: [{ pagina: 1, caixa: { x0: 160, y0: 694, x1: 345, y1: 714 } }],
+            fonte,
+            exigirVerificacaoCompleta: true,
+            abrirLeitorDeTexto: async () => ({
+              lerTexto: leitorFalso({
+                1: { items: [item("VAZOU", 180, 700, 45)] },
+                2: { items: [] },
+              }),
+            }),
+          },
+        ),
+    );
+
+    // Prova estrutural direta: PDF adulterado com objeto /Page órfão é vetado por verificarTarja.
+    const adulterado = await PDFDocument.load(r.bytes, { updateMetadata: false });
+    const orfao = adulterado.context.obj({
+      Type: "Page",
+      MediaBox: [0, 0, 595, 842],
+    });
+    adulterado.context.register(orfao);
+    const bytesAdulterados = await adulterado.save({ useObjectStreams: true });
+    const verOrfao = await verificarTarja(bytesAdulterados, {
+      alvos: [],
+      termos: [],
+      totalDePaginas: 2,
+    });
+    checar(
+      "verificarTarja veta PDF com objeto /Page órfão",
+      !verOrfao.aprovado && verOrfao.falhas.some((f) => f.motivo === "OBJETO_ORFAO"),
+      JSON.stringify(verOrfao.falhas),
     );
   }
 

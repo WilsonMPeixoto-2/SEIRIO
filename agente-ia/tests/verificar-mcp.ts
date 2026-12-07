@@ -102,4 +102,66 @@ export async function verificarMcp(): Promise<void> {
   }) as unknown as typeof fetch;
   const e3 = (await lanca(() => new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, caiu).iniciar(sinal()))) as ErroMcp;
   checar("falha de rede vira codigo rede", e3?.codigo === "rede", e3?.message);
+
+  secao("mcp: regressões (abort prévio, id divergente e SSE CRLF/comentários)");
+  {
+    // 1) Sinal já abortado NÃO pode iniciar nenhuma requisição de rede.
+    let chamadas = 0;
+    const espia = (async () => {
+      chamadas += 1;
+      return { ok: true, status: 200, headers: { get: () => "application/json" }, text: async () => "{}" } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const ac = new AbortController();
+    ac.abort();
+    const eAbort = (await lanca(() => new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, espia).chamar("escrever", {}, ac.signal))) as ErroMcp;
+    checar("sinal já abortado falha com rede/Interrompido sem disparar fetch", eAbort?.codigo === "rede" && chamadas === 0, `codigo=${eAbort?.codigo} chamadas=${chamadas}`);
+  }
+  {
+    // 2) Resposta JSON com id de outra solicitação é recusada (nunca cai em lista[0]).
+    const idErrado = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json" },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: 999, result: INICIO }),
+      }) as unknown as Response) as unknown as typeof fetch;
+    const eId = (await lanca(() => new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, idErrado).iniciar(sinal()))) as ErroMcp;
+    checar("resposta JSON com id de outra solicitação é rejeitada como protocolo", eId?.codigo === "protocolo", eId?.message);
+
+    const loteSemId = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json" },
+        text: async () => JSON.stringify([{ jsonrpc: "2.0", id: 888, result: INICIO }]),
+      }) as unknown as Response) as unknown as typeof fetch;
+    const eLote = (await lanca(() => new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, loteSemId).iniciar(sinal()))) as ErroMcp;
+    checar("lote JSON sem o id solicitado também é rejeitado", eLote?.codigo === "protocolo", eLote?.message);
+  }
+  {
+    // 3) SSE válido com CRLF (\r\n), comentário inicial (: ping), id: e multi-linha data:.
+    const sseCrlf = (async (_u: string, init: RequestInit) => {
+      const corpo = JSON.parse(String(init.body)) as { id?: number };
+      const linhasPayload = JSON.stringify(
+        { jsonrpc: "2.0", id: corpo.id, result: { content: [{ type: "text", text: "ok-crlf" }] } },
+        null,
+        2,
+      )
+        .split("\n")
+        .map((l) => `data: ${l}`)
+        .join("\r\n");
+      const stream =
+        `: keep-alive\r\nretry: 3000\r\n\r\n` +
+        `id: 10\r\nevent: message\r\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 9999, result: { content: [{ type: "text", text: "errado" }] } })}\r\n\r\n` +
+        `id: 11\r\nevent: message\r\n${linhasPayload}\r\n\r\n`;
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k: string) => (k.toLowerCase() === "content-type" ? "text/event-stream; charset=utf-8" : null) },
+        text: async () => stream,
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const rCrlf = await new ClienteMcp({ url: "https://m.exemplo.com/mcp" }, sseCrlf).chamar("consultar", {}, sinal());
+    checar("SSE com CRLF, comentário, id: e multi-linha data: é aceito e escolhe o id certo", rCrlf === "ok-crlf", rCrlf);
+  }
 }

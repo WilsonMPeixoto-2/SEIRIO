@@ -732,8 +732,9 @@ def install_updates(out, manifest):
           '        });\n'
           '    });')
     # Reidrata credenciais locais de bases (seirio_perfis_segredos_v1 em storage.local) em memória,
-    # mantendo chrome.storage.sync livre de KEY_USER e API_KEY, só espelha atividades no localStorage
-    # quando gerenciaratividades está ativo (sem API_KEY) e protege storage contra contexto invalidado.
+    # mantendo chrome.storage.sync e localStorage da página 100% livres de KEY_USER e API_KEY,
+    # só espelhando metadados não sensíveis de atividades quando gerenciaratividades está ativo
+    # e protegendo storage contra contexto invalidado.
     patch(
         out, 'js/init.js',
         "function cacheConfigPaginaPro(texto) {\n"
@@ -769,12 +770,12 @@ def install_updates(out, manifest):
         "            if (typeof lista[i]['configGeral'] !== 'undefined') { paraPagina.push({configGeral: lista[i]['configGeral']}); }\n"
         "            else if (ativLigado && lista[i]['baseTipo'] == 'atividades') {\n"
         "                var p = lista[i];\n"
+        "                // Nunca gravar KEY_USER nem API_KEY no localStorage da página.\n"
         "                paraPagina.push({\n"
         "                    baseName: p.baseName,\n"
         "                    baseTipo: p.baseTipo,\n"
         "                    conexaoTipo: p.conexaoTipo,\n"
         "                    URL_API: p.URL_API,\n"
-        "                    KEY_USER: p.KEY_USER,\n"
         "                    CLIENT_ID: p.CLIENT_ID\n"
         "                });\n"
         "            }\n"
@@ -782,6 +783,19 @@ def install_updates(out, manifest):
         "        localStorage.setItem('configBasePro', JSON.stringify(paraPagina));\n"
         "        if (!ativLigado) {\n"
         "            try { localStorage.removeItem('configBasePro_atividades'); } catch (e) {}\n"
+        "        } else {\n"
+        "            // Higieniza eventual cache legado que ainda contenha KEY_USER/API_KEY.\n"
+        "            try {\n"
+        "                var rawAtiv = localStorage.getItem('configBasePro_atividades');\n"
+        "                if (rawAtiv) {\n"
+        "                    var objAtiv = JSON.parse(rawAtiv);\n"
+        "                    if (objAtiv && typeof objAtiv === 'object' && ('KEY_USER' in objAtiv || 'API_KEY' in objAtiv)) {\n"
+        "                        delete objAtiv.KEY_USER;\n"
+        "                        delete objAtiv.API_KEY;\n"
+        "                        localStorage.setItem('configBasePro_atividades', JSON.stringify(objAtiv));\n"
+        "                    }\n"
+        "                }\n"
+        "            } catch (e) {}\n"
         "        }\n"
         "    } catch (e) {\n"
         "        localStorage.setItem('configBasePro', '');\n"
@@ -1318,6 +1332,16 @@ def install_updates(out, manifest):
         out, 'js/init.js',
         "typeof dataValues[perfilSelected].hasOwnProperty('KEY_USER')",
         "Object.prototype.hasOwnProperty.call(dataValues[perfilSelected], 'KEY_USER')",
+    )
+    patch(
+        out, 'js/init.js',
+        "localStorage.setItem('configBasePro_atividades', JSON.stringify({URL_API: perfil.URL_API, KEY_USER: perfil.KEY_USER, CLIENT_ID: perfil.CLIENT_ID}));",
+        "localStorage.setItem('configBasePro_atividades', JSON.stringify({URL_API: perfil.URL_API, CLIENT_ID: perfil.CLIENT_ID}));",
+    )
+    patch(
+        out, 'js/init_db.js',
+        "else if (dataValues[k]['baseTipo'] == 'atividades') { paraPagina.push(dataValues[k]); }",
+        "else if (dataValues[k]['baseTipo'] == 'atividades') { var bp = dataValues[k]; paraPagina.push({baseName: bp.baseName, baseTipo: bp.baseTipo, conexaoTipo: bp.conexaoTipo, URL_API: bp.URL_API, CLIENT_ID: bp.CLIENT_ID}); }",
     )
     patch(
         out, 'js/init_db.js',
@@ -2114,8 +2138,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.14'
-        m['version_name'] = '1.5.2 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.15'
+        m['version_name'] = '1.5.3 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2145,12 +2169,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.2 — versão estável publicada em 06/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.3 — versão estável publicada em 07/12/2026 (Brasília)\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
-                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
+                'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.2\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.3\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'

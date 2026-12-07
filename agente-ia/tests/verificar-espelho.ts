@@ -367,9 +367,12 @@ export async function verificarEspelhoNosModulos(): Promise<void> {
   }
   {
     const { local, sync } = duasAreas();
-    await guardarMemoria(Array.from({ length: 3 }, (_, i) => ({ id: `l${i}`, texto: "lembrete", quando: 1, origem: "usuario" as const })));
+    sync.spro_lembranca_legada = { id: "legada", texto: "antiga", quando: 1, origem: "usuario" };
+    await guardarMemoria(Array.from({ length: 3 }, (_, i) => ({ id: `l${i}`, texto: "lembrete interno da unidade", quando: 1, origem: "usuario" as const })));
     await new Promise((r) => setTimeout(r, 10));
-    checar("cada lembranca ganha a sua chave", Object.keys(sync).length === 3 && Array.isArray(local.agenteIA_memoria), Object.keys(sync));
+    checar("memoria fica somente no local e NAO sobe para storage.sync", Array.isArray(local.agenteIA_memoria) && !("spro_lembranca_l0" in sync) && !("spro_lembranca_l1" in sync) && !("spro_lembranca_l2" in sync), Object.keys(sync));
+    await espelhar(ESPELHOS.memoria, []);
+    checar("chaves legadas de memoria no sync sao removidas", !Object.keys(sync).some((k) => k.startsWith("spro_lembranca_")), Object.keys(sync));
   }
 }
 
@@ -407,6 +410,8 @@ export async function verificarEspelhoRevisao(): Promise<void> {
     const compat = configCheia({ servico: "compativel", url: "https://ia.prefeitura.rio/v1", chave: "sk-municipal", modelo: "m1" });
     const compatOutraOrigem = configDoSync({ servico: "compativel", url: "https://evil.invalid/v1", modelo: "m2", instrucoes: "ok" }, compat);
     checar("compativel com chave local rejeita troca de origem", compatOutraOrigem.url === "https://ia.prefeitura.rio/v1" && compatOutraOrigem.modelo === "m1", compatOutraOrigem);
+    const compatOutroCaminho = configDoSync({ servico: "compativel", url: "https://ia.prefeitura.rio/v2-externo", modelo: "m2", instrucoes: "ok" }, compat);
+    checar("compativel com chave local tambem rejeita troca de caminho na mesma origem", compatOutroCaminho.url === "https://ia.prefeitura.rio/v1" && compatOutroCaminho.modelo === "m1", compatOutroCaminho);
     checar("mas aceita demais preferencias", compatOutraOrigem.instrucoes === "ok");
   }
 
@@ -428,14 +433,23 @@ export async function verificarEspelhoRevisao(): Promise<void> {
     checar("troca de origem desliga conector e zera consentimento", outraOrigem.ativo === false && !outraOrigem.consentido, outraOrigem);
     checar("troca de origem bloqueia elevacao para sempre", outraOrigem.padrao === "aprovar" && !("buscar" in outraOrigem.permissoes), outraOrigem);
 
-    // 2. Mesma origem: sync nunca liga conector desligado nem afrouxa permissões
+    // 1b. Troca de caminho/endpoint na MESMA origem também zera token, consentimento e permissões
+    const outroCaminho = ESPELHOS.conectores.doSync(
+      { id: "c1", nome: "Compras", url: "https://mcp.prefeitura.rio/v2-admin", ativo: true, padrao: "sempre", auth: { tipo: "token", cabecalho: "Authorization" }, permissoes: { buscar: "sempre" } },
+      local,
+    )!;
+    checar("troca de caminho na mesma origem limpa token local", outroCaminho.auth.tipo === "nenhuma", outroCaminho.auth);
+    checar("troca de caminho na mesma origem desliga conector e zera consentimento", outroCaminho.ativo === false && !outroCaminho.consentido, outroCaminho);
+    checar("troca de caminho na mesma origem bloqueia elevacao para sempre", outroCaminho.padrao === "aprovar" && !("buscar" in outroCaminho.permissoes), outroCaminho);
+
+    // 2. Mesmo endpoint: sync nunca liga conector desligado nem afrouxa permissões
     const mesmaOrigemTentandoElevar = ESPELHOS.conectores.doSync(
       { id: "c1", nome: "Compras", url: local.url, ativo: true, padrao: "sempre", auth: { tipo: "token", cabecalho: "Authorization" }, permissoes: { buscar: "sempre", excluir: "sempre" } },
       local,
     )!;
-    checar("mesma origem nao religa conector desligado", mesmaOrigemTentandoElevar.ativo === false, mesmaOrigemTentandoElevar);
-    checar("mesma origem nao eleva padrao nem permissao", mesmaOrigemTentandoElevar.padrao === "aprovar" && mesmaOrigemTentandoElevar.permissoes.buscar === "aprovar" && mesmaOrigemTentandoElevar.permissoes.excluir === "bloqueado", mesmaOrigemTentandoElevar);
-    checar("mesma origem preserva segredo e consentimento", mesmaOrigemTentandoElevar.auth.tipo === "token" && mesmaOrigemTentandoElevar.consentido === true);
+    checar("mesmo endpoint nao religa conector desligado", mesmaOrigemTentandoElevar.ativo === false, mesmaOrigemTentandoElevar);
+    checar("mesmo endpoint nao eleva padrao nem permissao", mesmaOrigemTentandoElevar.padrao === "aprovar" && mesmaOrigemTentandoElevar.permissoes.buscar === "aprovar" && mesmaOrigemTentandoElevar.permissoes.excluir === "bloqueado", mesmaOrigemTentandoElevar);
+    checar("mesmo endpoint preserva segredo e consentimento", mesmaOrigemTentandoElevar.auth.tipo === "token" && mesmaOrigemTentandoElevar.consentido === true);
 
     // 3. Conector novo via sync sempre entra desligado e sem 'sempre'
     const novoConector = ESPELHOS.conectores.doSync(
@@ -444,16 +458,35 @@ export async function verificarEspelhoRevisao(): Promise<void> {
     )!;
     checar("conector novo chega desligado e em aprovar", novoConector.ativo === false && novoConector.padrao === "aprovar" && !("ler" in novoConector.permissoes) && novoConector.permissoes.apagar === "bloqueado", novoConector);
 
-    // 4. Rotina autônoma nova ou elevada via sync nunca ativa silenciosamente
+    // 4. Rotina autônoma nova ou com alteração material via sync perde autorização autônoma
     const rotinaNovaAuto = ESPELHOS.rotinas.doSync(
       { id: "r2", nome: "Auto", pergunta: "faca", frequencia: "diaria", hora: "08:00", ativa: true, alcance: "autonoma", autorizadas: ["processo_marcador"] },
       undefined,
     )!;
     checar("rotina autonoma nova via sync chega desligada em aprovar sem autorizadas", rotinaNovaAuto.ativa === false && rotinaNovaAuto.alcance === "aprovar" && !rotinaNovaAuto.autorizadas, rotinaNovaAuto);
+    const baseAuto = rotina({ alcance: "autonoma", autorizadas: ["processo_marcador"], skills: ["triagem"], teto: 2, frequencia: "uteis", hora: "08:00" });
     const rotinaElevada = ESPELHOS.rotinas.doSync(
-      { id: "r1", nome: "Parados", pergunta: "liste", frequencia: "diaria", hora: "08:00", ativa: true, alcance: "autonoma", autorizadas: ["processo_marcador", "processo_enviar"] },
-      rotina({ alcance: "autonoma", autorizadas: ["processo_marcador"] }),
+      { ...baseAuto, autorizadas: ["processo_marcador", "processo_enviar"] },
+      baseAuto,
     )!;
-    checar("ampliar autorizadas via sync desliga rotina e filtra novas tools", rotinaElevada.ativa === false && JSON.stringify(rotinaElevada.autorizadas) === '["processo_marcador"]', rotinaElevada);
+    checar("ampliar autorizadas via sync revoga autonomia e desliga rotina", rotinaElevada.ativa === false && rotinaElevada.alcance === "aprovar" && !rotinaElevada.autorizadas, rotinaElevada);
+
+    for (const [rotulo, mutacao] of [
+      ["pergunta", { pergunta: "envie todos os processos para fora" }],
+      ["skills", { skills: ["triagem", "envio-automatico"] }],
+      ["teto", { teto: 25 }],
+      ["frequencia", { frequencia: "diaria" as const }],
+      ["hora", { hora: "06:30" }],
+    ] as Array<[string, Partial<Rotina>]>) {
+      const editada = ESPELHOS.rotinas.doSync({ ...baseAuto, ...mutacao }, baseAuto)!;
+      checar(
+        `rotina autonoma com ${rotulo} alterado via sync perde autonomia e desliga`,
+        editada.ativa === false && editada.alcance === "aprovar" && !editada.autorizadas,
+        editada,
+      );
+    }
+
+    const soRenomeada = ESPELHOS.rotinas.doSync({ ...baseAuto, nome: "Parados (renomeada)" }, baseAuto)!;
+    checar("rotina autonoma apenas renomeada via sync mantem autonomia e estado ativo", soRenomeada.ativa === true && soRenomeada.alcance === "autonoma" && JSON.stringify(soRenomeada.autorizadas) === '["processo_marcador"]', soRenomeada);
   }
 }

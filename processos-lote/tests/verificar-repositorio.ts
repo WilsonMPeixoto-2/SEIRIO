@@ -1,4 +1,5 @@
-import { areaMemoria } from "@comum/armazenamento/area";
+import { areaMemoria, type Area } from "@comum/armazenamento/area";
+import type { GerenteDeTravas } from "@comum/sincronia/trava";
 import { TETO } from "../src/modelo/constantes";
 import { type LoteEmAndamento, RepositorioLote } from "../src/repositorio";
 import { checar, igual, secao } from "./util";
@@ -164,5 +165,78 @@ export async function verificarRepositorio(): Promise<void> {
       lancou = true;
     }
     checar(`escopo invalido "${ruim}" lanca`, lancou);
+  }
+
+  // Concorrencia entre abas: duas instancias disputando assumir() ao mesmo tempo sobre armazenamento assincrono lento.
+  // Sem coordenador exclusivo, ambas leriam "l1" antes de qualquer uma gravar e ambas retornariam sucesso.
+  {
+    const lenta = (alvo: Area): Area => ({
+      ...alvo,
+      obter: async (chaves) => {
+        await new Promise((r) => setTimeout(r, 15));
+        return alvo.obter(chaves);
+      },
+      gravar: async (itens) => {
+        await new Promise((r) => setTimeout(r, 15));
+        return alvo.gravar(itens);
+      },
+      remover: async (chaves) => {
+        await new Promise((r) => setTimeout(r, 15));
+        return alvo.remover(chaves);
+      },
+    });
+    const armazenamento = lenta(areaMemoria());
+    const abaA = new RepositorioLote(armazenamento, escopo, () => 9000, null);
+    const abaB = new RepositorioLote(armazenamento, escopo, () => 9001, null);
+    await abaA.gravar(exemplo());
+
+    const [resA, resB] = await Promise.all([abaA.assumir("l1", "dono-A"), abaB.assumir("l1", "dono-B")]);
+    const vencedores = [resA, resB].filter((r) => r !== null);
+    checar("concorrencia entre instancias (sem Web Locks): exatamente uma aba assume o lote", vencedores.length === 1, [resA?.id, resB?.id]);
+    igual("o lote gravado pertence ao unico vencedor", (await abaA.ler())?.id, vencedores[0]?.id);
+  }
+
+  // Coordenacao via Web Locks (duas abas reais em contextos isolados compartilhando apenas o LockManager e o storage).
+  {
+    const dados = areaMemoria();
+    const filaLocks = new Map<string, Promise<unknown>>();
+    let travasPedidas = 0;
+    const locksCompartilhados: GerenteDeTravas = {
+      request: (async (nome: string, a: unknown, b?: unknown) => {
+        const cb = (typeof a === "function" ? a : b) as (lock: Lock) => Promise<unknown>;
+        travasPedidas += 1;
+        const anterior = filaLocks.get(nome) ?? Promise.resolve();
+        const atual = anterior.then(
+          () => cb({ name: nome, mode: "exclusive" }),
+          () => cb({ name: nome, mode: "exclusive" }),
+        );
+        filaLocks.set(nome, atual.catch(() => undefined));
+        return atual;
+      }) as GerenteDeTravas["request"],
+    };
+    // Dois wrappers de Area distintos simulam duas abas separadas (sem compartilhar WeakMap em memoria).
+    const areaAba = (): Area => ({
+      ...dados,
+      obter: async (chaves) => {
+        await new Promise((r) => setTimeout(r, 12));
+        return dados.obter(chaves);
+      },
+      gravar: async (itens) => {
+        await new Promise((r) => setTimeout(r, 12));
+        return dados.gravar(itens);
+      },
+      remover: async (chaves) => {
+        await new Promise((r) => setTimeout(r, 12));
+        return dados.remover(chaves);
+      },
+    });
+    const abaA = new RepositorioLote(areaAba(), escopo, () => 10_000, locksCompartilhados);
+    const abaB = new RepositorioLote(areaAba(), escopo, () => 10_001, locksCompartilhados);
+    await abaA.gravar(exemplo());
+
+    const [rA, rB] = await Promise.all([abaA.assumir("l1", "aba-A"), abaB.assumir("l1", "aba-B")]);
+    const vencedores = [rA, rB].filter((r) => r !== null);
+    checar("concorrencia entre abas via Web Locks: apenas uma aba recebe posse", vencedores.length === 1 && travasPedidas >= 3, { a: rA?.id, b: rB?.id, travasPedidas });
+    igual("registro final confere com a aba vencedora", (await abaB.ler())?.id, vencedores[0]?.id);
   }
 }

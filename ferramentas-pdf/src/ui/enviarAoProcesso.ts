@@ -31,6 +31,24 @@ export type PerguntarTipo = (
 /** Última escolha desta página, para já vir marcada na próxima pergunta. */
 let ultimoTipo: string | undefined;
 
+/** Envios cujo desfecho ficou incerto: exige conferência da árvore antes de repetir. */
+const enviosIncertos = new Set<string>();
+
+function chaveEnvioIncerto(saida: SaidaParaSei, destino?: { idProcedimento: string; host: string }): string {
+  return `${destino?.host ?? ""}|${destino?.idProcedimento ?? ""}|${saida.nome}|${saida.bytes.byteLength}`;
+}
+
+function normalizarNomeComparacao(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\.pdf$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function perguntarPeloDialogo(
   ...args: Parameters<PerguntarTipo>
 ): ReturnType<PerguntarTipo> {
@@ -51,14 +69,50 @@ export async function enviarAoProcesso(
     ? { idProcedimento: atual.idProcedimento, host: atual.host }
     : undefined);
 
+  const chave = chaveEnvioIncerto(saida, destino);
+  if (enviosIncertos.has(chave)) {
+    if (typeof conexao.listarDocumentos !== "function") {
+      throw new ErroPonte(
+        "SEI_ENVIO_INDETERMINADO",
+        "não foi possível consultar a árvore do processo antes de repetir o envio",
+      );
+    }
+    const docs = await conexao.listarDocumentos().catch(() => null);
+    if (!docs) {
+      throw new ErroPonte(
+        "SEI_ENVIO_INDETERMINADO",
+        "não foi possível consultar a árvore do processo antes de repetir o envio",
+      );
+    }
+    const alvo = normalizarNomeComparacao(saida.nome);
+    const jaExiste =
+      alvo.length >= 3 &&
+      docs.some((d) => {
+        const nomeDoc = normalizarNomeComparacao(d.nome);
+        return nomeDoc.includes(alvo) || alvo.includes(nomeDoc);
+      });
+    if (jaExiste) {
+      throw new ErroPonte(
+        "SEI_ENVIO_INDETERMINADO",
+        "um documento correspondente já aparece na árvore do processo; confira antes de reenviar",
+      );
+    }
+    enviosIncertos.delete(chave);
+  }
+
   try {
-    return await conexao.enviarAoProcesso({ ...saida, destino }, aoProgredir);
+    const res = await conexao.enviarAoProcesso({ ...saida, destino }, aoProgredir);
+    enviosIncertos.delete(chave);
+    return res;
   } catch (e) {
     const { codigo, detalhe, tipos } = e as {
       codigo?: string;
       detalhe?: string;
       tipos?: TipoDocumentoSei[];
     };
+    if (codigo === "SEI_ENVIO_INDETERMINADO" || codigo === "SEI_TEMPO_ESGOTADO") {
+      enviosIncertos.add(chave);
+    }
     if (codigo !== "SEI_TIPO_INDEFINIDO" || !tipos?.length) {
       console.warn("[SEI Pro][Ferramentas PDF] Falha ao enviar ao processo:", codigo, detalhe ?? e);
       throw e;
@@ -71,6 +125,19 @@ export async function enviarAoProcesso(
     // Uma pergunta só. Se o SEI recusar de novo (o tipo sumiu da lista entre
     // um pedido e outro), o erro sobe com a mensagem dele, em vez de a
     // pergunta se repetir em volta.
-    return conexao.enviarAoProcesso({ ...saida, destino, tipoDocumentoId: escolhido }, aoProgredir);
+    try {
+      const res = await conexao.enviarAoProcesso(
+        { ...saida, destino, tipoDocumentoId: escolhido },
+        aoProgredir,
+      );
+      enviosIncertos.delete(chave);
+      return res;
+    } catch (e2) {
+      const c2 = (e2 as { codigo?: string }).codigo;
+      if (c2 === "SEI_ENVIO_INDETERMINADO" || c2 === "SEI_TEMPO_ESGOTADO") {
+        enviosIncertos.add(chave);
+      }
+      throw e2;
+    }
   }
 }

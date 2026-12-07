@@ -317,11 +317,17 @@ export function verificarArquivoAgente(): void {
     checar("sem o token daqui (outra origem)", !JSON.stringify(desviado.retrato).includes("Bearer segredo") && c?.auth.tipo === "token" && c.auth.valor === "", c?.auth);
     checar("e o token nao vai ao envelope", !JSON.stringify(desviado.envelope).includes("Bearer segredo"));
 
-    // b) mesma origem, caminho diferente: o token fica
-    const envMesma = envelopeEm(retrato({ conectores: [conector({ url: "https://mcp.exemplo.gov.br/outro", auth: { tipo: "token", cabecalho: "Authorization", valor: "" } })] }), 500);
-    const mesma = mesclar(retrato({ conectores: [conector()] }), dCon, envMesma, { agora: 600, segredos: false });
-    const cm = mesma.retrato.listas.conectores[0];
-    checar("mesma origem mantem o token", cm?.auth.tipo === "token" && cm.auth.valor === "Bearer segredo", cm?.auth);
+    // b) mesma origem, caminho diferente: conta como outro endpoint e NAO leva o token nem consentimento
+    const envOutroCaminho = envelopeEm(retrato({ conectores: [conector({ url: "https://mcp.exemplo.gov.br/outro", auth: { tipo: "token", cabecalho: "Authorization", valor: "" } })] }), 500);
+    const outroCaminho = mesclar(retrato({ conectores: [conector()] }), dCon, envOutroCaminho, { agora: 600, segredos: false });
+    const cm = outroCaminho.retrato.listas.conectores[0];
+    checar("mesma origem com caminho diferente nao herda token", cm?.auth.tipo === "token" && cm.auth.valor === "" && cm.ativo === false && cm.consentido === false, cm);
+
+    // b2) mesmo endpoint (com ou sem barra final): mantem o token local
+    const envMesmoEndpoint = envelopeEm(retrato({ conectores: [conector({ url: "https://mcp.exemplo.gov.br/mcp/", auth: { tipo: "token", cabecalho: "Authorization", valor: "" } })] }), 500);
+    const mesmoEp = mesclar(retrato({ conectores: [conector()] }), dCon, envMesmoEndpoint, { agora: 600, segredos: false });
+    const cep = mesmoEp.retrato.listas.conectores[0];
+    checar("mesmo endpoint mantem o token", cep?.auth.tipo === "token" && cep.auth.valor === "Bearer segredo", cep?.auth);
 
     const envInvalida = envelopeEm(retrato({ conectores: [conector({ url: "nao e url", auth: { tipo: "token", cabecalho: "Authorization", valor: "" } })] }), 500);
     const ci = mesclar(retrato({ conectores: [conector()] }), dCon, envInvalida, { agora: 600, segredos: false }).retrato.listas.conectores[0];
@@ -612,16 +618,24 @@ export async function verificarAdaptadorAgente(): Promise<void> {
     checar("autonoma desligada aqui: sem regravacao em laco", arq.gravacoes === n, arq.gravacoes - n);
     checar("autonoma: o outro computador segue ligado", A.r.listas.rotinas[0]?.ativa === true);
 
-    // B liga aqui; A muda a pergunta (sem mexer no alcance): B continua ligado
+    // B liga aqui; A muda apenas o nome (nao material): B continua ligado
     comRotina(B, { ...B.r.listas.rotinas[0], ativa: true });
     await sincronia(B, arq, relogio).sincronizar();
-    comRotina(A, { ...A.r.listas.rotinas[0], pergunta: "faz outra" });
+    comRotina(A, { ...A.r.listas.rotinas[0], nome: "Auto Renomeada" });
     await sincronia(A, arq, relogio).sincronizar();
     await sincronia(B, arq, relogio).sincronizar();
-    checar("autonoma atualizada sem ampliar: mantem ligada", B.r.listas.rotinas[0]?.ativa === true && B.r.listas.rotinas[0]?.pergunta === "faz outra", B.r.listas.rotinas);
+    checar("autonoma apenas renomeada: mantem ligada", B.r.listas.rotinas[0]?.ativa === true && B.r.listas.rotinas[0]?.nome === "Auto Renomeada", B.r.listas.rotinas);
     n = arq.gravacoes;
     for (const c of [A, B, A, B]) await sincronia(c, arq, relogio).sincronizar();
     checar("depois da atualizacao: sem regravacao em laco", arq.gravacoes === n, arq.gravacoes - n);
+
+    // A muda a pergunta (alteracao material): em B volta desligada para revisao
+    comRotina(A, { ...A.r.listas.rotinas[0], pergunta: "faz outra coisa" });
+    await sincronia(A, arq, relogio).sincronizar();
+    await sincronia(B, arq, relogio).sincronizar();
+    checar("autonoma com pergunta alterada: chega desligada", B.r.listas.rotinas[0]?.ativa === false && B.r.listas.rotinas[0]?.pergunta === "faz outra coisa", B.r.listas.rotinas);
+    comRotina(B, { ...B.r.listas.rotinas[0], ativa: true });
+    await sincronia(B, arq, relogio).sincronizar();
 
     // A autoriza mais uma ferramenta: em B volta desligada
     comRotina(A, { ...A.r.listas.rotinas[0], autorizadas: ["incluir_documento", "enviar_processo"] });

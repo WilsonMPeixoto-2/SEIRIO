@@ -17,6 +17,7 @@ import {
 import { verificarConector } from "../mcp/verificacao";
 import type { DecisaoExterna, PedidoExterno, PedidoTransferencia } from "../motor/tipos";
 import { h, icone } from "./dom";
+import { mesmoEndpoint } from "./espelho";
 
 /** O modal da configuração (`App.abrirModal`), passado de fora. */
 export type AbrirModal = (o: {
@@ -191,8 +192,21 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
       spellcheck: "false",
       "aria-label": "Token",
     });
+    const tokenOriginal = c?.auth.tipo === "token" ? c.auth.valor : "";
     const status = h("div", { class: "status" });
     const confirmar = h("button", { class: "primario" }, c ? "Salvar" : "Adicionar");
+
+    if (c) {
+      url.addEventListener("input", () => {
+        if (!mesmoEndpoint(c.url, url.value)) {
+          if (tokenOriginal && token.value === tokenOriginal) token.value = "";
+          status.className = "status";
+          status.textContent = "Endereço alterado: token anterior, consentimento e permissões serão reiniciados ao salvar.";
+        } else {
+          status.textContent = "";
+        }
+      });
+    }
 
     const dlg = o.abrirModal({
       titulo: c ? `Editar ${c.nome}` : "Novo conector",
@@ -236,18 +250,34 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
         return;
       }
       confirmar.disabled = true;
-      const valor = token.value.trim();
+      const novaUrl = url.value.trim();
+      const mudouEndereco = Boolean(c && !mesmoEndpoint(c.url, novaUrl));
+      const valorDigitado = token.value.trim();
+      // Ao trocar o endereço/endpoint de um conector existente, nunca reutiliza
+      // automaticamente o token do servidor anterior: exige digitar um novo valor.
+      const valor = mudouEndereco && tokenOriginal && valorDigitado === tokenOriginal ? "" : valorDigitado;
+      const permissoes = mudouEndereco
+        ? (Object.fromEntries(
+            Object.entries(c?.permissoes ?? {}).filter(([, p]) => p === "bloqueado"),
+          ) as Record<string, Permissao>)
+        : (c?.permissoes ?? {});
+      const padrao: Permissao = mudouEndereco
+        ? c?.padrao === "bloqueado"
+          ? "bloqueado"
+          : "aprovar"
+        : (c?.padrao ?? "aprovar");
       const novoConector: Conector = {
         id: c?.id ?? crypto.randomUUID(),
         nome: n,
-        url: url.value.trim(),
+        url: novaUrl,
         ativo: c?.ativo ?? true,
         auth: valor ? { tipo: "token", cabecalho: cabecalho.value.trim() || "Authorization", valor } : { tipo: "nenhuma" },
-        padrao: c?.padrao ?? "aprovar",
-        permissoes: c?.permissoes ?? {},
-        ...(c?.tools ? { tools: c.tools } : {}),
-        ...(c?.servidor ? { servidor: c.servidor } : {}),
-        ...(c?.consentido ? { consentido: true } : {}),
+        padrao,
+        permissoes,
+        ...(!mudouEndereco && c?.tools ? { tools: c.tools } : {}),
+        ...(!mudouEndereco && c?.servidor ? { servidor: c.servidor } : {}),
+        ...(!mudouEndereco && c?.verificadoEm ? { verificadoEm: c.verificadoEm } : {}),
+        ...(!mudouEndereco && c?.consentido ? { consentido: true } : {}),
       };
       // Pede a permissão de host sincronamente no gesto de clique, antes do await de storage.
       const preAutorizado = o.verificar ? undefined : autorizarOrigem(endereco.permissao);
@@ -260,10 +290,13 @@ export function secaoConectores(o: OpcoesSecao): { elemento: HTMLElement; redese
         return;
       }
       dlg.close();
+      const msgSalvo = mudouEndereco
+        ? `Conector "${n}" salvo. Permissões, consentimento e credenciais anteriores foram reiniciados pelo novo endereço.`
+        : `Conector "${n}" salvo.`;
       // Endereço ou token novos: o catálogo antigo não vale mais.
       void testar(novoConector, undefined, preAutorizado)
-        .then(() => o.aviso(`Conector "${n}" salvo.`))
-        .catch(() => o.aviso(`Conector "${n}" salvo.`));
+        .then(() => o.aviso(msgSalvo))
+        .catch(() => o.aviso(msgSalvo));
     });
   };
 

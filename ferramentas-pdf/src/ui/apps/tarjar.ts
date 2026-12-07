@@ -276,6 +276,7 @@ export function montar(): FerramentaMontada {
 
     try {
       const { tarjarPdf } = await import("@/lib/ferramentas/tarjar/tarjar");
+      const { criarLeitorTextoPdfJs } = await import("@/lib/ferramentas/tarjar/rasterizar");
       const tarjas = ativas.flatMap((m) =>
         m.caixas.map((caixa) => ({
           pagina: m.pagina,
@@ -287,6 +288,8 @@ export function montar(): FerramentaMontada {
       const rel = await tarjarPdf(arquivo, {
         tarjas,
         fonte,
+        abrirLeitorDeTexto: criarLeitorTextoPdfJs,
+        exigirVerificacaoCompleta: true,
         confirmarPerdaDeAssinatura: estado.temAssinatura,
         aoProgredir: (feito, total) => despachar({ tipo: "aplicando", feito, total }),
         cancelado: () => cancelado,
@@ -315,7 +318,7 @@ export function montar(): FerramentaMontada {
     paginasRasterizadas: number[];
     paginasIntactas: number;
     itensDescartados: number;
-    verificacao: { aprovado: boolean } | null;
+    verificacao: { aprovado: boolean; provas: string[] } | null;
     camadaDeTextoDesligadaEm: number[];
   }) {
     relatorio.hidden = false;
@@ -326,10 +329,16 @@ export function montar(): FerramentaMontada {
     );
 
     if (rel.verificacao?.aprovado) {
-      // O motor so entrega arquivo aprovado; dizer isso ao usuario e o que
-      // transforma a promessa em algo verificado, nao em promessa.
+      const provas = new Set(rel.verificacao.provas);
+      const completa =
+        provas.has("estrutura") &&
+        provas.has("bytes") &&
+        provas.has("geometria") &&
+        provas.has("termos");
       linhas.push(
-        "O arquivo gerado foi conferido: o texto tarjado não aparece no documento, nem na extração de texto, nem na varredura dos bytes.",
+        completa
+          ? "O arquivo gerado foi conferido em todas as camadas: integridade estrutural, geometria, extração de texto e varredura dos bytes."
+          : "O arquivo gerado foi conferido por integridade estrutural e varredura dos bytes.",
       );
     }
 
