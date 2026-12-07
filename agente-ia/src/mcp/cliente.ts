@@ -208,6 +208,7 @@ export class ClienteMcp {
         },
         body: JSON.stringify(corpo),
         signal: controlador.signal,
+        redirect: "error",
       });
       const sessao = r.headers?.get?.("Mcp-Session-Id");
       if (sessao) this.sessao = sessao;
@@ -225,6 +226,13 @@ export class ClienteMcp {
     } catch (e) {
       if (controlador.signal.aborted && !sinal.aborted) throw new ErroMcp("rede", `O servidor não respondeu em ${Math.max(1, Math.round(limite / 1000))} segundos.`);
       if (sinal.aborted) throw new ErroMcp("rede", "Interrompido.");
+      if (e instanceof TypeError && /redirect/i.test(e.message)) {
+        throw new ErroMcp(
+          "protocolo",
+          "O servidor redirecionou o pedido; por segurança, redirecionamentos não são seguidos em conectores MCP. Informe o endereço final exato do servidor.",
+          e.message,
+        );
+      }
       // O navegador não diz por que o fetch falhou; num endereço da própria
       // máquina, com a permissão de host já conferida por quem chama, o que
       // sobra é não haver ninguém ouvindo na porta.

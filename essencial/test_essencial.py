@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.15', '1.5.3 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.16', '1.5.4 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -43,6 +43,8 @@ class TestAssembly(unittest.TestCase):
             self.assertEqual(wf_files, ['fa-brands-400.woff2', 'fa-regular-400.woff2', 'fa-solid-900.woff2'])
             fa_css = (ROOT / 'css/fontawesome.min.css').read_text(encoding='utf-8')
             self.assertIn('Font Awesome Free 5.15.4', fa_css)
+            init_db_js = (ROOT / 'js/init_db.js').read_text(encoding='utf-8')
+            self.assertIn('ev.origin !== window.location.origin', init_db_js)
             self.assertNotIn('../webfonts/', fa_css)
             self.assertIn('.fa-book-spells:before', fa_css)
             self.assertIn('.fad {', fa_css)

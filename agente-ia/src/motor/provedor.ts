@@ -79,7 +79,21 @@ export async function* lerSSE(corpo: ReadableStream<Uint8Array>, silencioMaximo 
       throw new ErroStreamParado();
     }
     const { value, done } = leitura;
-    if (done) break;
+    if (done) {
+      buffer += dec.decode();
+      const restante = buffer.trim();
+      if (restante.startsWith("data:")) {
+        const dado = restante.slice(5).trim();
+        if (dado && dado !== "[DONE]") {
+          try {
+            yield JSON.parse(dado) as Pedaco;
+          } catch {
+            /* linha incompleta no fim do stream: ignora */
+          }
+        }
+      }
+      break;
+    }
     buffer += dec.decode(value, { stream: true });
     let fim: number;
     while ((fim = buffer.indexOf("\n")) >= 0) {
@@ -351,6 +365,7 @@ export function parametroRecusado(corpo: string): string | null {
 }
 
 function esperar(ms: number, sinal: AbortSignal): Promise<void> {
+  if (sinal.aborted) return Promise.reject(new DOMException("cancelado", "AbortError"));
   return new Promise((ok, erro) => {
     const t = setTimeout(ok, ms);
     sinal.addEventListener("abort", () => (clearTimeout(t), erro(new DOMException("cancelado", "AbortError"))), { once: true });
@@ -572,6 +587,7 @@ export function criarProvedor(o: OpcoesProvedor): Provedor {
           ...(openrouter ? { parallel_tool_calls: true, usage: { include: true }, provider: { data_collection: "deny" } } : {}),
         });
       for (let tentativa = 0; ; tentativa += 1) {
+        if (sinal.aborted) throw new DOMException("cancelado", "AbortError");
         const r = await fazer(`${base(o)}/chat/completions`, {
           method: "POST",
           headers: {
@@ -581,6 +597,7 @@ export function criarProvedor(o: OpcoesProvedor): Provedor {
           },
           body: montar(),
           signal: sinal,
+          redirect: "error",
         });
         if (r.status === 429 || r.status >= 500) {
           // O corpo só pode ser lido uma vez: lê-se aqui e o texto é
@@ -747,8 +764,11 @@ export async function aceitaImagem(o: { servico: Servico; modelo: string; fetch?
   const f = o.fetch ?? fetch;
   let catalogo = catalogosDeVisao.get(f);
   if (!catalogo) {
-    catalogo = f(`${URL_OPENROUTER}/models`)
-      .then(async (r) => new Map(((await r.json()) as { data?: ModeloDoOpenRouter[] }).data?.map((m) => [m.id, enxergaPeloCatalogo(m)] as const) ?? []))
+    catalogo = f(`${URL_OPENROUTER}/models`, { signal: AbortSignal.timeout(15000), redirect: "error" })
+      .then(async (r) => {
+        if (!r.ok) return new Map<string, boolean | null>();
+        return new Map(((await r.json()) as { data?: ModeloDoOpenRouter[] }).data?.map((m) => [m.id, enxergaPeloCatalogo(m)] as const) ?? []);
+      })
       .catch(() => new Map<string, boolean | null>());
     catalogosDeVisao.set(f, catalogo);
   }

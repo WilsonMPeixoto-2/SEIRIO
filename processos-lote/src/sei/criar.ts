@@ -31,6 +31,21 @@ export interface DadosProcesso {
 /** Prova de sucesso: o SEI so redireciona para a tela do processo quando o criou. */
 export const PROVA_CRIACAO = "controlador.php?acao=procedimento_trabalhar&acao_origem=procedimento_gerar";
 
+/** Confere a URL e o status HTTP de forma independente da ordem dos parametros. */
+export function confirmouCriacaoProcesso(url: string, status = 200): boolean {
+  if (status < 200 || status >= 300) return false;
+  try {
+    const u = new URL(url, "https://sei.local/");
+    if (!u.pathname.endsWith("/controlador.php")) return false;
+    return (
+      u.searchParams.get("acao") === "procedimento_trabalhar" &&
+      u.searchParams.get("acao_origem") === "procedimento_gerar"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export { AVISO_INTERESSADO };
 
 /**
@@ -123,7 +138,7 @@ export function criacaoIncerta(e: unknown): boolean {
 export async function criarProcesso(sei: Sei, form: FormTipo, p: DadosProcesso): Promise<Criado & { aviso?: string }> {
   const aceito = interessadoAceito(form, p.interessado);
   const resposta = await sei.http.enviar(form.action, montarCampos(form, p));
-  if (!resposta.url.includes(PROVA_CRIACAO)) {
+  if (!confirmouCriacaoProcesso(resposta.url, resposta.status)) {
     throw new ErroSei(
       "SEI_RESPOSTA_INESPERADA",
       "O SEI n\u00E3o confirmou a cria\u00E7\u00E3o do processo.",

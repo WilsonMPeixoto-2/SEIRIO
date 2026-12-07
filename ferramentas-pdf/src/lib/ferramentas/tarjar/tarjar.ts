@@ -409,18 +409,23 @@ function coletarTermosDaAreaTarjada(
 ): { cobertos: string[]; preservados: string } {
   const tp = construirTextoPagina(numeroDaPagina, conteudo);
   const cobertos: string[] = [];
+  const porCaixa: string[][] = tarjasManuais.map(() => []);
   const partesPreservadas: string[] = [];
   for (const item of tp.itens) {
     const texto = item.str.trim();
     if (!texto) continue;
     const caixa = item.caixa;
     if (!caixa) continue;
-    const encostaManual = tarjasManuais.some((t) => {
+    let encostouManual = false;
+    tarjasManuais.forEach((t, idx) => {
       const testada = tarjaDilatada(t, item.alturaFonte);
       conferirInvarianteDeMargem(t, testada);
-      return seIntersectam(testada, caixa);
+      if (seIntersectam(testada, caixa)) {
+        encostouManual = true;
+        porCaixa[idx].push(texto);
+      }
     });
-    if (encostaManual) {
+    if (encostouManual) {
       if (texto.length >= 4) cobertos.push(texto);
       continue;
     }
@@ -432,6 +437,13 @@ function coletarTermosDaAreaTarjada(
     if (!encostaAlguma) {
       partesPreservadas.push(texto);
     }
+  }
+  for (const partes of porCaixa) {
+    if (partes.length < 2) continue;
+    const junto = partes.join(" ").trim();
+    if (normalizarParaConferencia(junto).length >= 4) cobertos.push(junto);
+    const colado = partes.join("").trim();
+    if (colado !== junto && normalizarParaConferencia(colado).length >= 4) cobertos.push(colado);
   }
   return { cobertos, preservados: partesPreservadas.join(" ") };
 }
@@ -668,6 +680,7 @@ export async function tarjarPdf(
           exigirVerificacaoCompleta,
           cancelado,
         });
+        conferirCancelamento(cancelado);
       } finally {
         try {
           await leitorSaida?.destruir?.();

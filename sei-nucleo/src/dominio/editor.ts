@@ -224,6 +224,13 @@ async function salvar(sei: Sei, ed: EditorDocumento, novas: Record<string, strin
     // recusaria sempre ("Existe uma nova versão"); como o legado do Documentos em Lote, vai "S" com versão null.
     const corpo = corpoSalvarCk5(ed, novas, ed.ck5!.siglaUnidade || sei.contexto().unidade.sigla, documentoNovo);
     const r = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: corpo, signal: sinal });
+    const finalUrl = r.url || url;
+    if (/\/login\.php/i.test(finalUrl) || /[?&]acao=(?:infra_)?sair\b/.test(finalUrl)) {
+      throw new ErroSei("SEI_SESSAO_EXPIRADA", "A sess\u00E3o do SEI foi encerrada. Fa\u00E7a login de novo no SEI e repita o pedido.");
+    }
+    if (r.status >= 500) {
+      throw new ErroSei("SEI_EXCECAO", `O SEI respondeu com erro ${r.status} ao salvar o documento.`);
+    }
     const texto = await r.text();
     if (!r.ok || !/"versao"/.test(texto)) throw new ErroSei("SEI_VALIDACAO", `O SEI recusou o conte\u00FAdo: ${texto.slice(0, 300)}`);
     return;

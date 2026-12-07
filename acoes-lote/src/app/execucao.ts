@@ -30,10 +30,12 @@ import {
 } from "../modelo/fila";
 import type { RepositorioAcoes } from "../repositorio";
 import type { EstadoApp } from "./app";
+import { JANELA_OUTRA_ABA_MS } from "./retomada";
 
 export const MSG_SEM_RESPOSTA = "O SEI não está respondendo. O lote foi pausado.";
 export const MSG_PONTE = "A aba do SEI não respondeu. Confira o documento antes de continuar. O lote foi pausado.";
 export const MSG_GRAVAR = "Não foi possível gravar o progresso do lote neste navegador. Nada foi enviado e o lote foi pausado.";
+export const MSG_OUTRA_ABA = "Este lote já está em execução em outra aba. Aguarde concluir ou pause na outra aba antes de continuar.";
 /** A etapa gravada antes do envio: se ninguém voltar para regravá-la, ela fica assim no registro. */
 export const TEXTO_EM_VOO = "Enviado ao SEI sem confirmação. Confira o documento.";
 export const ANTERIOR_INCERTA = "Etapa anterior sem confirmação do SEI";
@@ -97,11 +99,13 @@ function barrarBlocoIncerto(lote: LoteAcoes): void {
 
 export interface DepsExecucao {
   rpc: Pick<Rpc, "chamar">;
-  repo: Pick<RepositorioAcoes, "salvar" | "descartar">;
+  repo: Pick<RepositorioAcoes, "salvar" | "descartar"> & Partial<Pick<RepositorioAcoes, "assumir">>;
   /** Id da aba do SEI: identifica quem gravou o lote por último. */
   aba: string;
   /** Lote salvo a retomar; sem ele, nasce um lote novo dos planos do estado. */
   lote?: LoteAcoes;
+  /** Usuário confirmou explicitamente "Continuar mesmo assim" sobre lote recente de outra aba. */
+  forcarRetomada?: boolean;
   aoMudar?(): void;
   /** Concluído ou parado de vez (não na pausa). */
   aoTerminar?(): void;
@@ -146,6 +150,7 @@ class Execucao implements ControleExecucao {
   private atual: Promise<void> | null = null;
   private incertosSeguidos = 0;
   private encerrado = false;
+  private forcarProximaAssuncao: boolean;
   /** "Tentar de novo só as falhas": só os documentos reabertos rodam (os parados pelo usuário ficam). */
   private recorte: Set<number> | null = null;
   private readonly agora: () => number;
@@ -156,6 +161,7 @@ class Execucao implements ControleExecucao {
     private readonly d: DepsExecucao,
   ) {
     this.senha = senha;
+    this.forcarProximaAssuncao = Boolean(d.forcarRetomada);
     this.agora = d.agora ?? Date.now;
     if (d.lote) {
       this.lote = d.lote;
@@ -216,10 +222,30 @@ class Execucao implements ControleExecucao {
       await this.d.rpc.chamar("zipDescartar").catch(() => undefined);
     }
     try {
-      await this.salvar();
+      if (this.d.repo.assumir) {
+        const forcar = this.forcarProximaAssuncao;
+        this.forcarProximaAssuncao = false;
+        const agora = this.agora();
+        this.lote.atualizadoEm = agora;
+        this.lote.aba = this.d.aba;
+        this.lote.estado = "rodando";
+        const assumiu = await this.d.repo.assumir(
+          { ...this.lote, planos: [...this.planos] },
+          this.d.aba,
+          agora,
+          JANELA_OUTRA_ABA_MS,
+          forcar,
+        );
+        if (!assumiu) {
+          this.parar(MSG_OUTRA_ABA, false);
+          return;
+        }
+      } else {
+        await this.salvar();
+      }
     } catch (e) {
       console.warn("[SEI Pro] ações em lote: falha ao gravar o lote", e);
-      this.parar(MSG_GRAVAR);
+      this.parar(MSG_GRAVAR, false);
       return;
     }
     await this.rodar();
@@ -315,12 +341,12 @@ class Execucao implements ControleExecucao {
     }
   }
 
-  private parar(motivo: string): void {
+  private parar(motivo: string, gravar = true): void {
     this.motivo = motivo;
     const rodava = this.estado === "rodando";
     if (rodava) this.estado = "pausado";
     this.executor?.pausar();
-    if (rodava) this.gravarParado();
+    if (rodava && gravar) this.gravarParado();
   }
 
   private pode(): boolean {

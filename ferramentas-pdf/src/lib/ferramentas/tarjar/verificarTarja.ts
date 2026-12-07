@@ -28,6 +28,7 @@
 
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "@cantoo/pdf-lib";
 
+import { OperacaoCancelada } from "../juntar";
 import type { Caixa } from "./geometria";
 import { caixaDoItemDeTexto, seIntersectam } from "./geometria";
 import type { TextoPagina } from "./textoPagina";
@@ -117,6 +118,19 @@ const CHAVES_PROIBIDAS_NA_PAGINA = [
   "Metadata",
 ] as const;
 
+const CHAVES_PROIBIDAS_NO_CATALOGO = [
+  "Outlines",
+  "AcroForm",
+  "Names",
+  "Dests",
+  "StructTreeRoot",
+  "OpenAction",
+  "AA",
+  "Metadata",
+  "OCProperties",
+  "Threads",
+] as const;
+
 /**
  * Conferência estrutural + varredura dos bytes num único parse do PDF final.
  *
@@ -152,6 +166,14 @@ async function inspecionarPdfFinal(
   }
 
   const paginasVivas = new Set(doc.getPages().map((p) => p.ref.toString()));
+  for (const chave of CHAVES_PROIBIDAS_NO_CATALOGO) {
+    if (!doc.catalog.has(PDFName.of(chave))) continue;
+    falhasEstruturais.push({
+      pagina: null,
+      motivo: "OBJETO_ORFAO",
+      detalhe: `chave proibida /${chave} sobreviveu no catálogo do PDF final`,
+    });
+  }
   doc.getPages().forEach((pagina, idx) => {
     for (const chave of CHAVES_PROIBIDAS_NA_PAGINA) {
       const nome = PDFName.of(chave);
@@ -311,9 +333,19 @@ export async function verificarTarja(
     let textoTodo = "";
 
     for (let p = 1; p <= opcoes.totalDePaginas; p += 1) {
-      if (opcoes.cancelado?.()) break;
+      if (opcoes.cancelado?.()) throw new OperacaoCancelada();
       const conteudo = await lerTexto(p);
-      if (!conteudo) continue;
+      if (opcoes.cancelado?.()) throw new OperacaoCancelada();
+      if (!conteudo) {
+        if (exigirVerificacaoCompleta) {
+          falhas.push({
+            pagina: p,
+            motivo: "SEM_TEXTO_EXTRAIVEL",
+            detalhe: `não foi possível extrair texto da página ${p} na conferência final`,
+          });
+        }
+        continue;
+      }
 
       const tp: TextoPagina = construirTextoPagina(p, conteudo);
       textoTodo += `${tp.texto}\n`;

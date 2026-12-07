@@ -4,15 +4,15 @@
     "reason": "Mundo da página do editor (hash atualizado após ajustes WCAG em sei-comum/src/ui/base.css na 1.5.2). Mantido da base até avaliação dedicada do editor municipal."
   },
   "js/init_modelo_limpo.js": {
-    "sha256": "45ffc1eaaf78e5f7905274f4890c049160ea8c96b7e9e80930383c5bea2ab7f1",
-    "reason": "Entrada do Modelo Limpo com divergência anterior ao lote. Substituição depende de regressão própria no fluxo de modelos de documento."
+    "sha256": "e82eb9ec54ec23a558aa5cc31a2a566e9c9a75c8aa9c479992d1238609c0ffca",
+    "reason": "Entrada do Modelo Limpo (hash atualizado após endurecimento de sei-nucleo/src/sessao/http.ts e editor.ts na 1.5.4). Substituição depende de regressão própria no fluxo de modelos de documento."
   },
   "js/ponte-firefox.js": {
     "sha256": "0cd3d21ae66240d1d369c0704b7b7f673e6553119898bbbbbd46d65afa3fcc11",
     "reason": "Relé exclusivo do manifest MV2 do Firefox (não usado no Chrome MV3). Removido do instalador Chrome em DEAD_FILES_1_4_9."
   },
   "js/sei-nucleo.js": {
-    "sha256": "246263423290962b5a73ebdfbc860dd56fd6e00837aaa75805f6dc1f09012041",
-    "reason": "IIFE legado sem referência identificada no instalador 1.4.6. Os consumidores atuais empacotam os imports do fonte nos próprios módulos."
+    "sha256": "41cea31488f62781a41fca5606097826f02ed0d169c39725cc30f5c74695e0c1",
+    "reason": "IIFE legado sem referência identificada no instalador (hash atualizado após endurecimento de sei-nucleo/src/sessao/http.ts e editor.ts na 1.5.4). Os consumidores atuais empacotam os imports do fonte nos próprios módulos."
   }
 }

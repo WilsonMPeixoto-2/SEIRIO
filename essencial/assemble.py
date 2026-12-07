@@ -1365,6 +1365,11 @@ def install_updates(out, manifest):
     )
     patch(
         out, 'js/init_db.js',
+        "        if (ev.source !== window || !ev.data || typeof ev.data.seiProListas !== 'object' || ev.data.seiProListas === null) return;",
+        "        if (ev.source !== window || ev.origin !== window.location.origin || !ev.data || typeof ev.data.seiProListas !== 'object' || ev.data.seiProListas === null) return;",
+    )
+    patch(
+        out, 'js/init_db.js',
         "        chrome.storage.local.get({ listasSei: {} }, function (items) {\n"
         "            var listas = (items.listasSei && typeof items.listasSei === 'object') ? items.listasSei : {};\n"
         "            listas[host] = { hipoteses: hipoteses, atualizadoEm: Date.now() };\n"
@@ -2138,8 +2143,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.15'
-        m['version_name'] = '1.5.3 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.16'
+        m['version_name'] = '1.5.4 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2169,12 +2174,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.3 — versão estável publicada em 07/12/2026 (Brasília)\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.4 — versão estável publicada em 07/12/2026 (Brasília)\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.3\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.4\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'

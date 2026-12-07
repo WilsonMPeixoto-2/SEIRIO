@@ -15,7 +15,7 @@ import { analisarHtml, definirAnalisador } from "@nucleo/sessao/dom";
 import { ErroSei } from "@nucleo/sessao/erros";
 import type { Http, OpcoesHttp, Pagina } from "@nucleo/sessao/http";
 import { DOMParser } from "linkedom";
-import { criacaoIncerta, criarProcesso, ErroProcessoCriado } from "../src/sei/criar";
+import { confirmouCriacaoProcesso, criacaoIncerta, criarProcesso, ErroProcessoCriado } from "../src/sei/criar";
 import { carregarFormTipo, type FormTipo, lerFormTipo } from "../src/sei/formularioTipo";
 import { listarTipos } from "../src/sei/tipos";
 import { checar, igual, lanca, secao } from "./util";
@@ -359,6 +359,34 @@ async function verificarCriacao(form: FormTipo): Promise<void> {
     criarProcesso(seiCom(semId("SEI - Processo")), form, { especificacao: "A", nivelAcesso: "0", hipoteseLegal: "" }),
   );
   igual("confirmado sem id e sem numero: numero vazio", (ec2 as ErroProcessoCriado | null)?.numero, "");
+
+  // Parâmetros reordenados na URL de redirecionamento continuam confirmando a criação (evita reenvio duplicado).
+  const reordenado = httpFalso([
+    {
+      metodo: "POST",
+      contem: "acao=procedimento_gerar",
+      resposta: () => {
+        const p = fixture("criado.html");
+        return pagina(
+          `${BASE}controlador.php?id_procedimento=4242&acao_origem=procedimento_gerar&acao=procedimento_trabalhar`,
+          p.html,
+        );
+      },
+    },
+  ]);
+  const rOrd = await criarProcesso(seiCom(reordenado), form, { especificacao: "A", nivelAcesso: "0", hipoteseLegal: "" });
+  igual("parametros reordenados confirmam criacao", rOrd.idProcedimento, "4242");
+
+  // Colisão de prefixo ou status HTTP não-2xx são recusados.
+  checar(
+    "confirmouCriacaoProcesso recusa prefixo divergente",
+    !confirmouCriacaoProcesso(`${BASE}controlador.php?acao=procedimento_trabalhar&acao_origem=procedimento_gerar_extra`, 200),
+  );
+  checar(
+    "confirmouCriacaoProcesso recusa status HTTP 400 e 500",
+    !confirmouCriacaoProcesso(`${BASE}controlador.php?acao=procedimento_trabalhar&acao_origem=procedimento_gerar`, 400) &&
+      !confirmouCriacaoProcesso(`${BASE}controlador.php?acao=procedimento_trabalhar&acao_origem=procedimento_gerar`, 500),
+  );
 
   secao("criacaoIncerta");
   const falha = (codigo: "SEI_REDE" | "SEI_EXCECAO" | "SEI_VALIDACAO" | "SEI_SESSAO_EXPIRADA") =>
