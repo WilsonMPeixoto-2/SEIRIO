@@ -86,3 +86,7 @@ Use this runbook whenever working on `WilsonMPeixoto-2/SEIRIO` (GitHub repo ID `
    - **Never put relative `../docs/...` links in `essencial/README.md`** — `validate-essencial.yml` uses it as `--notes-file` on GitHub Releases where relative links return 404. Use full `https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/...` URLs and never link to temporary feature branches.
    - Include visible origin credit, modified version, Brasília publication date, AGPL-3.0 license, and exact canonical tag URL inside `FONTE-E-LICENCA.txt`.
    - Update `docs/continuity/` with exact commits, SHA-256 digests, test counts, and explicit field-homologation limits (`prefeitura.sei.rio` real session vs synthetic fixtures).
+
+## Gate obrigatório de sincronização documental
+
+Aplicar [política de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md) em toda alteração de versão, inclusive manutenção de emergência. Atualizar notas candidatas antes do merge; somente depois da confirmação dos artefatos publicados atualizar catálogo, README principal e das branches, privacidade, licença/fontes, créditos, continuidade e portal Vercel. Executar `scripts/check_documentation.py --published` a partir de master e registrar evidência. Não encerrar entrega com divergências; não renumerar histórico, não publicar candidatos como estáveis, não alterar ZIP/tag por documentação. Adequações exclusivamente CWS fora do escopo atual.

@@ -1,3 +1,5 @@
+> **Dossiê histórico de preparação, fora do escopo atual.** Consulte a [política municipal vigente](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/PRIVACIDADE_SEI_RIO.md) e o [catálogo publicado](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json). Não representa aprovação em loja.
+
 # Dossiê de Publicação na Chrome Web Store — SEIRIO Plus & SEIRIO Login
 
 Este documento reúne todos os textos, justificativas de permissões e declarações de privacidade exigidos pelo **Chrome Web Store Developer Dashboard** para publicar as extensões **SEIRIO Plus** (`1.5.5`, manifesto `3.9.5.17`) e **SEIRIO Login** (`1.3.3`).
