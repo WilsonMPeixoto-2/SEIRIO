@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { criarBloco, incluirNoBloco, mudarBloco } from "../src/dominio/blocos";
+import { conferirCandidatosBloco, criarBloco, incluirNoBloco, mudarBloco } from "../src/dominio/blocos";
 import type { Sei } from "../src/sei";
 import { paginaSintetica, secao } from "./util";
 
@@ -20,7 +20,7 @@ function cenario() {
   const sei = {
     linkMenu: link,
     localizar: async (n: string) => ({ idDocumento:n }),
-    arvore: async (n: string) => ({ protocolo:"P"+n, documentos:[{id:n,numero:n}], acoesProcesso:link("bloco_escolher",n), links:"" }),
+    arvore: async (n: string) => ({ protocolo:"P"+n, documentos:[{id:n,numero:n,cancelado:n==="099"}], acoesProcesso:link("bloco_escolher",n), links:"" }),
     http: { base, absoluta: (url: string) => new URL(url, base).href,
       async obter(url: string) {
         const u = new URL(url,base);
@@ -56,6 +56,10 @@ export async function verificarBlocosAssistidos() {
   secao("blocos de assinatura: conferência de múltiplos processos e recuperação");
   const { sei, estado, eventos } = cenario();
   const op = { aplicar:true };
+  const candidatos = await conferirCandidatosBloco(sei, ["001","099","001"]);
+  assert.deepEqual(candidatos.map(c => [c.numero,c.elegivel]), [["001",true],["099",false]]);
+  assert.equal(candidatos[0].processo,"P001");
+  assert.deepEqual(eventos, []);
   estado.falhar = "002";
   const incluir = () => incluirNoBloco(sei,"123",["001","002","001"],{disponibilizar:true},op);
   await assert.rejects(incluir,/falha parcial/);

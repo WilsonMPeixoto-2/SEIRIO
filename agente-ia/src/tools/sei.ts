@@ -112,6 +112,14 @@ export const TOOLS_SEI: DefTool[] = [
   TOOL_LOTE_BLOCOS,
   TOOL_BUSCA_DOCUMENTAL,
   TOOL_MONITOR_BLOCOS,
+  definirTool({
+    nome: "bloco_conferir_candidatos",
+    descricao: "Confere quais documentos encontrados na pesquisa podem entrar num bloco de assinatura da unidade. Abre as árvores e as telas nativas sem gravar. Retorna elegibilidade por número, processo dos elegíveis e motivo das exclusões.",
+    parametros: s.objeto({ documentos: DOCUMENTOS }),
+    efeito: "leitura",
+    rotulo: () => "Conferir documentos elegíveis para o bloco",
+    executar: (a, ctx) => ctx.sei("bloco.candidatos", a),
+  }),
   ...(historicoInstalado() ? [TOOL_HISTORICO] : []),
   // Só no pacote com o gestor de projetos novo (o Lab): no oficial, o legado do Atividades não tem estes dados.
   ...(projetosInstalado() ? [TOOL_PROJETOS] : []),

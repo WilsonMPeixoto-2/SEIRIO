@@ -10,7 +10,7 @@
  */
 
 import { lerArvore, type Arvore, type DocumentoArvore } from "@nucleo/dominio/arvore";
-import { assinarBloco, conteudoDoBloco, criarBloco, incluirNoBloco, listarBlocos, mudarBloco, retirarDoBloco, type AcaoDeBloco, type TipoBloco } from "@nucleo/dominio/blocos";
+import { conferirCandidatosBloco, assinarBloco, conteudoDoBloco, criarBloco, incluirNoBloco, listarBlocos, mudarBloco, retirarDoBloco, type AcaoDeBloco, type TipoBloco } from "@nucleo/dominio/blocos";
 import { listarCaixa } from "@nucleo/dominio/caixa";
 import {
   alterarDocumento,
@@ -323,6 +323,8 @@ export const OPERACOES: Record<string, Op> = {
     }
     return { bloco, itens: r.itens };
   },
+
+  "bloco.candidatos": (sei, a, sinal) => conferirCandidatosBloco(sei, a.documentos as string[], sinal),
 
   "bloco.incluir": (sei, a, sinal) =>
     incluirNoBloco(sei, String(a.bloco), (a.documentos as string[]) ?? [], { disponibilizar: a.disponibilizar === true }, { aplicar: aplicar(a), sinal }),

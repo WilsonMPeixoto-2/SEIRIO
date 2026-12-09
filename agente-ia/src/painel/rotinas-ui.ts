@@ -159,7 +159,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       confirma,
       h("span", {}, "Entendo que esta rotina vai alterar o SEI sem me pedir aprovação", h("small", {}, "Exclusão, cancelamento e assinatura nunca são feitos por rotina.")),
     );
-    const avisar = h("input", { type: "checkbox", class: "switch", "aria-label": "Avisar quando terminar", ...(rotina?.avisar || monitor ? { checked: true } : {}) });
+    const avisar = h("input", { type: "checkbox", class: "switch", "aria-label": "Avisar quando terminar", ...(rotina?.avisar ? { checked: true } : {}) });
     const ajudaAviso = h("div", { class: "ajuda" });
     const teto = h("input", { type: "number", min: "0", step: "0.5", value: rotina?.teto ? String(rotina.teto) : "", placeholder: "sem teto", "aria-label": "Teto por execução" });
     const status = h("div", { class: "status" });

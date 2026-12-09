@@ -355,7 +355,11 @@ async function abrirBloco(
 
 function lerItensDoBloco(pagina: Pagina, tipo: TipoBloco) {
   const tabela = pagina.doc.querySelector("#tblProtocolosBlocos");
-  if (!tabela) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Tabela de conteúdo do bloco não reconhecida.");
+  if (!tabela) {
+    const form = pagina.doc.querySelector("#frmRelBlocoProtocoloLista");
+    if (form && /nenhum (registro|documento) (encontrado|incluído)/i.test(textoDe(form))) return [];
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Tabela de conteúdo do bloco não reconhecida.");
+  }
   const col = colunas(tabela);
   if (tipo === "assinatura" && (col.documento === undefined || col.assinaturas === undefined)) {
     throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "Colunas de documentos e assinaturas não reconhecidas.");
@@ -512,6 +516,51 @@ export async function assinarBloco(
   return { ...previa, aplicado: true, resumo: `${pendentes.length} documento(s) do bloco ${bloco.numero} assinados.`, dados: {} };
 }
 
+interface CandidatoBloco {
+  numero: string;
+  processo?: string;
+  erro?: string;
+  codigo?: ErroSei["codigo"];
+  selecao?: { form: Formulario; campo: string; valor: string };
+}
+
+/** Confere a árvore e o checkbox nativo, inclusive antes de existir um bloco de destino. */
+async function candidatosDoBloco(sei: Sei, documentos: string[], sinal?: AbortSignal): Promise<CandidatoBloco[]> {
+  const formularios = new Map<string, Formulario>();
+  const resultados: CandidatoBloco[] = [];
+  for (const numero of new Set(documentos.map(d => d.trim()))) {
+    sinal?.throwIfAborted();
+    try {
+      const { arvore, documento } = await localizarDocumento(sei, numero, { sinal });
+      if (arvore.nivel === "sigiloso" || documento.nivel === "sigiloso") throw new ErroSei("SEI_SIGILOSO", "Documento sigiloso.");
+      if (documento.cancelado) throw new ErroSei("SEI_ACAO_INDISPONIVEL", "Documento cancelado.");
+      let form = formularios.get(arvore.protocolo);
+      if (!form) {
+        const link = acaoNaArvore(arvore, "bloco_escolher");
+        if (!link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", "Processo sem ação de inclusão na unidade.");
+        form = await Formulario.abrir(sei.http, link, "#frmBlocoEscolher", { sinal });
+        if (!form.pagina.doc.querySelector('#frmBlocoEscolher [name="sbmIncluir"]')) {
+          throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "O formulário não oferece inclusão separada.");
+        }
+        formularios.set(arvore.protocolo, form);
+      }
+      const linha = form.linhas("#tblDocumentos").find(tr => [...tr.querySelectorAll("td")].some(td => textoDe(td) === documento.numero));
+      const chk = linha?.querySelector('input[type="checkbox"]');
+      const campo = chk?.getAttribute("name"), valor = chk?.getAttribute("value");
+      if (!chk || chk.hasAttribute("disabled") || !campo || !valor) throw new ErroSei("SEI_ACAO_INDISPONIVEL", "Documento sem seleção disponível no formulário.");
+      resultados.push({ numero, processo: arvore.protocolo, selecao: { form, campo, valor } });
+    } catch (e) {
+      if (!(e instanceof ErroSei) || !["SEI_SIGILOSO","SEI_ACAO_INDISPONIVEL","SEI_NAO_ENCONTRADO"].includes(e.codigo)) throw e;
+      resultados.push({ numero, erro: e.message, codigo: e.codigo });
+    }
+  }
+  return resultados;
+}
+
+export async function conferirCandidatosBloco(sei: Sei, documentos: string[], sinal?: AbortSignal) {
+  return (await candidatosDoBloco(sei, documentos, sinal)).map(({ selecao, ...dados }) => ({ ...dados, elegivel: Boolean(selecao) }));
+}
+
 /**
  * Inclui documentos num bloco de assinatura — a tela "Incluir em Bloco de
  * Assinatura" (`bloco_escolher`), que lista os documentos DO PROCESSO com
@@ -539,45 +588,21 @@ export async function incluirNoBloco(
   // ações (ela depende do contexto em que o SEI a monta).
   const existentes = await conteudoDoBloco(sei, numero, { tipo: "assinatura", sinal: op.sinal });
   const incluidos = new Set(existentes.itens.map(i => i.documento));
-  const porProcesso = new Map<string, { link: string; documentos: string[] }>();
-  for (const d of pedidos) {
-    if (incluidos.has(d)) continue;
-    const achado = await localizarDocumento(sei, d, { sinal: op.sinal });
-    if (achado.documento.nivel === "sigiloso" || achado.arvore.nivel === "sigiloso") {
-      throw new ErroSei("SEI_SIGILOSO", `Documento ${d} \u00E9 sigiloso: o agente n\u00E3o atua nele.`);
+  const candidatos = await candidatosDoBloco(sei, pedidos.filter(d => !incluidos.has(d)), op.sinal);
+  const incluir = new Map<Formulario, { campos: Record<string,string>; itens: string[] }>();
+  const novos: ResultadoEscrita["mudancas"] = [];
+  for (const { numero: alvo, selecao, erro, codigo } of candidatos) {
+    if (!selecao) throw new ErroSei(codigo ?? "SEI_ACAO_INDISPONIVEL", `Documento ${alvo}: ${erro}`);
+    const { form, campo, valor } = selecao;
+    if (!form.opcoes("selBloco").some(o => o.valor === (bloco.id ?? bloco.numero))) {
+      throw new ErroSei("SEI_ACAO_INDISPONIVEL", `Bloco ${numero} indisponível para o documento ${alvo}.`);
     }
-    if (achado.documento.cancelado) throw new ErroSei("ARGUMENTO_INVALIDO", `Documento ${d} cancelado.`);
-    const chave = achado.arvore.protocolo;
-    const atual = porProcesso.get(chave) ?? { link: acaoNaArvore(achado.arvore, "bloco_escolher") ?? "", documentos: [] };
-    atual.documentos.push(achado.documento.numero);
-    porProcesso.set(chave, atual);
+    const grupo = incluir.get(form) ?? { campos: {}, itens: [] };
+    grupo.campos[campo] = valor;
+    grupo.itens.push(valor);
+    incluir.set(form, grupo);
+    novos.push({ campo: `Documento ${alvo}`, antes: "fora do bloco", depois: `no bloco ${numero}` });
   }
-
-  const mudancas: ResultadoEscrita["mudancas"] = [];
-  const incluir: Array<{ form: Formulario; campos: Record<string, string>; itens: string[] }> = [];
-  for (const [processo, grupo] of porProcesso) {
-    if (!grupo.link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI n\u00E3o oferece incluir em bloco os documentos de ${processo} (processo fechado na unidade?).`);
-    const form = await Formulario.abrir(sei.http, grupo.link, "#frmBlocoEscolher", { sinal: op.sinal });
-    if (!form.pagina.doc.querySelector('#frmBlocoEscolher [name="sbmIncluir"]')) {
-      throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "O formulário não oferece inclusão separada da disponibilização.");
-    }
-    const campos: Record<string, string> = {};
-    const itens: string[] = [];
-    for (const alvo of grupo.documentos) {
-      const linha = form.linhas("#tblDocumentos").find((tr) => [...tr.querySelectorAll("td")].some((td) => textoDe(td).trim() === alvo));
-      const chk = linha?.querySelector("input[type=checkbox]");
-      if (!linha || !chk) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O documento ${alvo} n\u00E3o aparece na tela de incluir em bloco (assinado por outra unidade ou externo?).`);
-      if (chk.hasAttribute("disabled") || !chk.getAttribute("name") || !chk.getAttribute("value")) {
-        throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI não permite selecionar o documento ${alvo}.`);
-      }
-      campos[chk.getAttribute("name")!] = chk.getAttribute("value")!;
-      itens.push(chk.getAttribute("value") ?? "");
-      mudancas.push({ campo: `Documento ${alvo}`, antes: "fora do bloco", depois: `no bloco ${bloco.numero}${o.disponibilizar ? ", disponibilizado" : ""}` });
-    }
-    if (itens.length) incluir.push({ form, campos, itens });
-  }
-
-  const novos = mudancas.filter((m) => m.antes !== m.depois);
   const base: ResultadoEscrita = { alvo: `bloco ${bloco.numero}`, mudancas: novos, aplicado: false, resumo: "" };
   if (o.disponibilizar && bloco.estado !== "Disponibilizado") {
     if (!bloco.disponibilizado.length) throw new ErroSei("ARGUMENTO_INVALIDO", "O bloco não tem destinatário.");
@@ -586,10 +611,7 @@ export async function incluirNoBloco(
   if (!base.mudancas.length) return { ...base, resumo: `Esses documentos j\u00E1 est\u00E3o no bloco ${bloco.numero}.` };
   if (!op.aplicar) return { ...base, resumo: `Vai incluir ${novos.length} documento(s) no bloco ${bloco.numero}.` };
 
-  for (const { form, campos, itens } of incluir) {
-    if (!form.opcoes("selBloco").some(o => o.valor === (bloco.id ?? bloco.numero))) {
-      throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O bloco ${numero} não está disponível para inclusão.`);
-    }
+  for (const [form, { campos, itens }] of incluir) {
     form.definir({ selBloco: bloco.id ?? bloco.numero });
     // Seleção nos checkboxes E na lista escondida, como a tela faz.
     form.definir({ ...campos, hdnDocumentosItensSelecionados: itens.join(","), hdnDocumentosItemId: "" });
