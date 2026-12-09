@@ -104,6 +104,8 @@ export interface PassoPlano {
   /** Tem referência a passo anterior: a prévia só é exata na execução. */
   dependente: boolean;
   inicioReferencias?: number;
+  /** Documentos do lote assistido: conferência obrigatória antes de qualquer escrita. */
+  documentosLote?: string[];
 }
 
 export interface PlanoPrevisto {

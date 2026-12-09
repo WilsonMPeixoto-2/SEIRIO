@@ -280,7 +280,15 @@ export class Motor {
         }
         const r = this.passosDoPlano(plano);
         if ("erro" in r) saida.set(c.id, this.paraModelo(r));
-        else escritas.push({ c, passos: r.passos, objetivo: String(plano.objetivo ?? "") });
+        else {
+          if (t.nome === "blocos_criar_lote") {
+            // Metadado interno: a elegibilidade não depende de o modelo lembrar de consultá-la.
+            r.passos.forEach((p, i) => {
+              if (p.tool === "bloco_criar") p.documentosLote = r.passos[i + 1].args.documentos as string[];
+            });
+          }
+          escritas.push({ c, passos: r.passos, objetivo: String(plano.objetivo ?? "") });
+        }
       } else if (t.efeito === "leitura" || t.efeito === "interna") {
         leituras.push({ c, t, args });
       } else if (t.efeito === "externo") {
@@ -365,6 +373,40 @@ export class Motor {
   /** `finais[i]`: onde ficam as passadas finais (`ContextoTool.aoModelo`) que o passo `i` pedir. */
   private async executarPlano(passos: PassoPlano[], objetivo: string, sinal: AbortSignal, finais: Array<Array<(texto: string) => string>> = []): Promise<unknown[]> {
     const conexao = this.o.conexaoSei?.();
+    // Antes de qualquer cadastro, conferir todos os documentos dos blocos assistidos,
+    // inclusive os de passos dependentes cujo bloco ainda não existe.
+    const previstos = [...new Set(passos.flatMap(p => p.documentosLote ?? []))];
+    if (previstos.length) {
+      const falhas: string[] = [];
+      this.o.ui.toolIniciada("conferencia_lote_blocos", "bloco_conferir_candidatos", "Conferir todos os documentos antes de criar os blocos");
+      try {
+        for (let i = 0; i < previstos.length; i += 500) {
+          sinal.throwIfAborted();
+          const lote = previstos.slice(i, i + 500);
+          const conferidos = await this.contexto(sinal).sei<Array<{ numero: string; elegivel: boolean; erro?: string }>>(
+            "bloco.candidatos", { documentos: lote });
+          if (this.o.conexaoSei && conexao !== this.o.conexaoSei()) throw new Error("A aba do SEI mudou durante a conferência.");
+          const porNumero = new Map(conferidos.map(c => [c.numero, c]));
+          if (conferidos.length !== lote.length || porNumero.size !== lote.length || lote.some(n => !porNumero.has(n))) {
+            throw new Error("O SEI não devolveu uma conferência individual completa dos documentos.");
+          }
+          for (const n of lote) {
+            const c = porNumero.get(n)!;
+            if (c.elegivel !== true) falhas.push(n + ": " + (c.erro || "elegibilidade não confirmada"));
+          }
+        }
+        if (falhas.length) throw new Error(
+          falhas.length + " documento(s) não elegíveis: " + falhas.slice(0, 12).join("; ") +
+          (falhas.length > 12 ? ". Consulte bloco_conferir_candidatos para os demais." : ""));
+        this.o.ui.toolTerminada("conferencia_lote_blocos", true, "");
+      } catch (e) {
+        const motivo = erroParaModelo(e).erro;
+        this.o.ui.toolTerminada("conferencia_lote_blocos", false, motivo);
+        sinal.throwIfAborted();
+        this.o.ui.aviso("Nenhum bloco foi criado. " + motivo);
+        return passos.map(() => ({ executado: false, motivo }));
+      }
+    }
     // Prévia de cada passo independente (em paralelo; é leitura).
     await Promise.all(
       passos.map(async (p) => {

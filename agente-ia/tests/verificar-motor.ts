@@ -108,6 +108,7 @@ export async function verificarMotor(): Promise<void> {
           unidades: ["SME/CRE"], tamanho_bloco: 2, disponibilizar: true }),
       ] })], []),
       sei: async (op, args) => {
+        if (op === "bloco.candidatos") return (args.documentos as string[]).map(numero => ({ numero, elegivel: true }));
         if (args.aplicar) {
           if (falha && op === "bloco.incluir") throw new Error("inclusão parcial");
           gravados.push([op,args.bloco ?? args.descricao].join("/"));
@@ -122,6 +123,31 @@ export async function verificarMotor(): Promise<void> {
     checar(falha ? "interrompe após inclusão parcial" : "dois blocos têm números distintos e envio na ordem aprovada",
       JSON.stringify(gravados) === JSON.stringify(falha ? ["bloco.criar/Termos (1/2)"] :
       ["bloco.criar/Termos (1/2)", "bloco.incluir/71", "bloco.mudar/71", "bloco.criar/Termos (2/2)", "bloco.incluir/72", "bloco.mudar/72"]), gravados);
+  }
+  for (const incompleta of [false, true]) {
+    const painel = ui();
+    let gravacoes = 0;
+    const conferencias: string[][] = [];
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("blocos_criar_lote", { assunto: "Termos", conjuntos: [{ documentos: ["101","102"] }],
+          unidades: ["SME/CRE"], tamanho_bloco: 1, disponibilizar: true }),
+      ] })], []),
+      sei: async (op, args) => {
+        if (op === "bloco.candidatos") {
+          conferencias.push(args.documentos as string[]);
+          return incompleta ? [{ numero: "101", elegivel: true }] :
+            [{ numero: "101", elegivel: true }, { numero: "102", elegivel: false, erro: "cancelado" }];
+        }
+        if (args.aplicar) gravacoes++;
+        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: "70" } };
+      },
+    });
+    await m.enviar("Prepare o lote.");
+    checar(incompleta ? "conferência incompleta impede todos os cadastros" : "documento inelegível impede cadastros antes da aprovação",
+      gravacoes === 0 && painel.planos.length === 0 && conferencias.length === 1 &&
+      conferencias[0].join() === "101,102" && painel.avisos.some(a => a.includes("Nenhum bloco foi criado")));
   }
   {
     const vistos: Mensagem[][] = [];
@@ -147,6 +173,40 @@ export async function verificarMotor(): Promise<void> {
       busca.candidatos[0].consultas.length === 2 && busca.cobertura[1].proximo_inicio === 2 && !JSON.stringify(busca).includes("TRECHO_PRIVADO"));
     const posicao = saidas.find(x => x.blocos)?.blocos;
     checar("retorno e assinaturas confirmados, falha individual identificada", posicao?.[0].devolucao_observada && posicao[0].com_assinatura_visivel === 1 && posicao[1].situacao === "não confirmada");
+  }
+
+  {
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, ui: ui(), sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("documentos_pesquisar_variantes", {
+          consultas: [{ texto: "renovação" }, { texto: "prorrogação" }, { texto: "renovação", inicio: 10 }],
+          sigla_produtora: "CRE",
+        }),
+      ] })], vistos),
+      sei: async (_op, args) => {
+        if (args.texto === "prorrogação") throw new Error("consulta temporariamente indisponível");
+        if (args.inicio === 10) return { total: 12, resultados: [
+          { protocolo: "P", documento: { numero: "101", tipo: "Termo" }, unidade: "CRE", data: "hoje" },
+        ] };
+        return { total: 12, resultados: [
+          { protocolo: "P", documento: { numero: "101", tipo: "Termo" }, unidade: "CRE", data: "hoje" },
+          { protocolo: "Q", documento: { numero: "102", tipo: "Termo" }, unidade: "", data: "" },
+          { protocolo: "R", documento: { numero: "103", tipo: "Termo" }, unidade: "OUTRA", data: "hoje" },
+          { protocolo: "S", unidade: "", data: "" },
+        ] };
+      },
+    });
+    await m.enviar("Pesquise.");
+    const busca = vistos.flat().filter(x => x.role === "tool").map(x => JSON.parse(String(x.content))).find(x => x.cobertura);
+    checar("falha de variante não apaga resultados anteriores e posteriores", busca?.consultas_com_falha === 1 &&
+      busca.cobertura[1].total === null && busca.cobertura[1].incompleta && busca.cobertura[1].proximo_inicio === 0 &&
+      busca.cobertura[2].inicio === 10);
+    checar("unidade desconhecida não é descartada nem declarada confirmada", busca?.candidatos.length === 2 &&
+      busca.candidatos.find((c: any) => c.numero === "102")?.unidade_confirmada === false &&
+      busca.cobertura[0].sem_numero_documento === 1);
+    checar("janelas da mesma expressão não inflam a relevância", busca?.candidatos.find((c: any) => c.numero === "101")?.expressoes_distintas === 1);
   }
 
   secao("motor: leitura e anonimizacao na fronteira");
