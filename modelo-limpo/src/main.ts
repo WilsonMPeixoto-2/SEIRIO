@@ -1,49 +1,45 @@
-/**
- * Content script isolado (`js/init_modelo_limpo.js`), em todos os frames do SEI. Age em duas telas:
- * "Gerar Documento" (o botão) e o editor CK5 (a limpeza, só se houver pedido). A opção `modelolimpo`
- * vem do `dataValues` da página de opções, desligada por padrão.
- */
-
+/** Conteúdo isolado: monta a ação apenas nas telas suportadas e no editor com pedido. */
 import { opcaoLegadaMarcada } from '../../sei-comum/src/opcoes/legadas';
+import { contextoDaExtensaoInvalidado, ouvirMudancasDoChrome } from '../../sei-comum/src/armazenamento/area';
 import { ehTelaEditor, limparSeHouverPedido } from './editor';
 import { ehTelaGerar, montarBotoes, seiAntesDo5 } from './gerar';
-
-function versaoSei(): string | null {
-  try {
-    return sessionStorage.getItem('versaoSei');
-  } catch {
-    return null;
-  }
-}
-
 const OPCAO = 'modelolimpo';
-
-async function ligada(): Promise<boolean> {
-  try {
-    const itens = await chrome.storage.sync.get('dataValues');
-    return opcaoLegadaMarcada(itens.dataValues, OPCAO);
-  } catch {
-    return false;
-  }
+let desmontar: (() => void) | undefined;
+let parar: (() => void) | undefined;
+let geracao = 0;
+let editorIniciado = false;
+function versaoSei(): string | null { try { return sessionStorage.getItem('versaoSei'); } catch { return null; } }
+function ocultar() {
+  geracao++;
+  parar?.(); parar = undefined;
+  desmontar?.(); desmontar = undefined;
 }
-
 async function iniciar() {
+  ocultar();
+  const vez = geracao;
   const gerar = ehTelaGerar(document) && !seiAntesDo5(versaoSei());
   const editor = !gerar && ehTelaEditor(document);
   if (!gerar && !editor) return;
-  if (!(await ligada())) return;
-  if (gerar) {
-    let desmontar = montarBotoes(document);
-    chrome.storage.onChanged.addListener((mudancas, area) => {
-      if (area !== 'sync' || !('dataValues' in mudancas)) return;
-      const agora = opcaoLegadaMarcada(mudancas.dataValues!.newValue, OPCAO);
-      if (!agora) desmontar();
-      else if (!document.querySelector('[data-spro-modelo-limpo]')) desmontar = montarBotoes(document);
-    });
-    return;
-  }
-  await limparSeHouverPedido(document);
+  try {
+    const itens = await chrome.storage.sync.get('dataValues');
+    if (vez !== geracao) return;
+    const aplicar = (valor: unknown) => {
+      const ativa = opcaoLegadaMarcada(valor, OPCAO);
+      if (!ativa) { desmontar?.(); desmontar = undefined; }
+      else if (!desmontar && !document.querySelector('[data-spro-modelo-limpo]')) desmontar = montarBotoes(document);
+    };
+    if (gerar) {
+      aplicar(itens.dataValues);
+      parar = ouvirMudancasDoChrome((mud, area) => {
+        if (vez === geracao && area === 'sync' && mud.dataValues) aplicar(mud.dataValues.newValue);
+      });
+    } else if (!editorIniciado && opcaoLegadaMarcada(itens.dataValues, OPCAO)) {
+      editorIniciado = true;
+      await limparSeHouverPedido(document);
+    }
+  } catch (e) { if (!contextoDaExtensaoInvalidado(e)) console.warn('[SEIRIO] Modelo Limpo não executado:', e instanceof Error ? e.message : 'falha de inicialização'); }
 }
-
+window.addEventListener('pagehide', ocultar);
+window.addEventListener('pageshow', ev => { if (ev.persisted) void iniciar(); });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void iniciar(), { once: true });
 else void iniciar();

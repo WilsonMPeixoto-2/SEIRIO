@@ -6,7 +6,7 @@ import { emPontos, lerFolha } from '../src/limpeza/css';
 import { folhasDaSecao, limparSecao, numero, type OpcoesLimpeza } from '../src/limpeza/limpar';
 import { objetoJson } from '../../sei-nucleo/src/dominio/editor';
 import { ehTelaGerar, montarBotoes, seiAntesDo5 } from '../src/gerar';
-import { pedidoValido, VALIDADE_MS } from '../src/pedido';
+import { CHAVE_PEDIDO, pedidoValido, registrarPedido, retirarPedido, VALIDADE_MS, type Pedido } from '../src/pedido';
 import { idProcedimentoDaConfiguracao, prepararLimpeza, scriptDaConfiguracao, somar } from '../src/preparar';
 
 let n = 0;
@@ -312,12 +312,43 @@ await teste('real: limpar de novo não muda nada', () => {
 // Pedido e preparação no editor (configuração real do SEI 5.0.5)
 
 await teste('pedido: mesmo processo, dentro do prazo, uma vez', () => {
-  const p = { idProcedimento: '7000001', modelo: '9000001', criadoEm: 1_000_000 };
+  const p = { idProcedimento: '7000001', modelo: '9000001', criadoEm: 1_000_000, nonce: 'pedido-teste' };
   assert.equal(pedidoValido(p, '7000001', 1_000_000 + 30_000), true);
   assert.equal(pedidoValido(p, '7105513', 1_000_000 + 30_000), false, 'outro processo');
   assert.equal(pedidoValido(p, '7000001', 1_000_000 + VALIDADE_MS + 1), false, 'vencido');
   assert.equal(pedidoValido(p, undefined, 1_000_000), false, 'editor sem processo');
   assert.equal(pedidoValido({ modelo: 'x' }, '7000001', 1_000_000), false, 'pedido torto');
+});
+
+await teste('pedido: reserva exclusiva, consumo único, limpeza antiga não retira pedido novo', async () => {
+  const descNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const descChrome = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
+  let atual: Pedido | undefined;
+  let fila: Promise<unknown> = Promise.resolve();
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_: string, fn: () => Promise<unknown>) => {
+    const proximo = fila.then(fn); fila = proximo.catch(() => undefined); return proximo;
+  } } } });
+  Object.defineProperty(globalThis, 'chrome', { configurable: true, value: { storage: { local: {
+    get: async () => ({ [CHAVE_PEDIDO]: atual }),
+    set: async (v: Record<string, Pedido>) => { atual = v[CHAVE_PEDIDO]; },
+    remove: async () => { atual = undefined; },
+  } } } });
+  try {
+    const a = { idProcedimento:'100', modelo:'200', criadoEm:Date.now(), nonce:'a' };
+    const b = { ...a, nonce:'b' };
+    assert.deepEqual(await Promise.all([registrarPedido(a), registrarPedido(b)]), [true,false]);
+    assert.deepEqual(await Promise.all([retirarPedido(a), retirarPedido(a)]), [true,false]);
+    assert.equal(await registrarPedido(b), true);
+    assert.equal(await retirarPedido(a, false), false);
+    assert.equal(atual?.nonce, 'b');
+    assert.equal(pedidoValido({...a, nonce:''}, '100', Date.now()), false);
+    Object.defineProperty(globalThis, 'navigator', { configurable:true,value:{} });
+    await assert.rejects(() => retirarPedido(b));
+    assert.equal(atual?.nonce, 'b');
+  } finally {
+    if (descNav) Object.defineProperty(globalThis,'navigator',descNav); else Reflect.deleteProperty(globalThis,'navigator');
+    if (descChrome) Object.defineProperty(globalThis,'chrome',descChrome); else Reflect.deleteProperty(globalThis,'chrome');
+  }
 });
 
 const editorReal = readFileSync(new URL('../../sei-nucleo/tests/fixtures/sei5/editor_pmm505.html', import.meta.url), 'utf8');

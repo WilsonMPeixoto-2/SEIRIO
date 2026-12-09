@@ -33,7 +33,11 @@ export function extrairParametros(html: string): {
   // onde UTF-8 cru vira mojibake.
   const texto = html.match(/tamanho\s*m[a\u00E1]ximo[^0-9]{0,40}([\d.,]+)\s*(mb|kb|gb)/i);
   if (texto) {
-    const valor = parseFloat(texto[1].replace(/\./g, "").replace(",", "."));
+    const numero = texto[1];
+    const normalizado = /^(?:\d+|\d{1,3}(?:\.\d{3})+),\d+$/.test(numero)
+      ? numero.replace(/\./g, "").replace(",", ".")
+      : /^\d{1,3}(?:\.\d{3})+$/.test(numero) ? numero.replace(/\./g, "") : numero;
+    const valor = /^\d+(?:\.\d+)?$/.test(normalizado) ? Number(normalizado) : NaN;
     const unidade = texto[2].toLowerCase();
     const fator = unidade === "gb" ? 1024 ** 3 : unidade === "kb" ? 1024 : 1024 ** 2;
     if (Number.isFinite(valor) && valor > 0) resultado.bytesPorArquivo = Math.round(valor * fator);

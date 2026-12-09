@@ -722,8 +722,8 @@ function temOpcaoExterno(doc: Document): {
  * que diz se o usuário tem a permissão `documento_receber`; sem ela o POST
  * volta a própria tela de escolha e o envio travaria sem dizer por quê.
  */
-async function abrirTelaDeDocumentoExterno(
-  amb: AmbienteDeEnvio,
+export async function abrirTelaDeDocumentoExterno(
+  amb: Pick<AmbienteDeEnvio, "buscar" | "lerTexto" | "htmlDaArvore">,
 ): Promise<{ html: string; arvoreAntes: string }> {
   const arvore = await amb.htmlDaArvore();
   const entrada = acharLinkDeIncluirDocumento(arvore);
@@ -767,12 +767,11 @@ async function abrirTelaDeDocumentoExterno(
   }
 
   if (estado.direto) {
-    const tela = await amb.lerTexto(
-      await amb.buscar(semEntidades(estado.direto.getAttribute("href") ?? ""), {
-        credentials: "same-origin",
-      }),
-    );
-    return { html: tela, arvoreAntes: arvore };
+    const tela = await amb.buscar(semEntidades(estado.direto.getAttribute("href") ?? ""), {
+      credentials: "same-origin",
+    });
+    if (!tela.ok) throw new ErroEnvio("SEI_SEM_PERMISSAO", String(tela.status));
+    return { html: await amb.lerTexto(tela), arvoreAntes: arvore };
   }
 
   if (!estado.temExterno || !estado.formEscolha) {
@@ -783,15 +782,14 @@ async function abrirTelaDeDocumentoExterno(
   const corpo = coletarOcultos(estado.formEscolha);
   corpo.set("hdnIdSerie", "-1");
 
-  const tela = await amb.lerTexto(
-    await amb.buscar(semEntidades(estado.formEscolha.getAttribute("action") ?? ""), {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: corpo.toString(),
-    }),
-  );
-  return { html: tela, arvoreAntes: arvore };
+  const tela = await amb.buscar(semEntidades(estado.formEscolha.getAttribute("action") ?? ""), {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: corpo.toString(),
+  });
+  if (!tela.ok) throw new ErroEnvio("SEI_SEM_PERMISSAO", String(tela.status));
+  return { html: await amb.lerTexto(tela), arvoreAntes: arvore };
 }
 
 /**

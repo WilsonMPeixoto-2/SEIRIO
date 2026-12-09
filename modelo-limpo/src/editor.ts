@@ -5,7 +5,7 @@
  */
 
 import { h } from '../../sei-comum/src/ui/dom';
-import { CHAVE_PEDIDO, pedidoValido, type Pedido } from './pedido';
+import { CHAVE_PEDIDO, pedidoValido, retirarPedido, type Pedido } from './pedido';
 import { prepararLimpeza, scriptDaConfiguracao, somar } from './preparar';
 
 const MARCA = 'seipro-modelo-limpo';
@@ -28,16 +28,17 @@ export async function limparSeHouverPedido(doc: Document): Promise<void> {
     return;
   }
   if (!pedidoValido(pedido, preparo.idProcedimento, Date.now())) return;
-  // Uso único: consumido antes de qualquer escrita, para não limpar um segundo documento.
-  await chrome.storage.local.remove(CHAVE_PEDIDO);
+  const url = new URL(doc.location.href);
+  const documento = url.searchParams.get('id_documento');
+  if (!documento || !/^\d+$/.test(documento) || (url.searchParams.has('id_procedimento') && url.searchParams.get('id_procedimento') !== pedido.idProcedimento)) return;
   if (!preparo.secoes.length) {
     aviso(doc, 'erro', 'Nenhuma seção editável neste documento: nada foi limpo.');
     return;
   }
   const secoes = Object.fromEntries(preparo.secoes.map((s) => [s.raiz, s.html]));
-  const resposta = await enviarParaPagina(doc, secoes);
+  const resposta = await enviarParaPagina(doc, secoes, documento, pedido);
   if (!resposta.ok) {
-    aviso(doc, 'erro', `O modelo não foi limpo: ${resposta.erro ?? 'erro desconhecido'}. O documento está como o SEI copiou.`);
+    aviso(doc, 'erro', `Limpeza não confirmada: ${resposta.erro ?? 'erro desconhecido'}. Confira o rascunho antes de salvar; Ctrl+Z desfaz uma aplicação concluída.`);
     return;
   }
   const r = somar(preparo.secoes.filter((s) => resposta.raizes?.includes(s.raiz)));
@@ -55,28 +56,58 @@ export async function limparSeHouverPedido(doc: Document): Promise<void> {
   );
 }
 
-function enviarParaPagina(doc: Document, secoes: Record<string, string>): Promise<{ ok: boolean; raizes?: string[]; erro?: string }> {
+type Resposta = { ok: boolean; pronta?: boolean; raizes?: string[]; erro?: string };
+function enviarParaPagina(doc: Document, secoes: Record<string, string>, documento: string, pedido: Pedido): Promise<Resposta> {
   const token = crypto.randomUUID();
+  const origem = doc.location.origin;
   return new Promise((resolver) => {
-    const limite = setTimeout(() => terminar({ ok: false, erro: 'o editor não respondeu' }), 40_000);
-    function terminar(r: { ok: boolean; raizes?: string[]; erro?: string }) {
+    let encerrado = false;
+    let confirmando = false;
+    const s = doc.createElement('script');
+    const postar = (op: string, dados = {}) => { if (origem !== 'null') window.postMessage({ __marca: MARCA, token, op, ...dados }, origem); };
+    const limite = setTimeout(() => terminar({ ok: false, erro: 'o editor não respondeu ou o prazo expirou' }), 40_000);
+    const sair = () => terminar({ ok: false, erro: 'a página foi encerrada' });
+    function terminar(r: Resposta) {
+      if (encerrado) return;
+      encerrado = true;
       clearTimeout(limite);
       window.removeEventListener('message', ouvir);
+      window.removeEventListener('pagehide', sair);
+      s.remove();
+      postar('cancelar');
       resolver(r);
     }
+    async function confirmar() {
+      if (confirmando || encerrado) return;
+      confirmando = true;
+      try {
+        const aceitar = window.confirm(`Limpar a formatação do modelo ${pedido.modelo} NESTE documento? Confira o documento aberto. A limpeza só atua se o rascunho continuar igual ao modelo original. Nada é salvo automaticamente.`);
+        if (!aceitar) {
+          await retirarPedido(pedido, false);
+          terminar({ ok: false, erro: 'cancelada pelo usuário' });
+          return;
+        }
+        if (encerrado || !await retirarPedido(pedido) || encerrado) {
+          terminar({ ok: false, erro: 'o pedido expirou ou foi utilizado em outra aba' });
+          return;
+        }
+        postar('aplicar');
+      } catch (e) { terminar({ ok: false, erro: e instanceof Error ? e.message : String(e) }); }
+    }
     function ouvir(ev: MessageEvent) {
-      const m = ev.data as { __marca?: string; token?: string; op?: string; resposta?: { ok: boolean; raizes?: string[]; erro?: string } };
-      if (ev.source !== window || m?.__marca !== MARCA || m.token !== token || m.op !== 'resposta' || !m.resposta) return;
+      const m = ev.data as { __marca?: string; token?: string; op?: string; resposta?: Resposta };
+      if (ev.source !== window || ev.origin !== origem || m?.__marca !== MARCA || m.token !== token || m.op !== 'resposta' || typeof m.resposta?.ok !== 'boolean') return;
+      if (m.resposta.ok && m.resposta.pronta) { void confirmar(); return; }
       terminar(m.resposta);
     }
+    if (origem === 'null') return terminar({ ok: false, erro: 'origem inválida' });
     window.addEventListener('message', ouvir);
-    const s = doc.createElement('script');
+    window.addEventListener('pagehide', sair, { once: true });
     s.src = chrome.runtime.getURL('js/modelo-limpo-pagina.js');
     s.dataset.token = token;
-    s.onload = () => {
-      s.remove();
-      window.postMessage({ __marca: MARCA, token, op: 'aplicar', secoes }, '*');
-    };
+    s.dataset.documento = documento;
+    s.dataset.processo = pedido.idProcedimento;
+    s.onload = () => { s.remove(); if (!encerrado) postar('preparar', { secoes }); };
     s.onerror = () => terminar({ ok: false, erro: 'não foi possível carregar o script do editor' });
     (doc.head ?? doc.documentElement).append(s);
   });
