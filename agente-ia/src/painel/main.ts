@@ -10,6 +10,7 @@
  * cima dela (na primeira vez, sem como fechar antes de salvar a chave).
  */
 
+import { acoesDoPlano } from "../motor/motor";
 import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor, type TelaAtual } from "../motor/motor";
@@ -2863,6 +2864,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         ...toolsBaixar({ salvar: (a) => salvarNoDisco(a), registrar: async (b) => void (this.baixados = await registrarBaixado(b)) }),
       ]),
       ui: this.interfaceMotor(),
+      conexaoSei: () => this.ponte.atual()?.porta,
       privacidade: this.privacidade,
       sei: (op, args, sinal) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal)),
       sistema: (tela, nonce) => promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), linhasDeConectores(this.conectores), nonce),
@@ -3177,7 +3179,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         if (curso && curso.rotina.alcance !== "aprovar") {
           const veredito = avaliarPassos(
             curso.rotina,
-            p.passos.map((passo) => ({ tool: passo.tool, efeito: passo.efeito })),
+            acoesDoPlano(p.passos).map((passo) => ({ tool: passo.tool, efeito: passo.efeito })),
           );
           if (!veredito.aprovado) {
             this.adicionar({ tipo: "aviso", texto: `Rotina "${curso.rotina.nome}": ${veredito.motivo}` });
@@ -3308,6 +3310,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
             { class: "passo" },
             h("div", { class: "titulo" }, `${p.passos.length > 1 ? `${i + 1}. ` : ""}${passo.rotulo}`, passo.efeito === "irreversivel" ? h("span", { class: "selo irrev" }, "irrevers\u00EDvel") : null),
             passo.dependente ? h("div", { class: "mais" }, "Depende do resultado do passo anterior; a pr\u00E9via exata sai na execu\u00E7\u00E3o.") : null,
+            passo.dependente && Array.isArray(passo.args.documentos) ? h("div", { class: "mais" }, `Documentos: ${passo.args.documentos.join(", ")}`) : null,
+            passo.dependente && Array.isArray(passo.args.unidades_previstas) ? h("div", { class: "mais" }, `Disponibilizar para ${passo.args.unidades_previstas.join(", ")}`) : null,
             linhas.length ? h("table", { class: "previa" }, ...linhas) : null,
             passo.previa.length > 15 ? h("div", { class: "mais" }, `e mais ${passo.previa.length - 15} item(ns).`) : null,
           );

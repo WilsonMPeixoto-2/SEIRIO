@@ -2,7 +2,8 @@
  * Processos de um interessado pela pesquisa do SEI. Fixtures reais do SEI SP Treinamento (4.1.5), de um contato com 13
  * processos (duas páginas) e de outro com um só (o SEI pula direto para o processo). Hashes zerados.
  */
-import { pesquisarProcessosDoInteressado, lerResultados } from "../src/dominio/pesquisa";
+import type { Sei } from "../src/sei";
+import { pesquisar, pesquisarProcessosDoInteressado, lerResultados } from "../src/dominio/pesquisa";
 import type { Http, Pagina } from "../src/sessao/http";
 import { checar, fixture, lanca, paginaSintetica, secao } from "./util";
 
@@ -52,6 +53,12 @@ export async function verificarPesquisaInteressado(): Promise<void> {
     checar("os ids de processo sao distintos entre as paginas", new Set([...r.itens, ...u.itens].map((i) => i.idProcedimento)).size === 13);
   }
 
+  {
+    const envios: Envio[] = [];
+    const sei = seiFalso(p0, [p1], envios, []) as Sei;
+    const r = await pesquisar(sei, { texto: "Expediente", inicio: 10, limite: 2, tramitadoNaUnidade: true });
+    checar("continuação respeita deslocamento, tamanho e unidade", r.total === 13 && r.resultados.length === 2 && valor(envios[0], "hdnInicio") === "10" && valor(envios[0], "chkSinTramitacao") === "S");
+  }
   secao("pesquisarProcessosDoInteressado");
   {
     const envios: Envio[] = [];

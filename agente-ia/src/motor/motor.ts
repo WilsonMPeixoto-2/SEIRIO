@@ -17,6 +17,7 @@
 
 import type { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { nonceDaConversa } from "../seguranca/envelope";
+import { planoDeBlocos } from "../tools/lote-blocos";
 import { validar } from "./esquema";
 import type { ContextoTool, DefTool, EstadoConversa, RegistroTools, ServicoDeImagens } from "./tools";
 import type {
@@ -56,6 +57,8 @@ export interface OpcoesMotor {
   /** Lê a tela atual da aba do SEI. */
   tela?: (sinal: AbortSignal) => Promise<TelaAtual | null>;
   limitePassos?: number;
+  /** Conexão da aba que forneceu a prévia. */
+  conexaoSei?: () => unknown;
   /** Tamanho máximo de um resultado de tool enviado ao modelo. */
   limiteResultado?: number;
 }
@@ -269,10 +272,23 @@ export class Motor {
         continue;
       }
       const args = this.o.privacidade.reidratarValor(valor as Record<string, unknown>);
-      if (t.nome === "plano_propor") {
-        const r = this.passosDoPlano(args);
+      if (t.nome === "plano_propor" || t.nome === "blocos_criar_lote") {
+        let plano = args;
+        if (t.nome === "blocos_criar_lote") {
+          try { plano = planoDeBlocos(args); }
+          catch (e) { saida.set(c.id, this.paraModelo(erroParaModelo(e))); continue; }
+        }
+        const r = this.passosDoPlano(plano);
         if ("erro" in r) saida.set(c.id, this.paraModelo(r));
-        else escritas.push({ c, passos: r.passos, objetivo: String(args.objetivo ?? "") });
+        else {
+          if (t.nome === "blocos_criar_lote") {
+            // Metadado interno: a elegibilidade não depende de o modelo lembrar de consultá-la.
+            r.passos.forEach((p, i) => {
+              if (p.tool === "bloco_criar") p.documentosLote = r.passos[i + 1].args.documentos as string[];
+            });
+          }
+          escritas.push({ c, passos: r.passos, objetivo: String(plano.objetivo ?? "") });
+        }
       } else if (t.efeito === "leitura" || t.efeito === "interna") {
         leituras.push({ c, t, args });
       } else if (t.efeito === "externo") {
@@ -314,7 +330,11 @@ export class Motor {
     }
 
     if (escritas.length) {
-      const passos = escritas.flatMap((e) => e.passos);
+      const passos: PassoPlano[] = [];
+      for (const e of escritas) {
+        const inicio = passos.length;
+        passos.push(...e.passos.map(p => ({ ...p, inicioReferencias: inicio })));
+      }
       // As passadas de cada passo, à parte: valem só para a mensagem da chamada que o trouxe (a do plano_propor é um
       // texto só, com os passos dele), nunca para o resultado de outra chamada.
       const finais: Array<Array<(texto: string) => string>> = passos.map(() => []);
@@ -352,6 +372,41 @@ export class Motor {
 
   /** `finais[i]`: onde ficam as passadas finais (`ContextoTool.aoModelo`) que o passo `i` pedir. */
   private async executarPlano(passos: PassoPlano[], objetivo: string, sinal: AbortSignal, finais: Array<Array<(texto: string) => string>> = []): Promise<unknown[]> {
+    const conexao = this.o.conexaoSei?.();
+    // Antes de qualquer cadastro, conferir todos os documentos dos blocos assistidos,
+    // inclusive os de passos dependentes cujo bloco ainda não existe.
+    const previstos = [...new Set(passos.flatMap(p => p.documentosLote ?? []))];
+    if (previstos.length) {
+      const falhas: string[] = [];
+      this.o.ui.toolIniciada("conferencia_lote_blocos", "bloco_conferir_candidatos", "Conferir todos os documentos antes de criar os blocos");
+      try {
+        for (let i = 0; i < previstos.length; i += 500) {
+          sinal.throwIfAborted();
+          const lote = previstos.slice(i, i + 500);
+          const conferidos = await this.contexto(sinal).sei<Array<{ numero: string; elegivel: boolean; erro?: string }>>(
+            "bloco.candidatos", { documentos: lote });
+          if (this.o.conexaoSei && conexao !== this.o.conexaoSei()) throw new Error("A aba do SEI mudou durante a conferência.");
+          const porNumero = new Map(conferidos.map(c => [c.numero, c]));
+          if (conferidos.length !== lote.length || porNumero.size !== lote.length || lote.some(n => !porNumero.has(n))) {
+            throw new Error("O SEI não devolveu uma conferência individual completa dos documentos.");
+          }
+          for (const n of lote) {
+            const c = porNumero.get(n)!;
+            if (c.elegivel !== true) falhas.push(n + ": " + (c.erro || "elegibilidade não confirmada"));
+          }
+        }
+        if (falhas.length) throw new Error(
+          falhas.length + " documento(s) não elegíveis: " + falhas.slice(0, 12).join("; ") +
+          (falhas.length > 12 ? ". Consulte bloco_conferir_candidatos para os demais." : ""));
+        this.o.ui.toolTerminada("conferencia_lote_blocos", true, "");
+      } catch (e) {
+        const motivo = erroParaModelo(e).erro;
+        this.o.ui.toolTerminada("conferencia_lote_blocos", false, motivo);
+        sinal.throwIfAborted();
+        this.o.ui.aviso("Nenhum bloco foi criado. " + motivo);
+        return passos.map(() => ({ executado: false, motivo }));
+      }
+    }
     // Prévia de cada passo independente (em paralelo; é leitura).
     await Promise.all(
       passos.map(async (p) => {
@@ -364,13 +419,17 @@ export class Motor {
         }
       }),
     );
+    if (passos.some(p => p.tool === "bloco_criar" && p.args.exigir_descricao_livre && p.previa.some(item => item.erro))) {
+      const motivo = passos.flatMap(p => p.previa.flatMap(item => item.erro ? [item.erro] : [])).join("; ");
+      return passos.map(() => ({ executado: false, motivo }));
+    }
     // Nada muda em nenhum item (ex.: documento já assinado, marcador já aplicado): não pede aprovação.
     if (passos.every((p) => !p.dependente && p.previa.length && p.previa.every((i) => !i.erro && !i.mudancas.length))) {
       return passos.map((p) => ({ executado: false, nada_a_fazer: true, itens: p.previa.map((i) => ({ alvo: i.alvo, resumo: i.resumo })) }));
     }
     // Regras da unidade: barram ANTES da aprovação. Bloqueio que só aparecesse
     // no cartão já teria deixado o usuário aprovar algo que a unidade proíbe.
-    const veredito = this.o.regras?.(passos.map((p) => ({ tool: p.tool, rotulo: p.rotulo, args: p.args })));
+    const veredito = this.o.regras?.(acoesDoPlano(passos));
     if (veredito?.bloqueios.length) {
       const recado = veredito.recado;
       this.o.ui.aviso(recado.split("\n")[0]);
@@ -402,7 +461,8 @@ export class Motor {
       const id = `plano_${i}`;
       this.o.ui.toolIniciada(id, t.nome, p.rotulo);
       try {
-        const args = resolverReferencias(p.args, resultados);
+        if (this.o.conexaoSei && conexao !== this.o.conexaoSei()) throw new Error("A aba do SEI mudou. Confira as operações já executadas antes de continuar.");
+        const args = resolverReferencias(p.args, resultados.slice(p.inicioReferencias ?? 0));
         if (p.dependente) {
           const { erros } = validar(t.parametros, args);
           if (erros.length) throw new Error(`Refer\u00EAncias n\u00E3o resolvidas: ${erros.join("; ")}`);
@@ -517,6 +577,13 @@ export function finalSemPartir(t: string, n: number): string {
   if (t.length <= n) return t;
   const inicio = t.length - Math.max(0, n);
   return t.slice(ehMetadeBaixa(t.charCodeAt(inicio)) ? inicio + 1 : inicio);
+}
+
+/** A modalidade combinada da inclusão também alcança as regras de disponibilização. */
+export function acoesDoPlano(passos: PassoPlano[]): PassoPlano[] {
+  return passos.flatMap(p => p.tool === "bloco_incluir" && p.args.disponibilizar
+    ? [p, { ...p, tool: "bloco_disponibilizar", rotulo: `Disponibilizar bloco ${p.args.bloco}` }]
+    : [p]);
 }
 
 /** Erro → objeto curto que o modelo entende (código + mensagem + dica). */
