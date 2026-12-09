@@ -1,6 +1,25 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.5
+# SEIRIO Plus — SEI.RIO Essencial 1.5.6
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
+
+## Novidades da 1.5.6 (manifesto `3.9.5.18`)
+
+Integração da manutenção dirigida e das funcionalidades assistidas de pesquisa documental e blocos de assinatura sobre a base municipal publicada 1.5.5. Consulte o [catálogo de versões publicadas](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json) para verificar a distribuição vigente. A homologação de jornadas em sessão institucional é separada da validação automatizada.
+
+### Assistente de IA: pesquisa e blocos
+
+- Pesquisa temática com até seis variantes por janela, cobertura individual, paginação, deduplicação e ordenação por expressões distintas; falhas de consultas não apagam os demais resultados. Unidade produtora desconhecida é sinalizada. Usa o índice nativo do SEI, não uma base semântica independente.
+- Conferência de elegibilidade de todos os documentos antes de criar blocos assistidos; composição em lote com descrição, grupo, destino e tamanho; inclusão e disponibilização separadas, conferência do conteúdo e dos destinatários, bloqueio em divergências e interrupção em falha parcial. Consultar os números já criados antes de retomar.
+- Acompanhamento de estados e assinaturas visíveis, comparação de contagens na sessão e rotina de monitoramento. Uma assinatura visível não comprova que todos os signatários esperados assinaram. O envio refere-se a blocos internos, não a assinatura de usuário externo.
+- As operações de escrita continuam sujeitas à aprovação ou autorização prévia das rotinas existentes. Nenhuma ampliação de permissões.
+
+### Manutenção e segurança operacional
+
+- Evita duplicação da ação de ordenação após reinjeção no mesmo DOM e inicializa o locale pt-BR do Moment de forma idempotente.
+- Correlaciona respostas e trata desconexões das ferramentas PDF e do RPC comum; consulta limites pelo caminho de seleção de tipo do SEI 5 e descarta respostas da conexão substituída. O painel do Assistente renova o anúncio após retorno do histórico.
+- Modelo Limpo: reserva de uso único, confirmação de destino e proteção de rascunhos existentes ou alterados.
+- TinyURL: bloqueia URLs internas/assinadas identificadas e exige confirmação do envio do endereço e alias. LaTeX: envio ao CodeCogs apenas ao gerar explicitamente a prévia; não enviar conteúdo institucional protegido.
+- Retira os dois scripts externos legados suspensos do instalador; fontes e perfis locais preservados. Sem redesenho de temas, alterações do Login ou novas permissões.
 
 ## Correções residuais da 1.5.5 (manifesto `3.9.5.17`)
 
@@ -127,7 +146,7 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 A release 1.5.5 (manifesto `3.9.5.17`) foi publicada em 07/12/2026 às 13h23 (Brasília), após [CI aprovada](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47864755733). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5.zip). SHA-256 `880dfad9a15be6ac90cc626332a3bd0269da3a0e94479a19ad2d8b1d5b3ad044`; fonte/testes SHA-256 `e6d5e004e314785794da7e944f812120bbe6beb9c30770b02524ae77a080d6c8`. Avaliação inicial de campo favorável; homologação por cenário pendente.
 
 
-O **SEIRIO Plus 1.5.5** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1`, a auditoria WCAG/MV3 da `1.5.2`, as correções operacionais e de segurança da `1.5.3` e o fechamento `fail-closed`/anti-redirect da `1.5.4`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1`, a auditoria WCAG/MV3 da `1.5.2`, as correções operacionais e de segurança da `1.5.3` e o fechamento `fail-closed`/anti-redirect da `1.5.4`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
 [Baixar fonte e montagem da 1.5.5](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5_FONTE_TESTES.zip) · [Código da tag publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.5) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
@@ -143,7 +162,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_5.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_6.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
