@@ -35,6 +35,8 @@ import type { Sei } from "../sei";
 export type TipoBloco = "assinatura" | "interno";
 
 export interface Bloco {
+  /** Valor do formulário nativo, que pode diferir do número exibido. */
+  id?: string;
   numero: string;
   tipo: TipoBloco;
   /** Gerado, Disponibilizado, Retornado, Concluído. */
@@ -70,13 +72,6 @@ const ACAO: Record<TipoBloco, string> = {
   interno: "bloco_interno_listar",
 };
 
-/** Texto de uma célula, com as várias unidades separadas por barra virando lista. */
-const lista = (texto: string): string[] =>
-  texto
-    .split(/[\n;/]|\s{2,}/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-
 /**
  * Colunas pelo CABEÇALHO, não pela posição: o bloco interno não tem a coluna
  * "Disponibilização" que o de assinatura tem, e contar índices trocaria grupo
@@ -93,8 +88,18 @@ function colunas(tabela: Element | null): Record<string, number> {
   return mapa;
 }
 
+function listaDaCelula(td: Element | undefined, separador: RegExp): string[] {
+  if (!td) return [];
+  const copia = td.cloneNode(true) as Element;
+  for (const br of copia.querySelectorAll("br")) br.replaceWith(";");
+  return (copia.textContent ?? "").split(separador).map(s => s.trim()).filter(Boolean);
+}
+
 function lerBlocos(p: Pagina, tipo: TipoBloco): Bloco[] {
-  const tabela = p.doc.querySelector("#tblBlocos");
+  const tabela = p.doc.querySelector("#tblBlocos") ?? [...p.doc.querySelectorAll("#frmBlocoLista table")].find(t => {
+    const c = colunas(t);
+    return c.descricao !== undefined && (c.estado ?? c.situacao) !== undefined;
+  }) ?? null;
   const col = colunas(tabela);
   const blocos: Bloco[] = [];
   for (const tr of tabela?.querySelectorAll("tr") ?? []) {
@@ -107,12 +112,13 @@ function lerBlocos(p: Pagina, tipo: TipoBloco): Bloco[] {
       .map((a) => a.getAttribute("href") ?? "")
       .find((h) => h.includes("rel_bloco_protocolo_listar"));
     blocos.push({
-      numero,
+      id: numero,
+      numero: celula("numero") || celula("n") || numero,
       tipo,
-      estado: celula("estado"),
+      estado: celula("estado") || celula("situacao"),
       descricao: celula("descricao"),
       geradora: celula("geradora"),
-      disponibilizado: lista(celula("disponibilizacao")),
+      disponibilizado: listaDaCelula(tds[col.disponibilizacao], /;|,|\s+\/\s+/),
       grupo: celula("grupo"),
       atribuido: celula("atribuicao"),
       link: (link ?? "").replace(/&amp;/g, "&"),
@@ -343,8 +349,17 @@ async function abrirBloco(
   if (parametros(pagina.url).get("acao") !== "rel_bloco_protocolo_listar") {
     throw new ErroSei("SEI_RESPOSTA_INESPERADA", `A tela do bloco ${numero} n\u00E3o veio como esperado.`);
   }
+  const linhas = lerItensDoBloco(pagina, bloco.tipo);
+  return { bloco, pagina, linhas };
+}
+
+function lerItensDoBloco(pagina: Pagina, tipo: TipoBloco) {
   const tabela = pagina.doc.querySelector("#tblProtocolosBlocos");
+  if (!tabela) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Tabela de conteúdo do bloco não reconhecida.");
   const col = colunas(tabela);
+  if (tipo === "assinatura" && (col.documento === undefined || col.assinaturas === undefined)) {
+    throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "Colunas de documentos e assinaturas não reconhecidas.");
+  }
   const linhas: Array<{ campo: string; item: string; acoes: string; dados: ItemDoBloco }> = [];
   for (const tr of tabela?.querySelectorAll("tr") ?? []) {
     const chk = tr.querySelector("input[type=checkbox]");
@@ -352,7 +367,7 @@ async function abrirBloco(
     const tds = [...tr.querySelectorAll("td")];
     const celula = (nome: string) => (col[nome] === undefined ? "" : textoDe(tds[col[nome]]).replace(/\s+/g, " ").trim());
     const documento = celula("documento");
-    const assinaturas = col.assinaturas === undefined ? [] : lista(textoDe(tds[col.assinaturas]));
+    const assinaturas = listaDaCelula(tds[col.assinaturas], /;|\s+\/\s+/);
     const anotacao = celula("anotacoes");
     linhas.push({
       campo: chk.getAttribute("name") ?? "",
@@ -368,7 +383,7 @@ async function abrirBloco(
       },
     });
   }
-  return { bloco, pagina, linhas };
+  return linhas;
 }
 
 /** Conteúdo de um bloco, na ordem da tela: documentos (assinatura) ou processos (interno). */
@@ -377,8 +392,19 @@ export async function conteudoDoBloco(
   numero: string,
   o: { tipo?: TipoBloco; sinal?: AbortSignal } = {},
 ): Promise<{ bloco: Bloco; itens: ItemDoBloco[] }> {
-  const { bloco, linhas } = await abrirBloco(sei, numero, o);
-  return { bloco, itens: linhas.map((l) => l.dados) };
+  const primeira = await abrirBloco(sei, numero, o);
+  const itens = primeira.linhas.map(l => l.dados);
+  let pagina = primeira.pagina;
+  const vistos = new Set(primeira.linhas.map(l => l.item));
+  for (let n = 0; /infraAcaoPaginar\(\s*['"]\+['"]/.test(pagina.html); n++) {
+    const form = Formulario.de(pagina, "#frmRelBlocoProtocoloLista", sei.http);
+    if (n >= 199 || !form.tem("hdnInfraPaginaAtual")) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Paginação do conteúdo não confirmada.");
+    pagina = await form.definir({ hdnInfraPaginaAtual: String(n + 1), hdnInfraItensSelecionados: "", hdnInfraItemId: "" }).enviar({ sinal: o.sinal });
+    const linhas = lerItensDoBloco(pagina, primeira.bloco.tipo);
+    if (!linhas.length || linhas.some(l => vistos.has(l.item))) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI não confirmou a próxima página do bloco.");
+    for (const l of linhas) { vistos.add(l.item); itens.push(l.dados); }
+  }
+  return { bloco: primeira.bloco, itens };
 }
 
 /**
@@ -403,6 +429,7 @@ export async function assinarBloco(
   const { bloco, pagina, linhas } = await abrirBloco(sei, numero, { tipo: "assinatura", sinal: op.sinal });
   if (bloco.tipo !== "assinatura") throw new ErroSei("ARGUMENTO_INVALIDO", `O bloco ${numero} \u00E9 interno: bloco interno n\u00E3o se assina.`);
   const usuario = sei.contexto().usuario.nome;
+  if (!usuario.trim()) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI não identificou o signatário atual.");
   const pedidos = (a.documentos ?? []).map((d) => String(d).trim()).filter(Boolean);
   const escolhidas = pedidos.length ? linhas.filter((l) => pedidos.includes(l.dados.documento ?? "")) : linhas;
   if (pedidos.length) {
@@ -474,8 +501,8 @@ export async function assinarBloco(
 
   // Prova: a própria tela do bloco tem que passar a mostrar o usuário assinando.
   const depois = await abrirBloco(sei, numero, { tipo: "assinatura", sinal: op.sinal });
-  const alvo = new Set(pendentes.map((l) => l.item));
-  const faltou = depois.linhas.filter((l) => alvo.has(l.item) && !assinou(l));
+  const confirmados = new Set(depois.linhas.filter(assinou).map(l => l.item));
+  const faltou = pendentes.filter(l => !confirmados.has(l.item));
   if (faltou.length) {
     throw new ErroSei(
       "SEI_RESPOSTA_INESPERADA",
@@ -494,8 +521,7 @@ export async function assinarBloco(
  * numa passada por processo. Documento que já está no bloco fica de fora: a
  * própria tela mostra, na coluna "Blocos", em quais ele já está.
  *
- * `disponibilizar` usa o botão "Incluir e Disponibilizar", que além de incluir
- * manda o bloco para as unidades de destino.
+ * A disponibilização, quando pedida, ocorre uma vez após reler o conteúdo.
  */
 export async function incluirNoBloco(
   sei: Sei,
@@ -504,19 +530,23 @@ export async function incluirNoBloco(
   o: { disponibilizar?: boolean },
   op: OpcoesEscrita,
 ): Promise<ResultadoEscrita> {
-  const pedidos = documentos.map((d) => String(d).trim()).filter(Boolean);
+  const pedidos = [...new Set(documentos.map((d) => String(d).trim()).filter(Boolean))];
   if (!pedidos.length) throw new ErroSei("ARGUMENTO_INVALIDO", "Informe ao menos um documento para incluir no bloco.");
   const bloco = await acharBloco(sei, numero, "assinatura", { sinal: op.sinal });
 
   // Agrupa por processo: a tela de inclusão é de um processo só. O link dela
   // vem da ÁRVORE — a tela do documento, buscada direto, não traz a barra de
   // ações (ela depende do contexto em que o SEI a monta).
+  const existentes = await conteudoDoBloco(sei, numero, { tipo: "assinatura", sinal: op.sinal });
+  const incluidos = new Set(existentes.itens.map(i => i.documento));
   const porProcesso = new Map<string, { link: string; documentos: string[] }>();
   for (const d of pedidos) {
+    if (incluidos.has(d)) continue;
     const achado = await localizarDocumento(sei, d, { sinal: op.sinal });
     if (achado.documento.nivel === "sigiloso" || achado.arvore.nivel === "sigiloso") {
       throw new ErroSei("SEI_SIGILOSO", `Documento ${d} \u00E9 sigiloso: o agente n\u00E3o atua nele.`);
     }
+    if (achado.documento.cancelado) throw new ErroSei("ARGUMENTO_INVALIDO", `Documento ${d} cancelado.`);
     const chave = achado.arvore.protocolo;
     const atual = porProcesso.get(chave) ?? { link: acaoNaArvore(achado.arvore, "bloco_escolher") ?? "", documentos: [] };
     atual.documentos.push(achado.documento.numero);
@@ -528,18 +558,19 @@ export async function incluirNoBloco(
   for (const [processo, grupo] of porProcesso) {
     if (!grupo.link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI n\u00E3o oferece incluir em bloco os documentos de ${processo} (processo fechado na unidade?).`);
     const form = await Formulario.abrir(sei.http, grupo.link, "#frmBlocoEscolher", { sinal: op.sinal });
+    if (!form.pagina.doc.querySelector('#frmBlocoEscolher [name="sbmIncluir"]')) {
+      throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "O formulário não oferece inclusão separada da disponibilização.");
+    }
     const campos: Record<string, string> = {};
     const itens: string[] = [];
     for (const alvo of grupo.documentos) {
       const linha = form.linhas("#tblDocumentos").find((tr) => [...tr.querySelectorAll("td")].some((td) => textoDe(td).trim() === alvo));
       const chk = linha?.querySelector("input[type=checkbox]");
       if (!linha || !chk) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O documento ${alvo} n\u00E3o aparece na tela de incluir em bloco (assinado por outra unidade ou externo?).`);
-      const jaNoBloco = [...linha.querySelectorAll("td")].some((td) => textoDe(td).split(/[\s,]+/).includes(bloco.numero));
-      if (jaNoBloco) {
-        mudancas.push({ campo: `Documento ${alvo}`, antes: `j\u00E1 no bloco ${bloco.numero}`, depois: `j\u00E1 no bloco ${bloco.numero}` });
-        continue;
+      if (chk.hasAttribute("disabled") || !chk.getAttribute("name") || !chk.getAttribute("value")) {
+        throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI não permite selecionar o documento ${alvo}.`);
       }
-      campos[chk.getAttribute("name") ?? ""] = chk.getAttribute("value") ?? "";
+      campos[chk.getAttribute("name")!] = chk.getAttribute("value")!;
       itens.push(chk.getAttribute("value") ?? "");
       mudancas.push({ campo: `Documento ${alvo}`, antes: "fora do bloco", depois: `no bloco ${bloco.numero}${o.disponibilizar ? ", disponibilizado" : ""}` });
     }
@@ -548,16 +579,23 @@ export async function incluirNoBloco(
 
   const novos = mudancas.filter((m) => m.antes !== m.depois);
   const base: ResultadoEscrita = { alvo: `bloco ${bloco.numero}`, mudancas: novos, aplicado: false, resumo: "" };
-  if (!novos.length) return { ...base, resumo: `Esses documentos j\u00E1 est\u00E3o no bloco ${bloco.numero}.` };
+  if (o.disponibilizar && bloco.estado !== "Disponibilizado") {
+    if (!bloco.disponibilizado.length) throw new ErroSei("ARGUMENTO_INVALIDO", "O bloco não tem destinatário.");
+    base.mudancas = [...novos, { campo: "Disponibilizar para", antes: bloco.estado, depois: bloco.disponibilizado.join(", ") }];
+  }
+  if (!base.mudancas.length) return { ...base, resumo: `Esses documentos j\u00E1 est\u00E3o no bloco ${bloco.numero}.` };
   if (!op.aplicar) return { ...base, resumo: `Vai incluir ${novos.length} documento(s) no bloco ${bloco.numero}.` };
 
   for (const { form, campos, itens } of incluir) {
-    form.escolher("selBloco", bloco.numero);
+    if (!form.opcoes("selBloco").some(o => o.valor === (bloco.id ?? bloco.numero))) {
+      throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O bloco ${numero} não está disponível para inclusão.`);
+    }
+    form.definir({ selBloco: bloco.id ?? bloco.numero });
     // Seleção nos checkboxes E na lista escondida, como a tela faz.
     form.definir({ ...campos, hdnDocumentosItensSelecionados: itens.join(","), hdnDocumentosItemId: "" });
     await form.enviar({
       sinal: op.sinal,
-      botao: o.disponibilizar ? "sbmIncluirDisponibilizar" : "sbmIncluir",
+      botao: "sbmIncluir",
       operacao: `a inclus\u00E3o no bloco ${bloco.numero}`,
     });
   }
@@ -566,6 +604,7 @@ export async function incluirNoBloco(
   const dentro = new Set(depois.itens.map((i) => i.documento));
   const faltou = pedidos.filter((d) => !dentro.has(d));
   if (faltou.length) throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI n\u00E3o incluiu ${faltou.join(", ")} no bloco ${bloco.numero}.`);
+  if (o.disponibilizar) await mudarBloco(sei, numero, "disponibilizar", { ...op, documentos: [...new Set([...existentes.itens.map(i => i.documento ?? ""), ...pedidos])], unidades: bloco.disponibilizado });
   return { ...base, aplicado: true, resumo: `${novos.length} documento(s) inclu\u00EDdo(s) no bloco ${bloco.numero}${o.disponibilizar ? " e o bloco foi disponibilizado" : ""}.` };
 }
 
@@ -664,7 +703,7 @@ export async function mudarBloco(
   sei: Sei,
   numero: string,
   acao: AcaoDeBloco,
-  op: OpcoesEscrita,
+  op: OpcoesEscrita & { documentos?: string[]; unidades?: string[] },
 ): Promise<ResultadoEscrita> {
   const regra = ACOES[acao];
   if (!regra) throw new ErroSei("ARGUMENTO_INVALIDO", `A\u00E7\u00E3o de bloco desconhecida: ${acao}.`);
@@ -716,7 +755,20 @@ export async function mudarBloco(
       );
     }
     // Bloco vazio o SEI simplesmente não disponibiliza, sem dizer por quê.
-    const { itens } = await conteudoDoBloco(sei, bloco.numero, { tipo, sinal: op.sinal });
+    const { itens } = await conteudoDoBloco(sei, bloco.numero, { tipo, sinal: op.sinal }).catch(async erro => {
+      await restaurar();
+      throw erro;
+    });
+    const mesmos = (previstos: string[], observados: string[]) => {
+      const lista = [...new Set(previstos.map(normalizar))].sort();
+      const atual = [...new Set(observados.map(normalizar))].sort();
+      return lista.length === atual.length && lista.every((v, i) => v === atual[i]);
+    };
+    if ((op.documentos && !mesmos(op.documentos, itens.map(i => i.documento ?? ""))) ||
+        (op.unidades && !mesmos(op.unidades, bloco.disponibilizado))) {
+      await restaurar();
+      throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O conteúdo ou o destino divergiu do plano aprovado. Disponibilização interrompida.");
+    }
     if (!itens.length) {
       await restaurar();
       throw new ErroSei("ARGUMENTO_INVALIDO", `O bloco ${bloco.numero} est\u00E1 vazio: inclua documentos antes de disponibilizar.`);
@@ -725,19 +777,21 @@ export async function mudarBloco(
   if (!op.aplicar) return sair({ ...base, resumo: `Vai ${regra.frase(bloco.numero)}.` });
 
   try {
-    await enviarAcaoDeBloco(sei, pagina, bloco.numero, acao, op);
+    await enviarAcaoDeBloco(sei, pagina, bloco.id ?? bloco.numero, acao, op);
   } finally {
     await restaurar();
   }
 
-  if (acao === "excluir") {
-    const ainda = await acharBloco(sei, alvo, tipo, { sinal: op.sinal }).catch(() => null);
-    if (ainda) throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI n\u00E3o excluiu o bloco ${bloco.numero}.`);
-    return { ...base, aplicado: true, resumo: `Bloco ${bloco.numero} exclu\u00EDdo.` };
+  let depois: Bloco;
+  try {
+    depois = await acharBloco(sei, alvo, tipo, { sinal: op.sinal });
+  } catch (e) {
+    if (!(e instanceof ErroSei) || e.codigo !== "SEI_NAO_ENCONTRADO") throw e;
+    if (acao === "retornar" || acao === "excluir") {
+      return { ...base, aplicado: true, resumo: `Bloco ${alvo} deixou a listagem da unidade após ${acao}.` };
+    }
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", `Estado do bloco ${alvo} não confirmado após ${acao}. Consulte antes de repetir.`);
   }
-  const depois = await acharBloco(sei, alvo, tipo, { sinal: op.sinal }).catch(() => null);
-  // Retornar tira o bloco da lista da unidade que recebeu: sumir é sucesso.
-  if (!depois) return { ...base, aplicado: true, resumo: `Bloco ${bloco.numero} ${regra.vira.toLowerCase()}.` };
   if (normalizar(depois.estado) !== normalizar(regra.vira)) {
     throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI n\u00E3o mudou o bloco ${bloco.numero}: ele continua ${depois.estado.toLowerCase()}.`);
   }
@@ -755,7 +809,7 @@ export async function mudarBloco(
  */
 export async function criarBloco(
   sei: Sei,
-  a: { tipo?: TipoBloco; descricao: string; unidades?: string[]; grupo?: string },
+  a: { tipo?: TipoBloco; descricao: string; unidades?: string[]; grupo?: string; exigirDescricaoLivre?: boolean },
   op: OpcoesEscrita,
 ): Promise<ResultadoEscrita> {
   const tipo: TipoBloco = a.tipo ?? "assinatura";
@@ -766,6 +820,9 @@ export async function criarBloco(
     throw new ErroSei("ARGUMENTO_INVALIDO", "Bloco interno n\u00E3o se disponibiliza: ele n\u00E3o tem unidades.");
   }
   const { pagina, blocos } = await abrirLista(sei, tipo, op.sinal);
+  if (a.exigirDescricaoLivre && blocos.some(b => normalizar(b.descricao) === normalizar(descricao))) {
+    throw new ErroSei("ARGUMENTO_INVALIDO", `Já existe um bloco visível com a descrição "${descricao}". Confira-o antes de retomar o lote.`);
+  }
   const link = linkDaAcao(pagina.html, tipo === "assinatura" ? "bloco_assinatura_cadastrar" : "bloco_interno_cadastrar");
   if (!link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", "A sua unidade n\u00E3o pode criar blocos aqui.");
   const form = await Formulario.abrir(sei.http, link, "#frmBlocoCadastro", { sinal: op.sinal });
@@ -776,7 +833,12 @@ export async function criarBloco(
     if (!ajax) throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "A tela do bloco n\u00E3o tem a busca de unidades esperada.");
     for (const u of unidades) destinos.push(await resolverUnidade(sei, decodificarEntidades(ajax), u, op.sinal));
   }
-  const grupo = a.grupo ? form.opcoes("selGrupoBloco").find((o) => o.valor && normalizar(o.texto).includes(normalizar(a.grupo ?? ""))) : undefined;
+  const opcoesGrupo = !a.grupo ? [] : form.opcoes("selGrupoBloco").filter(o => o.valor);
+  const termo = normalizar(a.grupo ?? "");
+  const exatos = opcoesGrupo.filter(o => normalizar(o.texto) === termo);
+  const grupos = exatos.length ? exatos : opcoesGrupo.filter(o => normalizar(o.texto).includes(termo));
+  if (a.grupo && grupos.length > 1) throw new ErroSei("ARGUMENTO_INVALIDO", "Grupo ambíguo. Informe o nome completo.");
+  const grupo = a.grupo ? grupos[0] : undefined;
   if (a.grupo && !grupo) {
     throw new ErroSei("ARGUMENTO_INVALIDO", `A unidade n\u00E3o tem o grupo de blocos "${a.grupo}".`, form.opcoes("selGrupoBloco").map((o) => o.texto).join(" | "));
   }
@@ -804,7 +866,9 @@ export async function criarBloco(
 
   const antes = new Set(blocos.map((b) => b.numero));
   const novos = (await abrirLista(sei, tipo, op.sinal)).blocos.filter((b) => !antes.has(b.numero));
-  const criado = novos.find((b) => normalizar(b.descricao) === normalizar(descricao)) ?? novos[0];
-  if (!criado) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI n\u00E3o mostrou o bloco criado na lista.");
+  const candidatos = novos.filter(b => normalizar(b.descricao) === normalizar(descricao));
+  if (candidatos.length !== 1) throw new ErroSei("SEI_RESPOSTA_INESPERADA",
+    `O cadastro foi enviado, mas não foi possível identificar um único bloco "${descricao}". Confira a lista antes de repetir.`);
+  const criado = candidatos[0];
   return { ...base, alvo: `bloco ${criado.numero}`, aplicado: true, resumo: `Bloco ${criado.numero} criado: "${descricao}".`, dados: { bloco: criado.numero } };
 }

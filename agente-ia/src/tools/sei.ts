@@ -22,6 +22,9 @@ import { TOOL_VER_IMAGEM } from "./imagem";
 import { historicoInstalado, TOOL_HISTORICO } from "./historico";
 import { projetosInstalado, TOOL_PROJETOS } from "./projetos";
 
+import { TOOL_LOTE_BLOCOS } from "./lote-blocos";
+import { TOOL_BUSCA_DOCUMENTAL, TOOL_MONITOR_BLOCOS } from "./pesquisa-blocos";
+
 type Args = Record<string, unknown>;
 
 const PROCESSO = s.texto({ descricao: "N\u00FAmero do processo (protocolo), ex.: 50300.018905/2018-67." });
@@ -35,6 +38,11 @@ interface ResultadoEscrita {
   resumo: string;
   aplicado: boolean;
   dados?: Record<string, string>;
+}
+
+async function previaBloco(ctx: ContextoTool, op: string, args: Args): Promise<PreviaItem[]> {
+  const r = await ctx.sei<ResultadoEscrita>(op, args);
+  return [{ alvo: r.alvo, mudancas: r.mudancas, resumo: r.resumo, ...(r.dados?.cargos ? { cargos: r.dados.cargos.split("|").filter(Boolean) } : {}) }];
 }
 
 /** Monta uma tool de escrita que repete a mesma operação para cada alvo. */
@@ -101,6 +109,9 @@ async function editorAlvo(a: Args, ctx: ContextoTool): Promise<{ numero: string;
 
 export const TOOLS_SEI: DefTool[] = [
   TOOL_FAVORITOS,
+  TOOL_LOTE_BLOCOS,
+  TOOL_BUSCA_DOCUMENTAL,
+  TOOL_MONITOR_BLOCOS,
   ...(historicoInstalado() ? [TOOL_HISTORICO] : []),
   // Só no pacote com o gestor de projetos novo (o Lab): no oficial, o legado do Atividades não tem estes dados.
   ...(projetosInstalado() ? [TOOL_PROJETOS] : []),
@@ -159,8 +170,7 @@ export const TOOLS_SEI: DefTool[] = [
 
   definirTool({
     nome: "bloco_incluir",
-    descricao:
-      "Inclui documentos num bloco de assinatura existente. Aceita documentos de processos diferentes (o agente percorre um processo por vez). Documento que j\u00E1 est\u00E1 no bloco fica de fora. Com `disponibilizar`, usa o bot\u00E3o Incluir e Disponibilizar, que manda o bloco \u00E0s unidades de destino \u2014 e a\u00ED outra unidade passa a ver os documentos.",
+    descricao: "Inclui documentos de vários processos em um bloco. Ignora duplicados e confere o conteúdo. Com disponibilizar=true, envia uma única vez às unidades cadastradas após a conferência.",
     parametros: s.objeto({
       bloco: s.texto({ descricao: "N\u00FAmero do bloco de assinatura." }),
       documentos: DOCUMENTOS,
@@ -168,7 +178,7 @@ export const TOOLS_SEI: DefTool[] = [
     }),
     efeito: "escrita",
     rotulo: (a) => `Incluir ${qtd((a.documentos as string[]).length, "documento", "documentos")} no bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.incluir", { ...a, aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.incluir", { ...a, aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.incluir", { ...a, aplicar: true }),
   }),
 
@@ -182,7 +192,7 @@ export const TOOLS_SEI: DefTool[] = [
     }),
     efeito: "escrita",
     rotulo: (a) => `Retirar ${qtd((a.itens as string[]).length, "item", "itens")} do bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.retirar", { ...a, aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.retirar", { ...a, aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.retirar", { ...a, aplicar: true }),
   }),
 
@@ -191,6 +201,7 @@ export const TOOLS_SEI: DefTool[] = [
     descricao:
       "Cria um bloco de assinatura (para assinar v\u00E1rios documentos de uma vez) ou um bloco interno (para organizar processos na unidade). As unidades s\u00E3o para disponibiliza\u00E7\u00E3o e s\u00F3 valem no bloco de assinatura.",
     parametros: s.objeto({
+      "exigir_descricao_livre?": s.booleano(),
       descricao: s.texto({ descricao: "Descri\u00E7\u00E3o do bloco." }),
       "tipo?": s.texto({ enum: ["assinatura", "interno"], descricao: "Tipo do bloco. Padr\u00E3o: assinatura." }),
       "unidades?": s.lista(s.texto(), { descricao: "Siglas das unidades para disponibiliza\u00E7\u00E3o (bloco de assinatura)." }),
@@ -198,7 +209,7 @@ export const TOOLS_SEI: DefTool[] = [
     }),
     efeito: "escrita",
     rotulo: (a) => `Criar bloco ${a.tipo === "interno" ? "interno" : "de assinatura"}: ${a.descricao}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.criar", { ...a, aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.criar", { ...a, aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.criar", { ...a, aplicar: true }),
   }),
 
@@ -206,10 +217,10 @@ export const TOOLS_SEI: DefTool[] = [
     nome: "bloco_disponibilizar",
     descricao:
       "Disponibiliza um bloco de assinatura para as unidades cadastradas nele (o bloco precisa estar gerado e ter unidades). Use bloco_concluir para fechar o bloco depois.",
-    parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
+    parametros: s.objeto({ "documentos_previstos?": DOCUMENTOS, "unidades_previstas?": s.lista(s.texto(), { min: 1 }), bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Disponibilizar o bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "disponibilizar", aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.mudar", { ...a, acao: "disponibilizar", aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "disponibilizar", aplicar: true }),
   }),
 
@@ -219,7 +230,7 @@ export const TOOLS_SEI: DefTool[] = [
     parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Cancelar a disponibiliza\u00E7\u00E3o do bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "cancelar", aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.mudar", { ...a, acao: "cancelar", aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "cancelar", aplicar: true }),
   }),
 
@@ -229,7 +240,7 @@ export const TOOLS_SEI: DefTool[] = [
     parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Retornar o bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "retornar", aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.mudar", { ...a, acao: "retornar", aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "retornar", aplicar: true }),
   }),
 
@@ -239,7 +250,7 @@ export const TOOLS_SEI: DefTool[] = [
     parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Concluir o bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "concluir", aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.mudar", { ...a, acao: "concluir", aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "concluir", aplicar: true }),
   }),
 
@@ -250,7 +261,7 @@ export const TOOLS_SEI: DefTool[] = [
     parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Reabrir o bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "reabrir", aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.mudar", { ...a, acao: "reabrir", aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.mudar", { ...a, acao: "reabrir", aplicar: true }),
   }),
 
@@ -264,7 +275,7 @@ export const TOOLS_SEI: DefTool[] = [
     }),
     efeito: "assinatura",
     rotulo: (a) => `Assinar o bloco ${a.bloco}`,
-    previsualizar: (a, ctx) => ctx.sei("bloco.assinar", { ...a, aplicar: false }),
+    previsualizar: (a, ctx) => previaBloco(ctx, "bloco.assinar", { ...a, aplicar: false }),
     executar: (a, ctx) => ctx.sei("bloco.assinar", { ...a, aplicar: true, ...(ctx.assinatura ?? {}) }),
   }),
 
@@ -328,6 +339,8 @@ export const TOOLS_SEI: DefTool[] = [
       "data_inicio?": s.texto(),
       "data_fim?": s.texto(),
       "limite?": s.inteiro({ min: 1, max: 200, descricao: "Padr\u00E3o 50." }),
+      "inicio?": s.inteiro({ min: 0, descricao: "Posição inicial, use proximo_inicio para continuar." }),
+      "tramitado_na_unidade?": s.booleano(),
       "com_trecho?": s.booleano(),
     }),
     efeito: "leitura",
@@ -335,7 +348,8 @@ export const TOOLS_SEI: DefTool[] = [
     executar: async (a, ctx) => {
       const r = await ctx.sei<{ total: number; resultados: Array<Record<string, unknown>> }>("pesquisar", a);
       const comTrecho = a.com_trecho === true && (await ctx.consentirRestrito("Trechos de documentos nos resultados da pesquisa"));
-      return { total: r.total, resultados: r.resultados.map(({ trecho, ...x }) => (comTrecho ? { ...x, trecho } : x)) };
+      const fim = Number(a.inicio ?? 0) + r.resultados.length;
+      return { total: r.total, recuperados: r.resultados.length, proximo_inicio: r.resultados.length && fim < r.total ? fim : null, resultados: r.resultados.map(({ trecho, ...x }) => (comTrecho ? { ...x, trecho } : x)) };
     },
   }),
 

@@ -4,6 +4,7 @@
  * laço inteiro sem rede e sem aleatoriedade.
  */
 
+import { diferencaBloco } from "../src/painel/monitor-blocos";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { s, validar } from "../src/motor/esquema";
 import { cortarSemPartir, finalSemPartir, Motor, resolverReferencias } from "../src/motor/motor";
@@ -87,6 +88,66 @@ export async function verificarMotor(): Promise<void> {
   checar("interpolacao", resolverReferencias({ t: "Ver {$1.itens.0.numero}." }, res).t === "Ver 0200001.");
 
   const tools = new RegistroTools([...TOOLS_SEI, ...TOOLS_MOTOR]);
+
+  secao("lote de blocos no motor");
+  const diferenca = diferencaBloco(
+    { estado: "Disponibilizado", instante: 1, assinaturas: { "101": 1, "102": 0 } },
+    { estado: "Retornado", instante: 2, assinaturas: { "101": 2, "103": 0 } },
+  );
+  checar("compara devolução, nova assinatura, inclusão e retirada", diferenca.mudou_estado &&
+    diferenca.documentos_com_novas_assinaturas.join() === "101" && diferenca.documentos_incluidos.join() === "103" &&
+    diferenca.documentos_retirados.join() === "102");
+  for (const falha of [false, true]) {
+    const painel = ui();
+    const gravados: string[] = [];
+    let numero = 70;
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("blocos_criar_lote", { assunto: "Termos", conjuntos: [{ documentos: ["101","101","102","103"] }],
+          unidades: ["SME/CRE"], tamanho_bloco: 2, disponibilizar: true }),
+      ] })], []),
+      sei: async (op, args) => {
+        if (args.aplicar) {
+          if (falha && op === "bloco.incluir") throw new Error("inclusão parcial");
+          gravados.push([op,args.bloco ?? args.descricao].join("/"));
+          if (op === "bloco.criar") numero++;
+        }
+        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: String(numero) } };
+      },
+    });
+    await m.enviar("Prepare o lote.");
+    checar("aprovação mostra os seis passos e as listas definitivas", painel.planos[0]?.passos.length === 6 &&
+      JSON.stringify(painel.planos[0].passos[1].args.documentos) === '["101","102"]');
+    checar(falha ? "interrompe após inclusão parcial" : "dois blocos têm números distintos e envio na ordem aprovada",
+      JSON.stringify(gravados) === JSON.stringify(falha ? ["bloco.criar/Termos (1/2)"] :
+      ["bloco.criar/Termos (1/2)", "bloco.incluir/71", "bloco.mudar/71", "bloco.criar/Termos (2/2)", "bloco.incluir/72", "bloco.mudar/72"]), gravados);
+  }
+  {
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, ui: ui(), sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("documentos_pesquisar_variantes", { consultas: [{texto:"renovação"},{texto:"prorrogação"}], sigla_produtora:"CRE" }),
+        chamada("blocos_acompanhar",{blocos:["71","72"]}),
+      ] })], vistos),
+      sei: async (op, args) => {
+        if (op === "pesquisar") return { total:30, resultados:[
+          {protocolo:"P", documento:{numero:"101",tipo:"Termo"}, unidade:"CRE", data:"hoje", trecho:"TRECHO_PRIVADO"},
+          {protocolo:"Q", documento:{numero:"222",tipo:"Parecer"}, unidade:"OUTRA", data:"hoje"},
+        ] };
+        if (args.bloco === "72") throw new Error("sessão expirada");
+        return { bloco:{estado:"Retornado",disponibilizado:["SME"]}, itens:[{documento:"101",assinaturas:["A"]},{documento:"102"}] };
+      },
+    });
+    await m.enviar("Pesquise e acompanhe.");
+    const saidas = vistos.flat().filter(x => x.role === "tool").map(x => JSON.parse(String(x.content)));
+    const busca = saidas.find(x => x.cobertura);
+    checar("cruza variantes, deduplica, filtra a unidade e informa continuidade", busca?.candidatos.length === 1 &&
+      busca.candidatos[0].consultas.length === 2 && busca.cobertura[1].proximo_inicio === 2 && !JSON.stringify(busca).includes("TRECHO_PRIVADO"));
+    const posicao = saidas.find(x => x.blocos)?.blocos;
+    checar("retorno e assinaturas confirmados, falha individual identificada", posicao?.[0].devolucao_observada && posicao[0].com_assinatura_visivel === 1 && posicao[1].situacao === "não confirmada");
+  }
 
   secao("motor: leitura e anonimizacao na fronteira");
   {

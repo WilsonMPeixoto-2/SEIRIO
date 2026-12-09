@@ -103,6 +103,7 @@ export interface PassoPlano {
   previa: PreviaItem[];
   /** Tem referência a passo anterior: a prévia só é exata na execução. */
   dependente: boolean;
+  inicioReferencias?: number;
 }
 
 export interface PlanoPrevisto {

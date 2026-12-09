@@ -112,15 +112,15 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
   };
 
   /** Cadastro e edição de uma rotina. */
-  function cadastrar(rotina: Rotina | null): void {
-    const nome = h("input", { type: "text", value: rotina?.nome ?? "", placeholder: "Processos parados", "aria-label": "Nome da rotina" });
+  function cadastrar(rotina: Rotina | null, monitor = false): void {
+    const nome = h("input", { type: "text", value: rotina?.nome ?? (monitor ? "Acompanhar assinaturas e devoluções" : ""), placeholder: "Processos parados", "aria-label": "Nome da rotina" });
     const pergunta = h(
       "textarea",
       {
         rows: "3",
         placeholder: "Liste os processos da minha unidade sem andamento há mais de 30 dias, do mais antigo para o mais novo.",
         "aria-label": "Instruções",
-        value: rotina?.pergunta ?? "",
+        value: rotina?.pergunta ?? (monitor ? "Use blocos_acompanhar com comparar=true para consultar os blocos [números SEI]. Informe mudanças de estado, novas assinaturas, devoluções e documentos ainda sem assinatura visível." : ""),
       },
     );
     const skills = o.skills();
@@ -159,7 +159,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       confirma,
       h("span", {}, "Entendo que esta rotina vai alterar o SEI sem me pedir aprovação", h("small", {}, "Exclusão, cancelamento e assinatura nunca são feitos por rotina.")),
     );
-    const avisar = h("input", { type: "checkbox", class: "switch", "aria-label": "Avisar quando terminar", ...(rotina?.avisar ? { checked: true } : {}) });
+    const avisar = h("input", { type: "checkbox", class: "switch", "aria-label": "Avisar quando terminar", ...(rotina?.avisar || monitor ? { checked: true } : {}) });
     const ajudaAviso = h("div", { class: "ajuda" });
     const teto = h("input", { type: "number", min: "0", step: "0.5", value: rotina?.teto ? String(rotina.teto) : "", placeholder: "sem teto", "aria-label": "Teto por execução" });
     const status = h("div", { class: "status" });
@@ -260,6 +260,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       const n = nome.value.trim();
       const q = pergunta.value.trim();
       const escolhidas = caixasSkill.map((l) => l.querySelector("input") as HTMLInputElement).filter((i) => i.checked).map((i) => i.value);
+      if (monitor && q.includes("[números SEI]")) return erro("Informe os números dos blocos para monitorar.");
       if (!n) return erro("Informe o nome.");
       if (!q && !escolhidas.length) return erro("Escreva as instruções ou escolha ao menos uma skill.");
       const alc = alcance.value as Alcance;
@@ -306,7 +307,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
     { class: "campo" },
     h("label", {}, "Rotinas"),
     lista,
-    h("div", { class: "com-botao" }, nova),
+    h("div", { class: "com-botao" }, nova, h("button", { onclick: () => cadastrar(null, true) }, "Monitorar blocos")),
     h(
       "div",
       { class: "nota" },
