@@ -1102,7 +1102,7 @@ class App {
    * Endereço em texto puro obriga a copiar e colar; aqui abre em outra aba.
    */
 
-  private secaoDeRotinas(aposSalvar?: () => void) {
+  private secaoDeRotinas(aposSalvar?: () => void, aoRodar?: (rotina: Rotina) => void) {
     return secaoRotinas({
       rotinas: () => this.rotinas,
       definir: async (lista) => {
@@ -1117,7 +1117,7 @@ class App {
           .filter((t) => t.efeito !== "leitura" && t.efeito !== "interna" && t.efeito !== "externo")
           .map((t) => ({ nome: t.nome, efeito: t.efeito })),
       abrirModal: (op) => this.abrirModal(op),
-      rodarAgora: (r) => void this.rodarRotina(r, "manual"),
+      rodarAgora: aoRodar ?? (r => void this.rodarRotina(r, "manual")),
       pedirPermissaoDeAviso: () => this.pedirPermissaoDeAviso(),
     });
   }
@@ -2155,6 +2155,11 @@ class App {
    */
   private async rodarRotina(rotina: Rotina, motivo: "vencida" | "manual"): Promise<boolean> {
     if (this.rotinaEmCurso) return false;
+    if (!this.config.chave) {
+      if (motivo === "manual") this.abrirModal({ titulo: "Configurar a IA",
+        corpo: ["Salve a chave de API e escolha o modelo em Serviço de IA antes de executar a rotina."], acoes: [] });
+      return false;
+    }
     const emReais = (d: number) => d * (this.cambio?.valor ?? 5.5);
     const veredito = cabeMaisUma(this.config.limites, emReais(this.uso.custo), await gastoDeHoje());
     if (!veredito.permite) {
@@ -3118,8 +3123,15 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
 
   private boasVindas(): HTMLElement {
     const rotinas = () => {
-      const painel = this.secaoDeRotinas();
-      this.abrirModal({ titulo: "Tarefas agendadas", corpo: [painel.elemento], acoes: [] });
+      const painel = this.secaoDeRotinas(undefined, rotina => {
+        if (!this.config.chave) {
+          this.abrirConfig(true);
+          return;
+        }
+        dialogo.close();
+        void this.rodarRotina(rotina, "manual");
+      });
+      const dialogo = this.abrirModal({ titulo: "Tarefas agendadas", corpo: [painel.elemento], acoes: [] });
     };
     return h(
       "div", { class: "vazio" },

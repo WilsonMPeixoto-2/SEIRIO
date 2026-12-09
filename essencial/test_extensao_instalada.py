@@ -242,6 +242,27 @@ class InstalledExtension(unittest.TestCase):
         rotinas = page.get_by_role('dialog', name='Tarefas agendadas')
         rotinas.get_by_role('button', name='Nova rotina').click()
         expect(page.get_by_label('Nome da rotina')).to_be_visible()
+        page.get_by_role('dialog', name='Nova rotina').get_by_role('button', name='Cancelar').click()
+        rotinas.get_by_role('button', name='Monitorar blocos').click()
+        cadastro = page.get_by_role('dialog', name='Nova rotina')
+        cadastro.get_by_role('button', name='Adicionar').click()
+        expect(cadastro.get_by_role('status')).to_contain_text('números de blocos')
+        cadastro.get_by_label('Números dos blocos').fill('71, 72, 71')
+        cadastro.get_by_role('button', name='Adicionar').click()
+        expect(cadastro).to_have_count(0)
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }'))
+        rotina = rotinas.locator('.rotina')
+        expect(rotina).to_contain_text('71, 72.')
+        expect(rotina.get_by_role('checkbox')).to_be_checked()
+        rotina.get_by_role('checkbox').uncheck()
+        page.wait_for_function("""async () => {
+          const {agenteIA_rotinas:r} = await chrome.storage.local.get('agenteIA_rotinas');
+          return r?.[0]?.ativa === false;
+        }""")
+        rotina.get_by_role('button', name='Rodar agora').click()
+        expect(page.get_by_role('dialog', name='Chave e modelo')).to_be_visible()
+        expect(page.locator('.msg.usuario')).to_have_count(0)
         self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Recibo real do plano em um perfil descartável')
