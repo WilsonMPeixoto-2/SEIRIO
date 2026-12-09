@@ -18,6 +18,7 @@
 import type { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { nonceDaConversa } from "../seguranca/envelope";
 import { planoDeBlocos } from "../tools/lote-blocos";
+import { pendenciaDaEscrita, type EtapaRealizada } from "./resultado-plano";
 import { validar } from "./esquema";
 import type { ContextoTool, DefTool, EstadoConversa, RegistroTools, ServicoDeImagens } from "./tools";
 import type {
@@ -285,6 +286,8 @@ export class Motor {
             // Metadado interno: a elegibilidade não depende de o modelo lembrar de consultá-la.
             r.passos.forEach((p, i) => {
               if (p.tool === "bloco_criar") p.documentosLote = r.passos[i + 1].args.documentos as string[];
+              if (p.tool === "bloco_incluir") p.rotulo = "Incluir os documentos no bloco a criar";
+              if (p.tool === "bloco_disponibilizar") p.rotulo = "Disponibilizar o bloco às unidades indicadas";
             });
           }
           escritas.push({ c, passos: r.passos, objetivo: String(plano.objetivo ?? "") });
@@ -421,6 +424,7 @@ export class Motor {
     );
     if (passos.some(p => p.tool === "bloco_criar" && p.args.exigir_descricao_livre && p.previa.some(item => item.erro))) {
       const motivo = passos.flatMap(p => p.previa.flatMap(item => item.erro ? [item.erro] : [])).join("; ");
+      this.o.ui.aviso("Nenhum bloco foi criado. " + motivo);
       return passos.map(() => ({ executado: false, motivo }));
     }
     // Nada muda em nenhum item (ex.: documento já assinado, marcador já aplicado): não pede aprovação.
@@ -446,6 +450,7 @@ export class Motor {
     }
     const ate = Math.min(decisao.ate ?? passos.length, passos.length);
     const resultados: unknown[] = [];
+    const etapas: EtapaRealizada[] = passos.map(p => ({ estado: "nao_executada", rotulo: p.rotulo }));
     for (let i = 0; i < passos.length; i += 1) {
       const p = passos[i];
       if (i >= ate) {
@@ -458,7 +463,7 @@ export class Motor {
       }
       const t = this.o.tools.obter(p.tool)!;
       this.o.ui.progressoPlano(i + 1, ate, p.rotulo);
-      const id = `plano_${i}`;
+      const id = `plano_${crypto.randomUUID()}`;
       this.o.ui.toolIniciada(id, t.nome, p.rotulo);
       try {
         if (this.o.conexaoSei && conexao !== this.o.conexaoSei()) throw new Error("A aba do SEI mudou. Confira as operações já executadas antes de continuar.");
@@ -467,10 +472,23 @@ export class Motor {
           const { erros } = validar(t.parametros, args);
           if (erros.length) throw new Error(`Refer\u00EAncias n\u00E3o resolvidas: ${erros.join("; ")}`);
         }
+        etapas[i].rotulo = t.rotulo(args);
         const doPasso = (finais[i] ??= []);
         const aoModelo = (f: (texto: string) => string) => void doPasso.push(f);
         const r = await t.executar(args, this.contexto(sinal, p.efeito === "assinatura" ? { assinatura: decisao.assinatura, aoModelo, previa: p.previa } : { aoModelo, previa: p.previa }));
         resultados.push(r);
+        const pendencia = pendenciaDaEscrita(r);
+        if (pendencia) {
+          etapas[i].estado = "pendente";
+          etapas[i].detalhe = pendencia;
+          this.o.ui.toolTerminada(id, false, pendencia);
+          break;
+        }
+        const retorno = r as { resumo?: string; dados?: { bloco?: string } };
+        etapas[i].estado = "concluida";
+        etapas[i].detalhe = p.tool === "bloco_criar" && retorno.dados?.bloco
+          ? `Bloco ${retorno.dados.bloco} criado (${String(args.descricao)}).`
+          : retorno.resumo;
         // Antes de `toolTerminada`: é ela que redesenha o item, e o painel
         // precisa já saber que aquela ação pode ser desfeita.
         this.o.ui.escritaFeita?.(id, p.tool, args, r);
@@ -478,12 +496,16 @@ export class Motor {
       } catch (e) {
         const erro = erroParaModelo(e);
         resultados.push({ executado: false, ...erro });
+        etapas[i].estado = "pendente";
+        etapas[i].detalhe = erro.erro;
         this.o.ui.toolTerminada(id, false, erro.erro);
-        // Um passo que falha interrompe os seguintes: eles podiam depender dele.
-        for (let j = i + 1; j < passos.length; j += 1) resultados.push({ executado: false, motivo: `Passo ${i + 1} falhou antes.` });
         break;
       }
     }
+    // Depois de uma falha, preserve os resultados confirmados e não execute dependências.
+    const interrompido = resultados.length;
+    while (resultados.length < passos.length) resultados.push({ executado: false, motivo: `Passo ${interrompido} falhou antes.` });
+    decisao.aoConcluir?.(etapas);
     return resultados;
   }
 

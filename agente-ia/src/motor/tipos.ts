@@ -1,3 +1,5 @@
+import type { EtapaRealizada } from "./resultado-plano";
+
 /**
  * Tipos do motor. As mensagens seguem o formato de chat da OpenAI, que é o
  * que o OpenRouter aceita para qualquer modelo (ele traduz para Anthropic,
@@ -117,6 +119,8 @@ export interface PlanoPrevisto {
 
 export interface DecisaoPlano {
   aprovado: boolean;
+  /** Entrega o resultado diretamente ao cartão que aprovou este plano. */
+  aoConcluir?(etapas: EtapaRealizada[]): void;
   /** Aprovar só até o passo N (1-based). */
   ate?: number;
   motivo?: string;

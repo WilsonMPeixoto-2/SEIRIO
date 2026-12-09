@@ -8,6 +8,9 @@ Integração da manutenção dirigida e das funcionalidades assistidas de pesqui
 
 ### Assistente de IA: pesquisa e blocos
 
+- A tela inicial permite configurar a chave e o modelo, preparar pedidos de pesquisa, montar blocos e acompanhar assinaturas. Em **Tarefas agendadas**, é possível criar uma rotina ou ativar uma já cadastrada.
+- Após a aprovação, a conversa registra as etapas concluídas, o número do bloco criado e eventuais pendências. A revisão do pedido e a aprovação do plano são ações distintas.
+
 - Pesquisa temática com até seis variantes por janela, cobertura individual, paginação, deduplicação e ordenação por expressões distintas; falhas de consultas não apagam os demais resultados. Unidade produtora desconhecida é sinalizada. Usa o índice nativo do SEI, não uma base semântica independente.
 - Conferência de elegibilidade de todos os documentos antes de criar blocos assistidos; composição em lote com descrição, grupo, destino e tamanho; inclusão e disponibilização separadas, conferência do conteúdo e dos destinatários, bloqueio em divergências e interrupção em falha parcial. Consultar os números já criados antes de retomar.
 - Acompanhamento de estados e assinaturas visíveis, comparação de contagens na sessão e rotina de monitoramento. Uma assinatura visível não comprova que todos os signatários esperados assinaram. O envio refere-se a blocos internos, não a assinatura de usuário externo.

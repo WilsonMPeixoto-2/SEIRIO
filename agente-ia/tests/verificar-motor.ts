@@ -4,6 +4,7 @@
  * laço inteiro sem rede e sem aleatoriedade.
  */
 
+import { reciboDoPlano } from "../src/motor/resultado-plano";
 import { diferencaBloco } from "../src/painel/monitor-blocos";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { s, validar } from "../src/motor/esquema";
@@ -273,6 +274,30 @@ export async function verificarMotor(): Promise<void> {
     checar("motivo da recusa chega ao modelo", JSON.stringify(vistos[1]).includes("use outro texto"));
   }
 
+  {
+    const log: Array<{ op: string; args: Record<string, unknown> }> = [];
+    const chamadaAoSei = seiFalso(log);
+    const recibos: string[] = [];
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, sistema: () => "", privacidade: new Pseudonimos(),
+      ui: ui({ aprovado: true, aoConcluir: etapas => recibos.push(reciboDoPlano(etapas).texto) }),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("plano_propor", { objetivo: "Anotar os processos", passos: [
+          { tool: "processo_anotacao", args: { processos: ["1", "2"], texto: "revisar" } },
+          { tool: "processo_anotacao", args: { processos: ["3"], texto: "prosseguir" } },
+        ] }),
+      ] })], vistos),
+      sei: async (op, args) => {
+        if (args.aplicar && args.processo === "2") throw new Error("Processo indisponível");
+        return chamadaAoSei(op, args);
+      },
+    });
+    await m.enviar("Aplique o plano.");
+    checar("falha em um item preserva as confirmações do lote e interrompe a próxima escrita",
+      recibos.length === 1 && recibos[0].includes("1 de 2 itens") && recibos[0].includes("Sem execução") &&
+      log.every(l => !l.args.aplicar || l.args.processo !== "3") && JSON.stringify(vistos[1]).includes("Processo indisponível"));
+  }
   secao("motor: plano com referencia e reidratacao");
   {
     const log: Array<{ op: string; args: Record<string, unknown> }> = [];

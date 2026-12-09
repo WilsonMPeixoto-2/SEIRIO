@@ -124,7 +124,9 @@ class InstalledExtension(unittest.TestCase):
           };
         })()""")
         page.goto(self.origin + '/html/agente.html')
-        dlg = page.get_by_role('dialog', name='Configuração')
+        expect(page.get_by_role('dialog')).to_have_count(0)
+        page.get_by_role('button', name='Configurar chave e modelo', exact=True).click()
+        dlg = page.get_by_role('dialog')
         service = dlg.get_by_label('Serviço de IA', exact=True)
         key = dlg.get_by_label('Chave do serviço', exact=True)
         main = dlg.locator('select[aria-label="Modelo"]')
@@ -140,11 +142,34 @@ class InstalledExtension(unittest.TestCase):
         save.click()
         expect(dlg.get_by_role('status')).to_contain_text('Escolha o modelo')
         main.select_option('gemini-teste-b')
+        dlg.get_by_text('Opções do modelo', exact=True).click()
         aux.select_option('gemini-teste-a')
         refresh.click()
         expect(aux).to_have_value('gemini-teste-a')
+        # Falha de armazenamento reproduzível. O diálogo conserva os campos e permite nova tentativa.
+        page.evaluate("""() => {
+            const set = chrome.storage.local.set.bind(chrome.storage.local);
+            chrome.storage.local.set = async (v) => {
+                if (v.agenteIA_config) {
+                    chrome.storage.local.set = set;
+                    throw Error('armazenamento indisponível');
+                }
+                return set(v);
+            };
+        }""")
+        save.click()
+        expect(dlg.get_by_role('status')).to_contain_text('Não foi possível salvar')
+        expect(key).to_have_value('chave-ficticia')
+        expect(page.locator('.status-config')).to_have_text('')
         save.click()
         expect(dlg).to_have_count(0)
+        expect(page.locator('.status-config')).to_contain_text('Configuração salva')
+        page.reload()
+        expect(page.get_by_role('button', name='Chave e modelo', exact=True)).to_be_visible()
+        self.assertTrue(page.evaluate("""async () => {
+          const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
+          return c.chave === 'chave-ficticia' && !JSON.stringify(await chrome.storage.sync.get(null)).includes(c.chave);
+        }"""))
         def escolhas():
             return page.evaluate("""async () => {
                 const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
@@ -181,6 +206,132 @@ class InstalledExtension(unittest.TestCase):
           (host === 'openrouter.ai' ? !auth : auth))"""))
         self.assertEqual(self.errors, [])
         page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+
+    @unittest.skipUnless(ATUALIZADO, 'Tarefas guiadas no Assistente')
+    def test_agent_prepares_tasks_without_sending_or_losing_draft(self):
+        page = self.page
+        page.set_viewport_size({'width': 360, 'height': 740})
+        page.goto(self.origin + '/html/agente.html')
+        entrada = page.get_by_role('textbox', name='Mensagem')
+        entrada.fill('Pedido em andamento.')
+        for titulo, campos, esperado in [
+            ('Pesquisar documentos', [('O que você procura?', 'reforma'), ('Filtros (opcional)', '2026')], 'reforma'),
+            ('Preparar blocos de assinatura', [('Descrição do bloco', 'Termos'), ('Documentos a incluir', '101, 102')], '101, 102'),
+            ('Acompanhar assinaturas', [('Números dos blocos (opcional)', '71, 72')], '71, 72'),
+        ]:
+            page.get_by_role('button', name=re.compile('^' + titulo)).click()
+            dlg = page.get_by_role('dialog', name=titulo)
+            for label, valor in campos:
+                dlg.get_by_label(label, exact=True).fill(valor)
+            if titulo == 'Preparar blocos de assinatura':
+                dlg.get_by_role('checkbox').check()
+                dlg.get_by_role('button', name='Revisar pedido').click()
+                expect(dlg.get_by_label('Unidades de destino', exact=True)).to_be_focused()
+                dlg.get_by_label('Unidades de destino', exact=True).fill('UNIDADE-TESTE')
+            dlg.get_by_role('button', name='Revisar pedido').click()
+            expect(dlg).to_have_count(0)
+            self.assertIn(esperado, entrada.input_value())
+            self.assertTrue(entrada.input_value().startswith('Pedido em andamento.'))
+            expect(entrada).to_be_focused()
+        rascunho = entrada.input_value()
+        expect(page.locator('.msg.usuario')).to_have_count(0)
+        page.get_by_role('button', name='Configurar IA para enviar').click()
+        page.get_by_role('dialog', name='Chave e modelo').get_by_role('button', name='Cancelar').click()
+        expect(entrada).to_have_value(rascunho)
+        page.get_by_role('button', name=re.compile('^Tarefas agendadas')).click()
+        rotinas = page.get_by_role('dialog', name='Tarefas agendadas')
+        rotinas.get_by_role('button', name='Nova rotina').click()
+        expect(page.get_by_label('Nome da rotina')).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Recibo real do plano em um perfil descartável')
+    def test_agent_batch_receipt_survives_reload(self):
+        page = self.page
+        page.goto(self.origin + '/html/agente.html')
+        page.evaluate("""async () => {
+            await chrome.storage.session.clear();
+            await chrome.storage.local.set({agenteIA_config: {chave:'fixture-local', reais:false, modelo:'modelo-teste'}});
+        }""")
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
+        # Simula o contrato da porta da aba do SEI e usa o motor e o painel do próprio ZIP.
+        page.add_init_script("""(() => {
+            window.gravacoes = [];
+            const original = chrome.runtime.onConnect.addListener.bind(chrome.runtime.onConnect);
+            chrome.runtime.onConnect.addListener = cb => {
+                original(cb);
+                chrome.windows.getCurrent().then(w => {
+                    let receber;
+                    const canal = 'seipro-agente';
+                    cb({name: canal, sender:{tab:{id:4321, windowId:w.id}},
+                        onMessage:{addListener:f => receber=f}, onDisconnect:{addListener(){}},
+                        postMessage(m) {
+                            if (!receber || m.tipo !== 'pedido') return;
+                            const a = m.args;
+                            let dados = {}, ok = true;
+                            if (m.op === 'bloco.candidatos') dados = a.documentos.map(numero => ({numero, elegivel:true}));
+                            if (['bloco.criar','bloco.incluir','bloco.mudar'].includes(m.op)) {
+                                if (a.aplicar) gravacoes.push(m.op);
+                                ok = !(a.aplicar && window.falharInclusao && m.op === 'bloco.incluir');
+                                dados = {aplicado:!!a.aplicar, alvo:'bloco 71', mudancas:[{campo:'Estado', antes:'', depois:'Gerado'}],
+                                    dados:{bloco:'71'}, resumo:{'bloco.criar':'Bloco 71 criado.', 'bloco.incluir':'Dois documentos incluídos no bloco 71.',
+                                        'bloco.mudar':'Bloco 71 disponibilizado.'}[m.op]};
+                            }
+                            queueMicrotask(() => receber({canal, tipo:'resposta', id:m.id, ok, dados,
+                                erro:ok ? undefined : {codigo:'SEI_RESPOSTA_INESPERADA', mensagem:'Inclusão parcial no bloco 71.'}}));
+                        }
+                    });
+                    receber?.({canal, tipo:'ola', host:'fixture', titulo:'Aba simulada', foco:1, visivel:true, papel:'sei'});
+                });
+            };
+        })()""")
+
+        def modelo(route):
+            pedido = route.request.post_data_json
+            if pedido['messages'][-1]['role'] == 'tool':
+                delta = {'content': 'Fim da consulta.'}
+                fim = 'stop'
+            else:
+                argumentos = {'assunto': 'Termos', 'conjuntos': [{'documentos': ['101', '102']}],
+                              'unidades': ['UNIDADE-TESTE'], 'disponibilizar': True}
+                delta = {'tool_calls': [{'index': 0, 'id': 'lote', 'type': 'function',
+                         'function': {'name': 'blocos_criar_lote', 'arguments': json.dumps(argumentos)}}]}
+                fim = 'tool_calls'
+            trecho = json.dumps({'choices': [{'delta': delta, 'finish_reason': fim}]})
+            route.fulfill(content_type='text/event-stream', body=f'data: {trecho}\n\ndata: [DONE]\n\n')
+
+        page.route('**/chat/completions', modelo)
+        page.reload()
+        for parcial in (False, True):
+            with self.subTest(parcial=parcial):
+                page.get_by_role('button', name='Nova conversa', exact=True).click()
+                page.evaluate('(parcial) => { window.falharInclusao = parcial; window.gravacoes = []; }', parcial)
+                page.get_by_role('textbox', name='Mensagem').fill('Prepare o lote de termos.')
+                page.get_by_role('button', name='Enviar', exact=True).click()
+                aprovar = page.get_by_role('button', name='Aprovar e executar')
+                expect(aprovar).to_be_visible()
+                self.assertEqual(page.evaluate('gravacoes'), [])
+                aprovar.click()
+                recibo = page.locator('.texto-decisao').filter(has_text='Etapas concluídas')
+                expect(recibo).to_contain_text('Bloco 71 criado')
+                if parcial:
+                    expect(recibo).to_contain_text('1 de 3')
+                    expect(recibo).to_contain_text('Inclusão parcial no bloco 71')
+                    expect(recibo).to_contain_text('Sem execução — Disponibilizar')
+                    expect(recibo).not_to_contain_text('Plano concluído')
+                    self.assertNotIn('bloco.mudar', page.evaluate('gravacoes'))
+                else:
+                    expect(recibo).to_contain_text('3 de 3')
+                    expect(recibo).to_contain_text('Bloco 71 disponibilizado')
+                texto = recibo.inner_text()
+                expect(page.get_by_text('Fim da consulta.', exact=True)).to_be_visible()
+                page.wait_for_function("""async texto => {
+                    const {agenteIA_conversa:s} = await chrome.storage.session.get('agenteIA_conversa');
+                    return s?.transcricao.some(i => i.texto === texto);
+                }""", arg=texto)
+                page.reload()
+                expect(recibo).to_have_text(texto)
+        self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')
     def test_agent_ports_follow_navigation_lifecycle(self):

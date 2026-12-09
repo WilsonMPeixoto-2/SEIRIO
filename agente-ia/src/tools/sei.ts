@@ -84,7 +84,8 @@ function escritaEmLote(d: {
     executar: async (a, ctx) => {
       const r = await rodar(a, ctx, true);
       const ok = r.filter((x) => !("erro" in x)).length;
-      return { concluidos: ok, falhas: r.length - ok, itens: r.map((x) => ("erro" in x ? x : { alvo: x.alvo, ok: true, resumo: x.resumo, ...(x.dados ? { dados: x.dados } : {}) })) };
+      const pendentes = d.alvos(a).length - r.length;
+      return { concluidos: ok, falhas: r.length - ok, ...(pendentes ? { pendentes } : {}), itens: r.map((x) => ("erro" in x ? x : { alvo: x.alvo, ok: true, resumo: x.resumo, ...(x.dados ? { dados: x.dados } : {}) })) };
     },
   });
 }
@@ -796,7 +797,8 @@ export const TOOLS_SEI: DefTool[] = [
           saida.push({ processo: it.processo, erro: x.message, codigo: x.codigo });
         }
       }
-      return { criados: saida.filter((x) => "ok" in x).length, itens: saida };
+      const pendentes = itens.length - saida.length;
+      return { criados: saida.filter((x) => "ok" in x).length, ...(pendentes ? { pendentes } : {}), itens: saida };
     },
   }),
 

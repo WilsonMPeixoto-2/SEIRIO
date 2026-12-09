@@ -18,3 +18,11 @@ Base municipal `a10513d6a6c1173d3bed226386fb8db96061bbbb`. A candidata usa a mon
 ## Validação da PR #33 e integração
 
 A CI [48312985189](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/48312985189) aprovou o HEAD `5ad157117446103299b2f91c8836102e830f4eee`, incluindo os cinco cenários novos, 174 saídas recompiladas, 28 suítes e regressões Chromium. O instalador candidato dessa PR (não o publicado) registrou SHA-256 `d73650039b4a032a004b7ec302530ef7bb3e7ca19951610c922e6fad92cf80c4`. A conciliação com a PR #28 está documentada em [MANUTENCAO_DIRIGIDA_1_5_6.md](MANUTENCAO_DIRIGIDA_1_5_6.md); o ZIP integrado terá novas evidências próprias.
+
+## Painel da candidata integrada
+
+O pacote da [CI de integração](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/48343402603) do commit `500895ad46272e70ddc1d9a20ab43de3ef221883` teve a integridade conferida. O instalador dessa compilação tinha SHA-256 `01819df642721c8f4e75b9df96ef82f82516024e8585d19561240585f9901c75`. A inspeção mostrou que a primeira abertura ainda exigia configuração e que o cartão de aprovação usava o fim da resposta da IA como sinal de execução.
+
+Nesta revisão, a tela inicial oferece acesso à chave e ao modelo, aos formulários de pesquisa, preparação de blocos e acompanhamento de assinaturas e às rotinas. Cada formulário prepara um pedido editável na conversa. O motor devolve o resultado de cada etapa ao cartão que autorizou o plano. A conversa guarda o recibo e distingue uma falha durante a inclusão de um envio que sequer começou.
+
+A regressão do ZIP usa um perfil descartável, chave fictícia e respostas locais do provedor e da aba do SEI. Abrange gravação da configuração, recarga, preservação do rascunho e lotes completos e parciais. A homologação institucional e a promoção da candidata são etapas posteriores.
