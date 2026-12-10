@@ -265,8 +265,7 @@ class InstalledExtension(unittest.TestCase):
         expect(page.locator('.msg.usuario')).to_have_count(0)
         self.assertEqual(self.errors, [])
 
-    @unittest.skipUnless(ATUALIZADO, 'Recibo real do plano em um perfil descartável')
-    def test_agent_batch_receipt_survives_reload(self):
+    def preparar_agente_com_lote(self):
         page = self.page
         page.goto(self.origin + '/html/agente.html')
         page.evaluate("""async () => {
@@ -275,9 +274,20 @@ class InstalledExtension(unittest.TestCase):
         }""")
         self.addCleanup(lambda: page.evaluate(
             'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
-        # Simula o contrato da porta da aba do SEI e usa o motor e o painel do próprio ZIP.
+        # Só as respostas externas são simuladas. DOM, cliques, recarga e storage são do Chromium.
         page.add_init_script("""(() => {
             window.gravacoes = [];
+            const buscar = window.fetch.bind(window);
+            window.fetch = (url, init) => {
+                if (window.aguardarRespostaFinal && String(url).endsWith('/chat/completions') &&
+                    JSON.parse(init.body).messages.at(-1).role === 'tool') {
+                    window.respostaFinalEmEspera = true;
+                    return new Promise((resolve, reject) => {
+                        init.signal.addEventListener('abort', () => reject(init.signal.reason), {once:true});
+                    });
+                }
+                return buscar(url, init);
+            };
             const original = chrome.runtime.onConnect.addListener.bind(chrome.runtime.onConnect);
             chrome.runtime.onConnect.addListener = cb => {
                 original(cb);
@@ -307,9 +317,13 @@ class InstalledExtension(unittest.TestCase):
             };
         })()""")
 
+        pedidos = []
+
         def modelo(route):
             pedido = route.request.post_data_json
-            if pedido['messages'][-1]['role'] == 'tool':
+            pedidos.append(pedido)
+            ultima = pedido['messages'][-1]
+            if ultima['role'] == 'tool' or ultima['content'] == 'Confira o pedido anterior.':
                 delta = {'content': 'Fim da consulta.'}
                 fim = 'stop'
             else:
@@ -323,16 +337,36 @@ class InstalledExtension(unittest.TestCase):
 
         page.route('**/chat/completions', modelo)
         page.reload()
+        return pedidos
+
+    def pedir_lote_ao_agente(self):
+        page = self.page
+        page.get_by_role('textbox', name='Mensagem').fill('Prepare o lote de termos.')
+        page.get_by_role('button', name='Enviar', exact=True).click()
+        aprovar = page.get_by_role('button', name='Aprovar e executar')
+        expect(aprovar).to_be_visible()
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        return aprovar
+
+    def conferir_continuidade_do_lote(self, pedidos):
+        page = self.page
+        page.get_by_role('textbox', name='Mensagem').fill('Confira o pedido anterior.')
+        page.get_by_role('button', name='Enviar', exact=True).click()
+        expect(page.get_by_text('Fim da consulta.', exact=True)).to_be_visible()
+        mensagens = pedidos[-1]['messages']
+        self.assertEqual(mensagens[-1]['content'], 'Confira o pedido anterior.')
+        self.assertEqual(mensagens[-2]['role'], 'tool')
+        self.assertEqual(mensagens[-2]['tool_call_id'], mensagens[-3]['tool_calls'][0]['id'])
+
+    @unittest.skipUnless(ATUALIZADO, 'Recibo real do plano em um perfil descartável')
+    def test_agent_batch_receipt_survives_reload(self):
+        self.preparar_agente_com_lote()
+        page = self.page
         for parcial in (False, True):
             with self.subTest(parcial=parcial):
                 page.get_by_role('button', name='Nova conversa', exact=True).click()
                 page.evaluate('(parcial) => { window.falharInclusao = parcial; window.gravacoes = []; }', parcial)
-                page.get_by_role('textbox', name='Mensagem').fill('Prepare o lote de termos.')
-                page.get_by_role('button', name='Enviar', exact=True).click()
-                aprovar = page.get_by_role('button', name='Aprovar e executar')
-                expect(aprovar).to_be_visible()
-                self.assertEqual(page.evaluate('gravacoes'), [])
-                aprovar.click()
+                self.pedir_lote_ao_agente().click()
                 recibo = page.locator('.texto-decisao').filter(has_text='Etapas concluídas')
                 expect(recibo).to_contain_text('Bloco 71 criado')
                 if parcial:
@@ -352,6 +386,51 @@ class InstalledExtension(unittest.TestCase):
                 }""", arg=texto)
                 page.reload()
                 expect(recibo).to_have_text(texto)
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Parar antes de aprovar alterações no SEI')
+    def test_agent_cancel_pending_approval(self):
+        pedidos = self.preparar_agente_com_lote()
+        page = self.page
+        aprovar = self.pedir_lote_ao_agente()
+        page.get_by_role('button', name='Parar', exact=True).click()
+        expect(aprovar).to_have_count(0)
+        expect(page.get_by_text('Pedido cancelado. Nenhuma alteração foi iniciada.', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Enviar', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Confirmar recusa', exact=True)).to_have_count(0)
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(len(pedidos), 1)
+        self.conferir_continuidade_do_lote(pedidos)
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Gravação do resultado do SEI independente da resposta final da IA')
+    def test_agent_persists_batch_result_before_final_reply(self):
+        pedidos = self.preparar_agente_com_lote()
+        page = self.page
+        for parcial in (False, True):
+            with self.subTest(parcial=parcial):
+                page.get_by_role('button', name='Nova conversa', exact=True).click()
+                page.evaluate("""p => {
+                    window.aguardarRespostaFinal = true;
+                    window.falharInclusao = p;
+                    window.gravacoes = [];
+                }""", parcial)
+                self.pedir_lote_ao_agente().click()
+                resultado = page.locator('.texto-decisao').filter(has_text='Etapas concluídas')
+                expect(resultado).to_contain_text('Bloco 71 criado')
+                expect(resultado).to_contain_text('1 de 3' if parcial else '3 de 3')
+                operacoes = ['bloco.criar', 'bloco.incluir']
+                if not parcial:
+                    operacoes.append('bloco.mudar')
+                self.assertEqual(page.evaluate('gravacoes'), operacoes)
+                page.wait_for_function('window.respostaFinalEmEspera === true')
+                expect(page.get_by_text('Fim da consulta.', exact=True)).to_have_count(0)
+                texto = resultado.inner_text()
+                page.reload()
+                expect(resultado).to_have_text(texto)
+                self.conferir_continuidade_do_lote(pedidos)
+                self.assertEqual(page.evaluate('gravacoes'), [])
         self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')
