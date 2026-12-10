@@ -36,6 +36,8 @@ import type { LimitesProtocolo } from "@/lib/ferramentas/protocolo/tipos";
 import { definirPonte } from "@/ui/contexto";
 
 interface Pendente {
+  porta: chrome.runtime.Port;
+  op: Operacao;
   resolver(valor: unknown): void;
   rejeitar(erro: unknown): void;
   temporizador: number;
@@ -63,6 +65,7 @@ export function conectarAoSei(): void {
   const pendentes = new Map<string, Pendente>();
   const ouvintes = new Set<(disponivel: boolean) => void>();
   let escolhida: AbaSei | null = null;
+  let contextoEscolhido = "";
 
   function avisar() {
     for (const o of ouvintes) o(escolhida !== null);
@@ -77,6 +80,7 @@ export function conectarAoSei(): void {
    */
   function escolher() {
     const anterior = escolhida;
+    const contextoAnterior = contextoEscolhido;
     const comProcesso = abas.filter((a) => a.info.idProcedimento);
     const candidatas = comProcesso.length ? comProcesso : abas;
     escolhida =
@@ -85,16 +89,18 @@ export function conectarAoSei(): void {
           !melhor || (atual.info.ativoEm ?? 0) > (melhor.info.ativoEm ?? 0) ? atual : melhor,
         null,
       ) ?? null;
-    if (escolhida !== anterior) avisar();
+    contextoEscolhido = escolhida ? JSON.stringify([escolhida.info.host, escolhida.info.idProcedimento, escolhida.info.unidade, escolhida.info.versaoSei]) : "";
+    if (escolhida !== anterior || contextoEscolhido !== contextoAnterior) avisar();
   }
 
   api.onConnect.addListener((porta) => {
     if (porta.name !== CANAL) return;
 
     let aba: AbaSei | null = null;
+    let viva = true;
 
     porta.onMessage.addListener((m: unknown) => {
-      if (!ehDoCanal(m)) return;
+      if (!viva || !ehDoCanal(m)) return;
 
       // Apresentação: a aba diz quem é e o que tem em tela.
       if ((m as Apresentacao).tipo === "ola") {
@@ -112,7 +118,7 @@ export function conectarAoSei(): void {
 
       const r = m as Resposta;
       const pendente = pendentes.get(r.id);
-      if (!pendente) return;
+      if (!pendente || pendente.porta !== porta) return;
 
       // Progresso é parcial: a resposta final ainda vem.
       if (r.progresso) {
@@ -129,6 +135,14 @@ export function conectarAoSei(): void {
     });
 
     porta.onDisconnect.addListener(() => {
+      viva = false;
+      try { void api.lastError; } catch { /* contexto invalidado */ }
+      for (const [id, p] of pendentes) {
+        if (p.porta !== porta) continue;
+        pendentes.delete(id);
+        clearTimeout(p.temporizador);
+        p.rejeitar(new ErroPonte(p.op === "enviarAoProcesso" ? "SEI_ENVIO_INDETERMINADO" : "SEI_INDISPONIVEL", p.op));
+      }
       const i = abas.findIndex((a) => a.porta === porta);
       if (i >= 0) abas.splice(i, 1);
       escolher();
@@ -153,6 +167,8 @@ export function conectarAoSei(): void {
         );
       }, PRAZOS[op]);
       pendentes.set(id, {
+        porta: alvo.porta,
+        op,
         resolver: resolver as (v: unknown) => void,
         rejeitar,
         temporizador,
@@ -213,23 +229,11 @@ export function conectarAoSei(): void {
 
   definirPonte(ponte);
 
-  // Avisa às abas do SEI que a página está aberta. É o que dispara a conexão:
-  // elas escutam a mudança e abrem a porta.
-  try {
-    void chrome.storage.local.set({ [CHAVE_ABERTURA]: Date.now() });
-  } catch {
-    // Sem storage a conexão não começa sozinha, mas uma aba do SEI aberta
-    // depois desta página ainda conecta.
-  }
-
-  // E retira o aviso ao sair. Sem isto, as abas do SEI continuariam tentando
-  // abrir porta para uma página que não existe mais, a cada poucos segundos,
-  // pelo resto da sessão.
+  // Reanuncia imediatamente ao voltar do BFCache; nunca repete pedidos de escrita.
+  const anunciar = () => { try { void Promise.resolve(chrome.storage.local.set({ [CHAVE_ABERTURA]: Date.now() })).catch(() => undefined); } catch { /* contexto invalidado */ } };
+  anunciar();
+  window.addEventListener("pageshow", (ev) => { if (ev.persisted) anunciar(); });
   window.addEventListener("pagehide", () => {
-    try {
-      void chrome.storage.local.remove(CHAVE_ABERTURA);
-    } catch {
-      /* nada a fazer na saída */
-    }
+    try { void Promise.resolve(chrome.storage.local.remove(CHAVE_ABERTURA)).catch(() => undefined); } catch { /* contexto invalidado */ }
   });
 }

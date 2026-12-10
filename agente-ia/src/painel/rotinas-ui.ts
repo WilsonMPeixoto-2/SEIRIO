@@ -51,6 +51,7 @@ function ultimaExecucao(r: Rotina): string {
 
 export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesenhar: () => void } {
   const lista = h("div", { class: "skills" });
+  const avisoLista = h("div", { class: "status", role: "status" });
   const nova = h("button", {}, "Nova rotina");
 
   const redesenhar = () => {
@@ -62,10 +63,17 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
               type: "checkbox",
               class: "switch",
               title: ro.ativa ? "Ativa" : "Desligada",
+              "aria-label": `Ativar rotina ${ro.nome}`,
               ...(ro.ativa ? { checked: true } : {}),
             });
             liga.addEventListener("change", async () => {
-              await o.definir(o.rotinas().map((x) => (x.id === ro.id ? { ...x, ativa: liga.checked, ...(liga.checked ? { falhas: 0 } : {}) } : x)));
+              liga.disabled = true;
+              try {
+                await o.definir(o.rotinas().map((x) => (x.id === ro.id ? { ...x, ativa: liga.checked, ...(liga.checked ? { falhas: 0 } : {}) } : x)));
+                avisoLista.textContent = `Rotina ${liga.checked ? "ativada" : "desativada"}: ${ro.nome}.`;
+              } catch {
+                avisoLista.textContent = "Não foi possível salvar a alteração da rotina.";
+              }
               redesenhar();
             });
             return h(
@@ -112,13 +120,14 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
   };
 
   /** Cadastro e edição de uma rotina. */
-  function cadastrar(rotina: Rotina | null): void {
-    const nome = h("input", { type: "text", value: rotina?.nome ?? "", placeholder: "Processos parados", "aria-label": "Nome da rotina" });
+  function cadastrar(rotina: Rotina | null, monitor = false): void {
+    const nome = h("input", { type: "text", value: rotina?.nome ?? (monitor ? "Acompanhar assinaturas e devoluções" : ""), placeholder: "Processos parados", "aria-label": "Nome da rotina" });
+    const numeros = monitor ? h("input", { type: "text", "aria-label": "Números dos blocos", placeholder: "Separe os números por vírgula" }) : null;
     const pergunta = h(
       "textarea",
       {
         rows: "3",
-        placeholder: "Liste os processos da minha unidade sem andamento há mais de 30 dias, do mais antigo para o mais novo.",
+        placeholder: monitor ? "Algum detalhe a destacar no acompanhamento?" : "Liste os processos da minha unidade sem andamento há mais de 30 dias, do mais antigo para o mais novo.",
         "aria-label": "Instruções",
         value: rotina?.pergunta ?? "",
       },
@@ -162,7 +171,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
     const avisar = h("input", { type: "checkbox", class: "switch", "aria-label": "Avisar quando terminar", ...(rotina?.avisar ? { checked: true } : {}) });
     const ajudaAviso = h("div", { class: "ajuda" });
     const teto = h("input", { type: "number", min: "0", step: "0.5", value: rotina?.teto ? String(rotina.teto) : "", placeholder: "sem teto", "aria-label": "Teto por execução" });
-    const status = h("div", { class: "status" });
+    const status = h("div", { class: "status", role: "status" });
     const salvar = h("button", { class: "primario" }, rotina ? "Salvar" : "Adicionar");
     const rodar = h("button", {}, "Rodar agora");
 
@@ -206,12 +215,13 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       titulo: rotina ? "Editar rotina" : "Nova rotina",
       corpo: [
         h("div", { class: "campo" }, h("label", {}, "Nome"), nome),
+        numeros ? h("label", { class: "campo" }, "Números dos blocos", numeros) : null,
         h(
           "div",
           { class: "campo" },
-          h("label", {}, "Instruções"),
+          h("label", {}, monitor ? "Instruções adicionais (opcional)" : "Instruções"),
           pergunta,
-          h("div", { class: "ajuda" }, "Escreva como escreveria na conversa. Pode deixar em branco se escolher skills abaixo."),
+          monitor ? null : h("div", { class: "ajuda" }, "Escreva como escreveria na conversa. Pode deixar em branco se escolher skills abaixo."),
           ...(caixasSkill.length ? [h("div", { class: "ajuda" }, "Skills que entram junto do pedido:"), ...caixasSkill] : []),
         ),
         h(
@@ -258,7 +268,15 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
     salvar.addEventListener("click", async () => {
       if (salvar.disabled) return;
       const n = nome.value.trim();
-      const q = pergunta.value.trim();
+      let q = pergunta.value.trim();
+      if (numeros) {
+        const blocos = [...new Set(numeros.value.trim().split(/[\s,;]+/).filter(Boolean))];
+        if (!blocos.length || blocos.length > 30 || blocos.some(b => !/^\d+$/.test(b))) {
+          numeros.focus();
+          return erro("Informe de 1 a 30 números de blocos.");
+        }
+        q = [`Acompanhe os blocos de assinatura ${blocos.join(", ")}. Compare com a leitura anterior desta sessão e informe novas assinaturas, pendências e devoluções.`, q].filter(Boolean).join(" ");
+      }
       const escolhidas = caixasSkill.map((l) => l.querySelector("input") as HTMLInputElement).filter((i) => i.checked).map((i) => i.value);
       if (!n) return erro("Informe o nome.");
       if (!q && !escolhidas.length) return erro("Escreva as instruções ou escolha ao menos uma skill.");
@@ -294,6 +312,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
         return erro((e as Error)?.message || "Não foi possível salvar a rotina.");
       }
       redesenhar();
+      avisoLista.textContent = `Rotina salva: ${nova.nome}.`;
       dlg.close();
     });
   }
@@ -306,7 +325,8 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
     { class: "campo" },
     h("label", {}, "Rotinas"),
     lista,
-    h("div", { class: "com-botao" }, nova),
+    avisoLista,
+    h("div", { class: "com-botao" }, nova, h("button", { onclick: () => cadastrar(null, true) }, "Monitorar blocos")),
     h(
       "div",
       { class: "nota" },

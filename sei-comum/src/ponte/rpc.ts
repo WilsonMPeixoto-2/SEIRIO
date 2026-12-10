@@ -62,11 +62,17 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
     for (const cb of aoFechar) cb();
   };
 
-  const responder = (r: Resposta) => {
-    if (aberta) porta.postMessage(r);
+  const despachar = (m: Pedido | Resposta) => {
+    if (!aberta) return;
+    try { porta.postMessage(m); } catch {
+      encerrar();
+      try { porta.disconnect(); } catch { /* porta já encerrada */ }
+    }
   };
+  const responder = (r: Resposta) => despachar(r);
 
   porta.onMessage.addListener((m) => {
+    if (!aberta) return;
     // Forma solta: a mensagem vem de fora e é conferida campo a campo.
     // (`Partial<Pedido & Resposta>` vira `never`, porque rpc não pode ser "pedido" e "resposta".)
     const msg = m as {
@@ -78,7 +84,7 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
       valor?: unknown;
       erro?: Resposta["erro"];
     } | null;
-    if (msg?.rpc === "resposta" && typeof msg.id === "number") {
+    if (msg?.rpc === "resposta" && typeof msg.id === "number" && typeof msg.ok === "boolean") {
       const p = pendentes.get(msg.id);
       if (!p) return;
       pendentes.delete(msg.id);
@@ -92,11 +98,11 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
     const op = msg.op;
     void (async () => {
       try {
-        const t = tratadores[op];
+        const t = Object.prototype.hasOwnProperty.call(tratadores, op) ? tratadores[op] : undefined;
         if (!t) throw new ErroRpc("OP_DESCONHECIDA", `Operação desconhecida: ${op}`);
         responder({ rpc: "resposta", id, ok: true, valor: await t(msg.args) });
       } catch (e) {
-        const codigo = (e as { codigo?: unknown }).codigo;
+        const codigo = (e as { codigo?: unknown } | null)?.codigo;
         responder({
           rpc: "resposta",
           id,
@@ -106,7 +112,10 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
       }
     })();
   });
-  porta.onDisconnect.addListener(encerrar);
+  porta.onDisconnect.addListener(() => {
+    try { void globalThis.chrome?.runtime?.lastError; } catch { /* contexto invalidado */ }
+    encerrar();
+  });
 
   return {
     get aberta() {
@@ -121,7 +130,7 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
           erro(new ErroRpc("PRAZO", `A aba do SEI não respondeu a tempo (${op}).`));
         }, prazoMs);
         pendentes.set(id, { ok: ok as (v: unknown) => void, erro, timer });
-        porta.postMessage({ rpc: "pedido", id, op, args } satisfies Pedido);
+        despachar({ rpc: "pedido", id, op, args });
       });
     },
     aoFechar(cb) {
@@ -129,8 +138,8 @@ export function criarRpc(porta: PortaRpc, tratadores: Record<string, Tratador> =
     },
     fechar() {
       if (!aberta) return;
-      porta.disconnect();
       encerrar();
+      try { porta.disconnect(); } catch { /* porta já encerrada */ }
     },
   };
 }

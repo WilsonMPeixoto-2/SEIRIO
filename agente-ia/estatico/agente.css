@@ -369,6 +369,13 @@ input.switch:checked::after { transform: translateX(15px); background: var(--ace
 .vazio .logo { width: 52px; height: 52px; margin: 0 auto var(--e3); display: block; }
 .vazio h2 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 6px; }
 .vazio p { color: var(--ink-2); font-size: 12.5px; margin: 0 auto var(--e4); max-width: 34ch; }
+.entrada-config { display: grid; justify-items: center; gap: 3px; margin: var(--e2) 0 var(--e3); overflow-wrap: anywhere; }
+.entrada-config small { color: var(--ink-2); }
+.tarefa-guiada { display: grid; gap: var(--e3); }
+.pedidos-contextuais, .ajustes-modelo { margin-top: var(--e2); text-align: left; }
+.pedidos-contextuais summary, .ajustes-modelo summary { padding: var(--e2) 0; cursor: pointer; }
+.status-config:not(:empty) { padding: var(--e2) var(--e3); background: var(--superficie-2); color: var(--ink); overflow-wrap: anywhere; }
+.texto-decisao { white-space: pre-line; overflow-wrap: anywhere; }
 .sugestoes { display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .sugestao { display: flex; align-items: center; justify-content: flex-start; text-align: left; gap: 10px; width: 100%; padding: 9px 11px; border-radius: var(--r2); border-color: var(--linha); background: var(--superficie); box-shadow: var(--sombra-1); }
 .sugestao:hover:not(:disabled) { border-color: color-mix(in srgb, var(--acento) 50%, var(--linha)); background: var(--superficie); box-shadow: var(--sombra-2); }

@@ -10,7 +10,7 @@
  */
 
 import { lerArvore, type Arvore, type DocumentoArvore } from "@nucleo/dominio/arvore";
-import { assinarBloco, conteudoDoBloco, criarBloco, incluirNoBloco, listarBlocos, mudarBloco, retirarDoBloco, type AcaoDeBloco, type TipoBloco } from "@nucleo/dominio/blocos";
+import { conferirCandidatosBloco, assinarBloco, conteudoDoBloco, criarBloco, incluirNoBloco, listarBlocos, mudarBloco, retirarDoBloco, type AcaoDeBloco, type TipoBloco } from "@nucleo/dominio/blocos";
 import { listarCaixa } from "@nucleo/dominio/caixa";
 import {
   alterarDocumento,
@@ -317,8 +317,14 @@ export const OPERACOES: Record<string, Op> = {
   "bloco.conteudo": async (sei, a, sinal) => {
     const r = await conteudoDoBloco(sei, String(a.bloco), { tipo: a.tipo as TipoBloco | undefined, sinal });
     const { link: _l, ...bloco } = r.bloco;
+    if (a.comparar === true) {
+      const c = sei.contexto();
+      if (c.unidade.sigla && c.usuario.login) return { bloco, itens: r.itens, escopo: JSON.stringify([sei.http.base.origin, c.unidade.sigla, c.usuario.login]) };
+    }
     return { bloco, itens: r.itens };
   },
+
+  "bloco.candidatos": (sei, a, sinal) => conferirCandidatosBloco(sei, a.documentos as string[], sinal),
 
   "bloco.incluir": (sei, a, sinal) =>
     incluirNoBloco(sei, String(a.bloco), (a.documentos as string[]) ?? [], { disponibilizar: a.disponibilizar === true }, { aplicar: aplicar(a), sinal }),
@@ -326,11 +332,11 @@ export const OPERACOES: Record<string, Op> = {
   "bloco.criar": (sei, a, sinal) =>
     criarBloco(
       sei,
-      { tipo: a.tipo as TipoBloco | undefined, descricao: String(a.descricao ?? ""), unidades: (a.unidades as string[]) ?? [], grupo: a.grupo ? String(a.grupo) : undefined },
+      { tipo: a.tipo as TipoBloco | undefined, descricao: String(a.descricao ?? ""), exigirDescricaoLivre: a.exigir_descricao_livre === true, unidades: (a.unidades as string[]) ?? [], grupo: a.grupo ? String(a.grupo) : undefined },
       { aplicar: aplicar(a), sinal },
     ),
 
-  "bloco.mudar": (sei, a, sinal) => mudarBloco(sei, String(a.bloco), a.acao as AcaoDeBloco, { aplicar: aplicar(a), sinal }),
+  "bloco.mudar": (sei, a, sinal) => mudarBloco(sei, String(a.bloco), a.acao as AcaoDeBloco, { aplicar: aplicar(a), sinal, documentos: a.documentos_previstos as string[] | undefined, unidades: a.unidades_previstas as string[] | undefined }),
 
   "bloco.retirar": (sei, a, sinal) => retirarDoBloco(sei, String(a.bloco), (a.itens as string[]) ?? [], { aplicar: aplicar(a), sinal }),
 
@@ -512,6 +518,8 @@ export const OPERACOES: Record<string, Op> = {
         tipoProcesso: txt(a.tipo_processo),
         tipoDocumento: txt(a.tipo_documento),
         numeroDocumento: txt(a.numero_documento),
+        inicio: Number(a.inicio ?? 0),
+        tramitadoNaUnidade: a.tramitado_na_unidade === true,
         dataInicio: txt(a.data_inicio),
         dataFim: txt(a.data_fim),
         limite: a.limite === undefined ? undefined : Number(a.limite),

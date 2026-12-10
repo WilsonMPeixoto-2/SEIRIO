@@ -6,7 +6,10 @@
   const ORIGIN = 'https://prefeitura.sei.rio';
   const ID = 'sr-tree-order-panel';
   const ACTION = 'arvore_ordenar';
-  let panel, button, hint, watchedViewer;
+  const OWNER = 'data-seirio-tree-order-owner';
+  const owner = `${Date.now()}-${Math.random()}`;
+  const owns = () => document.documentElement.getAttribute(OWNER) === owner;
+  let panel, button, hint, watchedViewer, observer;
   const parseUrl = (href) => {
     try {
       const u = new URL(href, document.baseURI);
@@ -65,7 +68,7 @@
     return u ? {v, u} : null;
   }
   function openOrder(event) {
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || !owns()) return;
     const action = resolve(); // resolve again at click, never use stale URLs
     if (!action) { refresh(); return; }
     // Respect the native target when the matching action is on screen.
@@ -88,6 +91,14 @@
     p.append(b,h); const anchor=tree.closest('form#frmArvore,form[name="frmArvore"]')||tree; anchor.before(p); panel=p; button=b; hint=h;
   }
   function refresh() {
+    if (!owns()) {
+      observer?.disconnect();
+      watchedViewer?.removeEventListener('load',refresh);
+      window.removeEventListener('pageshow',schedule);
+      window.removeEventListener('focus',schedule);
+      panel?.remove();
+      return;
+    }
     const tree = document.querySelector('#frmArvore #divArvore, form[name="frmArvore"] #divArvore');
     if (!tree) { panel?.remove(); panel=button=hint=null; return; }
     const anchor=tree.closest('form#frmArvore,form[name="frmArvore"]')||tree;
@@ -110,8 +121,12 @@
   if (!isTreeContext()) return;
   let queued=false;
   const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;refresh();});}};
+  // O DOM é compartilhado entre mundos isolados. Só uma instância atual possui o painel.
+  document.documentElement.setAttribute(OWNER, owner);
+  document.querySelectorAll('#'+ID).forEach(el=>el.remove());
   refresh();
-  new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['href','target','id','hidden','aria-hidden','aria-disabled','disabled']});
+  observer = new MutationObserver(schedule);
+  observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['href','target','id','hidden','aria-hidden','aria-disabled','disabled',OWNER]});
   // Also cover native rendering of the right-hand action bar without a tree mutation.
   window.addEventListener('pageshow',schedule);
   window.addEventListener('focus',schedule);
