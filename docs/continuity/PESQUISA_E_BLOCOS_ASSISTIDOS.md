@@ -23,6 +23,12 @@ A CI [48312985189](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/48312
 
 O pacote da [CI de integração](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/48343402603) do commit `500895ad46272e70ddc1d9a20ab43de3ef221883` teve a integridade conferida. O instalador dessa compilação tinha SHA-256 `01819df642721c8f4e75b9df96ef82f82516024e8585d19561240585f9901c75`. A inspeção mostrou que a primeira abertura ainda exigia configuração e que o cartão de aprovação usava o fim da resposta da IA como sinal de execução.
 
-Nesta revisão, a tela inicial oferece acesso à chave e ao modelo, aos formulários de pesquisa, preparação de blocos e acompanhamento de assinaturas e às rotinas. Cada formulário prepara um pedido editável na conversa. O motor devolve o resultado de cada etapa ao cartão que autorizou o plano. A conversa guarda o recibo e distingue uma falha durante a inclusão de um envio que sequer começou.
+Nesta revisão, a tela inicial oferece acesso à chave e ao modelo, aos formulários de pesquisa, preparação de blocos e acompanhamento de assinaturas e às rotinas. Cada formulário prepara um pedido editável na conversa. Após a execução, o Assistente mostra o número do bloco e quais alterações foram concluídas ou ficaram pendentes.
 
 A regressão do ZIP usa um perfil descartável, chave fictícia e respostas locais do provedor e da aba do SEI. Abrange gravação da configuração, recarga, preservação do rascunho e lotes completos e parciais. A homologação institucional e a promoção da candidata são etapas posteriores.
+
+## Cancelamento da autorização e resultado após recarregar
+
+O botão **Parar** encerra um pedido que ainda aguarda autorização e libera a conversa sem iniciar alterações no SEI. Após a execução, o Assistente grava o resultado e o histórico necessários para continuar a conversa antes de pedir à IA o texto final. Ao recarregar o painel na mesma sessão, os números dos blocos e as etapas concluídas aparecem de novo, inclusive quando parte de um lote fica pendente.
+
+Os testes instalam o ZIP no Chromium e usam os botões e o armazenamento da extensão. Um cenário cancela antes da autorização e confere que nenhuma alteração foi solicitada. Outros recarregam o painel com a resposta final em espera e conferem o resultado e a continuidade da conversa para lotes completos e parciais. As respostas do SEI e do provedor de IA são simuladas.

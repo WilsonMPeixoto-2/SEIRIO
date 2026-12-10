@@ -281,7 +281,7 @@ export async function verificarMotor(): Promise<void> {
     const vistos: Mensagem[][] = [];
     const m = new Motor({
       tools, sistema: () => "", privacidade: new Pseudonimos(),
-      ui: ui({ aprovado: true, aoConcluir: etapas => recibos.push(reciboDoPlano(etapas).texto) }),
+      ui: ui({ aprovado: true, aoConcluir: etapas => { recibos.push(reciboDoPlano(etapas).texto); } }),
       provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
         chamada("plano_propor", { objetivo: "Anotar os processos", passos: [
           { tool: "processo_anotacao", args: { processos: ["1", "2"], texto: "revisar" } },

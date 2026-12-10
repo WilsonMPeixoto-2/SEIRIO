@@ -9,7 +9,8 @@ Integração da manutenção dirigida e das funcionalidades assistidas de pesqui
 ### Assistente de IA: pesquisa e blocos
 
 - A tela inicial permite configurar a chave e o modelo, preparar pedidos de pesquisa, montar blocos e acompanhar assinaturas. Em **Tarefas agendadas**, é possível criar uma rotina ou ativar uma já cadastrada.
-- Após a aprovação, a conversa registra as etapas concluídas, o número do bloco criado e eventuais pendências. A revisão do pedido e a aprovação do plano são ações distintas.
+- Enquanto o Assistente aguarda autorização para alterar o SEI, **Parar** encerra o pedido e libera a conversa. O painel informa que nenhuma alteração foi iniciada.
+- Após a execução, a conversa registra as etapas concluídas, o número do bloco criado e eventuais pendências. O resultado fica disponível ao recarregar o painel na mesma sessão, mesmo que a resposta final da IA ainda esteja em andamento.
 
 - Pesquisa temática com até seis variantes por janela, cobertura individual, paginação, deduplicação e ordenação por expressões distintas; falhas de consultas não apagam os demais resultados. Unidade produtora desconhecida é sinalizada. Usa o índice nativo do SEI, não uma base semântica independente.
 - Conferência de elegibilidade de todos os documentos antes de criar blocos assistidos; composição em lote com descrição, grupo, destino e tamanho; inclusão e disponibilização separadas, conferência do conteúdo e dos destinatários, bloqueio em divergências e interrupção em falha parcial. Consultar os números já criados antes de retomar.

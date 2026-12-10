@@ -119,8 +119,8 @@ export interface PlanoPrevisto {
 
 export interface DecisaoPlano {
   aprovado: boolean;
-  /** Entrega o resultado diretamente ao cartão que aprovou este plano. */
-  aoConcluir?(etapas: EtapaRealizada[]): void;
+  /** Entrega o resultado ao painel depois de registrar as respostas das ferramentas na conversa. */
+  aoConcluir?(etapas: EtapaRealizada[]): void | Promise<void>;
   /** Aprovar só até o passo N (1-based). */
   ate?: number;
   motivo?: string;
@@ -173,7 +173,7 @@ export interface InterfaceMotor {
   toolTerminada(id: string, ok: boolean, resumo: string): void;
   /** Uma escrita entrou no SEI: o painel guarda para poder desfazer. */
   escritaFeita?(id: string, tool: string, args: Record<string, unknown>, resultado: unknown): void;
-  aprovarPlano(p: PlanoPrevisto): Promise<DecisaoPlano>;
+  aprovarPlano(p: PlanoPrevisto, sinal: AbortSignal): Promise<DecisaoPlano>;
   progressoPlano(passo: number, total: number, rotulo: string): void;
   /**
    * `restrito`: documento de acesso restrito, uma vez por conversa.

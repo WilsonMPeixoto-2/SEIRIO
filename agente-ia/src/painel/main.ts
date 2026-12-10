@@ -223,7 +223,7 @@ class App {
   private geracaoAnexo = 0;
   /** Há um PDF sendo lido (o envio espera). */
   private lendoAnexo = false;
-  private idConversa = crypto.randomUUID();
+  private idConversa: string = crypto.randomUUID();
   /** Skills do usuário (configurações), disponíveis por `/slug` e por `skill_ler`. */
   private skills: SkillUsuario[] = [];
 
@@ -2921,10 +2921,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       this.abrirConfig(true);
       return;
     }
+    const conversa = this.idConversa;
     this.elEntrada.value = "";
     this.elEntrada.style.height = "auto";
     const emReais = (d: number) => d * (this.cambio?.valor ?? 5.5);
     const veredito = cabeMaisUma(this.config.limites, emReais(this.uso.custo), await gastoDeHoje());
+    if (this.idConversa !== conversa) return;
     if (!veredito.permite) {
       this.adicionar({ tipo: "aviso", texto: veredito.motivo });
       return;
@@ -2959,15 +2961,21 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       this.pensar(true);
       await promessa;
     } catch (e) {
-      this.adicionar({ tipo: "erro", texto: (e as Error).message, diagnostico: await this.diagnosticoDoErro((e as Error).message, e) });
+      if (this.idConversa === conversa) {
+        const texto = (e as Error).message;
+        const diagnostico = await this.diagnosticoDoErro(texto, e);
+        if (this.idConversa === conversa) this.adicionar({ tipo: "erro", texto, diagnostico });
+      }
     } finally {
-      this.pensar(false);
-      this.carimbarRodada(Date.now() - comecou);
-      this.estadoEnvio();
-      // O teto do dia conta o que ESTA rodada custou, já em reais.
-      const gasto = this.uso.custo - custoAntes;
-      if (gasto > 0) await somarGastoDoDia(emReais(gasto));
-      await this.salvarSessao();
+      if (this.idConversa === conversa) {
+        this.pensar(false);
+        this.carimbarRodada(Date.now() - comecou);
+        this.estadoEnvio();
+        // O teto do dia conta o que ESTA rodada custou, já em reais.
+        const gasto = this.uso.custo - custoAntes;
+        if (gasto > 0) await somarGastoDoDia(emReais(gasto));
+        if (this.idConversa === conversa) await this.salvarSessao();
+      }
     }
   }
 
@@ -2987,8 +2995,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   private async novaConversa(): Promise<void> {
     this.motor?.parar();
     this.pensar(false);
-    this.motor = this.criarMotor();
     this.idConversa = crypto.randomUUID();
+    this.motor = this.criarMotor();
     this.arquivada = null;
     this.transcricao = [];
     this.contador.recomecar();
@@ -3164,6 +3172,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   // ------------------------------------------------------------- interface do motor
 
   private interfaceMotor(): InterfaceMotor {
+    const conversa = this.idConversa;
     // Cada motor principal é uma fonte nova: recriá-lo não apaga o que o anterior gastou.
     const fonte = this.contador.fonte();
     return {
@@ -3174,6 +3183,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         this.adicionar({ tipo: "aviso", texto: textoDaIntegridade(documento, achados) });
       },
       texto: (delta) => {
+        if (this.idConversa !== conversa) return;
         if (!this.bolhaAtual) {
           this.pensar(false);
           const el = h("div", { class: "msg agente" });
@@ -3196,6 +3206,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         }
       },
       fimDaResposta: () => {
+        if (this.idConversa !== conversa) return;
         this.fecharBolha();
         if (this.motor?.ocupado) this.pensar(true);
       },
@@ -3220,7 +3231,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         // botão de desfazer nasce junto com a linha da ação.
         if (t) t.item.acao = id;
       },
-      aprovarPlano: (p) => {
+      aprovarPlano: (p, sinal) => {
         const curso = this.rotinaEmCurso;
         // Rotina que aprova sozinha decide aqui, pelas cercas de avaliarPassos.
         // Alcance "aprovar" NÃO entra: o cartão é justamente o que ela quer.
@@ -3240,7 +3251,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           });
           return Promise.resolve({ aprovado: true });
         }
-        return this.cartaoPlano(p);
+        return this.cartaoPlano(p, sinal);
       },
       progressoPlano: () => undefined,
       consentir: (tipo, detalhe) => this.cartaoConsentimento(tipo, detalhe),
@@ -3255,7 +3266,11 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         fonte(u);
         this.mostrarUso();
       },
-      aviso: (t) => (this.fecharBolha(), void this.adicionar({ tipo: "aviso", texto: t })),
+      aviso: (texto) => {
+        if (this.idConversa !== conversa) return;
+        this.fecharBolha();
+        this.adicionar({ tipo: "aviso", texto });
+      },
     };
   }
 
@@ -3282,7 +3297,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     return { aviso, item };
   }
 
-  private cartaoPlano(p: PlanoPrevisto): Promise<DecisaoPlano> {
+  private cartaoPlano(p: PlanoPrevisto, sinal: AbortSignal): Promise<DecisaoPlano> {
+    if (sinal.aborted) return Promise.resolve({ aprovado: false, motivo: "Pedido cancelado antes da aprovação." });
     this.fecharBolha();
     this.pensar(false);
     return new Promise((resolver) => {
@@ -3379,27 +3395,40 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         motivo,
         h("div", { class: "acoes" }, aprovar, recusar),
       );
+      let decidido = false;
       const decidir = (d: DecisaoPlano, texto: string) => {
+        if (decidido) return;
+        decidido = true;
+        sinal.removeEventListener("abort", cancelar);
+        senha.value = "";
         const { aviso, item } = this.encerrarCartao(cartao, ".acoes", texto, false);
+        aviso.setAttribute("role", "status");
         if (d.aprovado) {
-          aviso.setAttribute("role", "status");
-          d.aoConcluir = etapas => {
+          d.aoConcluir = async etapas => {
+            if (!this.transcricao.includes(item)) return;
             const recibo = reciboDoPlano(etapas);
             item.texto = "Plano aprovado.";
             item.confirmado = true;
             aviso.replaceChildren(icone("check", 14), h("span", {}, item.texto));
-            if (!this.transcricao.includes(item)) return;
             const retomar = !recibo.completo && p.passos.some(passo => passo.documentosLote);
             const texto = retomar ? recibo.texto + "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : recibo.texto;
-            this.adicionar({ tipo: "decisao", texto, confirmado: recibo.completo });
+            const resultado: Item = { tipo: "decisao", texto, confirmado: recibo.completo };
+            const salvo = await this.salvarSessao([...this.transcricao, resultado]);
+            if (!this.transcricao.includes(item)) return;
+            this.adicionar(resultado);
+            if (!salvo) this.adicionar({ tipo: "aviso", texto: "O navegador não conseguiu guardar este resultado para a próxima abertura do painel." });
           };
         }
         motivo.hidden = true;
         resolver(d);
       };
+      const cancelar = () => decidir(
+        { aprovado: false, motivo: "Pedido cancelado antes da aprovação." },
+        "Pedido cancelado. Nenhuma alteração foi iniciada.",
+      );
+      sinal.addEventListener("abort", cancelar, { once: true });
       aprovar.addEventListener("click", () => {
         const credencial = assinatura ? { cargo: selCargo.value, senha: senha.value } : undefined;
-        senha.value = "";
         if (credencial) void chrome.storage.local.set({ agenteIA_cargo: credencial.cargo });
         decidir({ aprovado: true, assinatura: credencial }, "Aprovado. Executando...");
       });
@@ -3596,9 +3625,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
    * Grava a transcrição no histórico do navegador. Só ela: o histórico do
    * modelo e o mapa de pseudônimos ficam na sessão, que morre com o navegador.
    */
-  private async guardarConversa(): Promise<void> {
-    if (!this.config.guardar || this.arquivada || !this.transcricao.length) return;
-    const primeira = this.transcricao.find((i) => i.tipo === "usuario");
+  private async guardarConversa(itens: Item[]): Promise<void> {
+    if (!this.config.guardar || this.arquivada || !itens.length) return;
+    const primeira = itens.find((i) => i.tipo === "usuario");
     const titulo = primeira && "texto" in primeira ? primeira.texto.replace(/\s+/g, " ").slice(0, 70) : "Conversa";
     await historico
       .salvar({
@@ -3610,27 +3639,40 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         modelos: this.contador.modelos,
         // A cotação do dia da conversa: a lista mostra em reais o que se pagou então.
         ...(this.config.reais && this.cambio ? { cotacao: this.cambio.valor } : {}),
-        mensagens: this.transcricao.filter((i) => i.tipo === "usuario" || i.tipo === "agente").length,
-        itens: this.transcricao,
+        mensagens: itens.filter((i) => i.tipo === "usuario" || i.tipo === "agente").length,
+        itens,
       })
       .then(() => this.agendarArquivo())
       .catch(() => undefined);
   }
 
-  private async salvarSessao(): Promise<void> {
-    await this.guardarConversa();
-    if (!this.motor) return;
-    const dados = { historico: this.motor.mensagens(), transcricao: this.transcricao, uso: this.uso, modelos: this.contador.modelos, pseudonimos: this.privacidade.exportar(), tarefas: this.tarefas };
-    // storage.session não existe em navegadores antigos (Firefox < 115): a conversa só não sobrevive à recarga.
-    await chrome.storage.session?.set({ [CHAVE_SESSAO]: dados }).catch(() => undefined);
+  private async salvarSessao(itens: Item[] = this.transcricao): Promise<boolean> {
+    const transcricao = [...itens];
+    const historicoLocal = this.guardarConversa(transcricao);
+    const dados = this.motor ? {
+      idConversa: this.idConversa,
+      historico: this.motor.mensagens(),
+      transcricao,
+      uso: this.uso,
+      modelos: this.contador.modelos,
+      pseudonimos: this.privacidade.exportar(),
+      tarefas: this.tarefas,
+    } : null;
+    // Inicie a gravação da sessão na mesma conversa, sem aguardar o histórico.
+    const gravacao = dados && chrome.storage.session
+      ? chrome.storage.session.set({ [CHAVE_SESSAO]: dados }).then(() => true, () => false)
+      : Promise.resolve(false);
+    const [gravou] = await Promise.all([gravacao, historicoLocal]);
+    return gravou;
   }
 
   private async restaurarSessao(): Promise<void> {
     const bruto: Record<string, unknown> = (await chrome.storage.session?.get(CHAVE_SESSAO).catch(() => ({}))) ?? {};
     const d = bruto[CHAVE_SESSAO] as
-      | { historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
+      | { idConversa?: string; historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
       | undefined;
     if (!d || !this.motor || this.transcricao.length) return;
+    if (typeof d.idConversa === "string") this.idConversa = d.idConversa;
     this.motor = this.criarMotor(Pseudonimos.importar(d.pseudonimos, { nomes: this.config.nomes, cnpj: this.config.cnpj }));
     this.motor.restaurar(d.historico);
     this.transcricao = d.transcricao.map((i) => (i.tipo === "tool" && i.estado === "rodando" ? { ...i, estado: "falha", detalhe: "interrompido" } : i));
