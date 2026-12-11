@@ -97,60 +97,101 @@ class InstalledExtension(unittest.TestCase):
                 expect(self.page.locator(control).first).to_be_visible()
         self.assertEqual(self.errors, [])
 
-    @unittest.skipUnless(ATUALIZADO, 'Catálogo do instalador municipal')
-    def test_agent_catalog_and_explicit_model_choice(self):
+    @unittest.skipUnless(ATUALIZADO, 'Ativação do perfil Gemini Hydrogen')
+    def test_agent_hydrogen_activation_and_persistence(self):
         page = self.page
-        # Catálogos e autorização de origem simulados. A preferência usa o
-        # chrome.storage do perfil descartável; nenhuma consulta sai do navegador.
         page.add_init_script("""(() => {
-          const real = window.fetch;
-          window.ids = ['gemini-teste-a', 'gemini-teste-b'];
-          window.httpCatalogo = 200;
+          const real = window.fetch.bind(window);
           window.pedidosIA = [];
-          chrome.permissions.contains = async () => true;
-          chrome.permissions.request = async () => true;
+          window.httpIA = 200;
+          window.permitirIA = true;
+          chrome.permissions.request = async (p) => {
+            if (p.origins?.join(',') !== 'https://generativelanguage.googleapis.com/*')
+              throw Error('Origem inesperada');
+            return window.permitirIA;
+          };
           window.fetch = async (url, init = {}) => {
-            const host = new URL(url, location.href).hostname;
-            if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com'].includes(host)) return real(url, init);
-            const path = new URL(url).pathname;
-            window.pedidosIA.push([host, path, init.method || 'GET', !!init.headers?.Authorization]);
-            if (!path.endsWith('/models')) throw Error('Chamada inesperada no teste');
-            const resposta = Response.json({data: host === 'openrouter.ai' ? [] : window.ids.map(id => ({id}))}, {status:window.httpCatalogo});
-            if (window.atrasar) {
-              window.atrasar = false;
-              await new Promise(resolve => window.liberar = resolve);
+            const u = new URL(url, location.href);
+            if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com', 'api.anthropic.com'].includes(u.hostname))
+              return real(url, init);
+            window.pedidosIA.push({host:u.hostname, path:u.pathname, metodo:init.method,
+              auth:init.headers?.Authorization, corpo:JSON.parse(init.body || '{}'), redirect:init.redirect});
+            if (window.atrasarIA) {
+              window.atrasarIA = false;
+              await new Promise((resolve, reject) => {
+                window.liberarIA = resolve;
+                init.signal?.addEventListener('abort', () => reject(init.signal.reason), {once:true});
+              });
             }
-            return resposta;
+            if (window.httpIA !== 200) return Response.json({error:{message:'fixture'}}, {status:window.httpIA});
+            return Response.json({choices:[{message:{role:'assistant',content:'OK'},finish_reason:'stop'}]});
           };
         })()""")
         page.goto(self.origin + '/html/agente.html')
-        expect(page.get_by_role('dialog')).to_have_count(0)
-        page.get_by_role('button', name='Configurar chave e modelo', exact=True).click()
-        dlg = page.get_by_role('dialog')
-        service = dlg.get_by_label('Serviço de IA', exact=True)
-        key = dlg.get_by_label('Chave do serviço', exact=True)
-        main = dlg.locator('select[aria-label="Modelo"]')
-        aux = dlg.locator('select[aria-label="Modelo das tarefas auxiliares"]')
-        refresh = dlg.get_by_role('button', name='Atualizar', exact=True)
-        save = dlg.get_by_role('button', name=re.compile('^Salvar'))
-        service.select_option('gemini')
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }'))
+        page.evaluate("""async () => {
+          await chrome.storage.local.clear(); await chrome.storage.sync.clear();
+          await chrome.storage.local.set({agenteIA_config:{servico:'openrouter',modelo:'claude-legado',chave:'chave-legada'},spro_migrado:1});
+          await chrome.storage.sync.set({spro_ia:{servico:'openai',modelo:'modelo-legado'}});
+        }""")
+        page.reload()
+        expect(page.locator('.status-config')).to_contain_text('Aguardando chave')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+        expect(page.get_by_role('button', name='Ativar inteligência artificial', exact=True)).to_be_visible()
+        page.get_by_role('button', name='Configuração', exact=True).click()
+        geral = page.get_by_role('dialog', name='Configuração')
+        expect(geral.get_by_text('Gemini 4 Hydrogen', exact=True)).to_be_visible()
+        expect(geral.get_by_label('Serviço de IA', exact=True)).to_have_count(0)
+        expect(geral.get_by_label('Modelo', exact=True)).to_have_count(0)
+        geral.get_by_role('button', name='Salvar', exact=True).click()
+        expect(geral).to_have_count(0)
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+
+        def abrir():
+            page.get_by_role('button', name='Ativar inteligência artificial', exact=True).click()
+            d = page.get_by_role('dialog', name='Chave e modelo')
+            expect(d.get_by_text('Gemini 4 Hydrogen', exact=True)).to_be_visible()
+            expect(d.get_by_label('Serviço de IA', exact=True)).to_have_count(0)
+            expect(d.get_by_label('Modelo', exact=True)).to_have_count(0)
+            return d
+
+        dlg = abrir()
+        key = dlg.get_by_label('Chave de API', exact=True)
+        save = dlg.get_by_role('button', name='Salvar e testar conexão', exact=True)
         expect(key).to_have_value('')
-        key.fill('chave-ficticia')
-        refresh.click()
-        expect(main.locator('option')).to_have_count(3)
-        expect(main).to_have_value('')
         save.click()
-        expect(dlg.get_by_role('status')).to_contain_text('Escolha o modelo')
-        main.select_option('gemini-teste-b')
-        dlg.get_by_text('Opções do modelo', exact=True).click()
-        aux.select_option('gemini-teste-a')
-        refresh.click()
-        expect(aux).to_have_value('gemini-teste-a')
-        # Falha de armazenamento reproduzível. O diálogo conserva os campos e permite nova tentativa.
+        expect(dlg.get_by_role('status')).to_contain_text('Informe a chave')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+        key.fill('chave-ficticia')
+        page.evaluate('window.permitirIA = false')
+        save.click()
+        expect(dlg.get_by_role('status')).to_contain_text('não autorizou')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+        page.evaluate('window.permitirIA = true')
+        for http, msg in [(401,'chave'), (403,'permissão'), (404,'indisponível'), (429,'cota'), (503,'temporariamente')]:
+            page.evaluate('(v) => window.httpIA = v', http)
+            antes = page.evaluate('pedidosIA.length')
+            save.click()
+            expect(dlg.get_by_role('status')).to_contain_text(msg)
+            expect(key).to_have_value('chave-ficticia')
+            self.assertEqual(page.evaluate('pedidosIA.length'), antes + 1)
+            self.assertFalse(page.evaluate("""async () => !!(await chrome.storage.local.get('agenteIA_geminiHydrogen')).agenteIA_geminiHydrogen"""))
+
+        page.evaluate('window.httpIA = 200; window.atrasarIA = true')
+        save.click()
+        page.wait_for_function('typeof window.liberarIA === "function"')
+        dlg.get_by_role('button', name='Cancelar').click()
+        expect(dlg).to_have_count(0)
+        self.assertFalse(page.evaluate("""async () => !!(await chrome.storage.local.get('agenteIA_geminiHydrogen')).agenteIA_geminiHydrogen"""))
+        dlg = abrir()
+        key = dlg.get_by_label('Chave de API', exact=True)
+        save = dlg.get_by_role('button', name='Salvar e testar conexão', exact=True)
+        key.fill('chave-ficticia')
         page.evaluate("""() => {
             const set = chrome.storage.local.set.bind(chrome.storage.local);
             chrome.storage.local.set = async (v) => {
-                if (v.agenteIA_config) {
+                if (v.agenteIA_geminiHydrogen) {
                     chrome.storage.local.set = set;
                     throw Error('armazenamento indisponível');
                 }
@@ -160,52 +201,28 @@ class InstalledExtension(unittest.TestCase):
         save.click()
         expect(dlg.get_by_role('status')).to_contain_text('Não foi possível salvar')
         expect(key).to_have_value('chave-ficticia')
-        expect(page.locator('.status-config')).to_have_text('')
         save.click()
         expect(dlg).to_have_count(0)
-        expect(page.locator('.status-config')).to_contain_text('Configuração salva')
+        expect(page.locator('.status-config')).to_contain_text('Conexão testada')
+        self.assertTrue(page.evaluate("""pedidosIA.every(p =>
+          p.host === 'generativelanguage.googleapis.com' &&
+          p.path === '/v1beta/openai/chat/completions' &&
+          p.metodo === 'POST' && p.auth === 'Bearer chave-ficticia' &&
+          p.redirect === 'error' && p.corpo.model === 'gemini-4-hydrogen' &&
+          p.corpo.reasoning_effort === 'low' && p.corpo.messages.length === 1 &&
+          p.corpo.messages[0].content === 'Responda apenas OK.' && !p.corpo.tools)"""))
         page.reload()
-        expect(page.get_by_role('button', name='Chave e modelo', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Chave de API', exact=True)).to_be_visible()
+        expect(page.locator('.status-config')).to_contain_text('Chave configurada')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
         self.assertTrue(page.evaluate("""async () => {
-          const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
-          return c.chave === 'chave-ficticia' && !JSON.stringify(await chrome.storage.sync.get(null)).includes(c.chave);
+          const l = await chrome.storage.local.get(['agenteIA_config','agenteIA_geminiHydrogen']);
+          const s = await chrome.storage.sync.get(null);
+          return l.agenteIA_geminiHydrogen === 'chave-ficticia' && l.agenteIA_config.chave === '' &&
+            l.agenteIA_config.servico === 'gemini' && l.agenteIA_config.modelo === 'gemini-4-hydrogen' &&
+            !JSON.stringify(s).includes('chave-ficticia');
         }"""))
-        def escolhas():
-            return page.evaluate("""async () => {
-                const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
-                return [c.servico, c.modelo, c.modeloAuxiliar];
-            }""")
-        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a'])
-        page.evaluate("window.ids = ['gemini-teste-c']")
-        page.get_by_role('button', name='Configuração', exact=True).click()
-        group = dlg.locator('details.grupo:has(select[aria-label="Serviço de IA"])')
-        if not group.evaluate('el => el.open'):
-            group.locator(':scope > summary').click()
-        expect(main.locator('option:checked')).to_contain_text('ausente do catálogo')
-        expect(aux.locator('option:checked')).to_contain_text('ausente do catálogo')
-        save.click()
-        expect(dlg.get_by_role('status')).to_contain_text('disponível')
-        self.assertEqual(escolhas()[1:], ['gemini-teste-b', 'gemini-teste-a'])
-        page.evaluate('window.ids = []')
-        refresh.click()
-        expect(dlg.get_by_text('O catálogo não retornou modelos compatíveis.')).to_be_visible()
-        page.evaluate('window.httpCatalogo = 429')
-        refresh.click()
-        expect(dlg.get_by_role('status')).to_contain_text('cota')
-        page.evaluate('window.httpCatalogo = 200; window.atrasar = true')
-        refresh.click()
-        page.wait_for_function('typeof window.liberar === "function"')
-        service.select_option('openai')
-        expect(key).to_have_value('')
-        page.evaluate('window.liberar()')
-        expect(main).to_have_value('')
-        expect(main.locator('option')).to_have_count(1)
-        self.assertEqual(escolhas()[0], 'gemini')
-        self.assertTrue(page.evaluate("""pedidosIA.every(([host,path,method,auth]) =>
-          path.endsWith('/models') && method === 'GET' && host !== 'api.openai.com' &&
-          (host === 'openrouter.ai' ? !auth : auth))"""))
         self.assertEqual(self.errors, [])
-        page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
 
     @unittest.skipUnless(ATUALIZADO, 'Tarefas guiadas no Assistente')
     def test_agent_prepares_tasks_without_sending_or_losing_draft(self):
@@ -270,7 +287,7 @@ class InstalledExtension(unittest.TestCase):
         page.goto(self.origin + '/html/agente.html')
         page.evaluate("""async () => {
             await chrome.storage.session.clear();
-            await chrome.storage.local.set({agenteIA_config: {chave:'fixture-local', reais:false, modelo:'modelo-teste'}});
+            await chrome.storage.local.set({agenteIA_geminiHydrogen:'fixture-local', agenteIA_config: {servico:'openrouter', chave:'chave-legada', reais:false, modelo:'modelo-teste'}});
         }""")
         self.addCleanup(lambda: page.evaluate(
             'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
@@ -321,6 +338,9 @@ class InstalledExtension(unittest.TestCase):
 
         def modelo(route):
             pedido = route.request.post_data_json
+            self.assertEqual(route.request.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions')
+            self.assertEqual(pedido['model'], 'gemini-4-hydrogen')
+            self.assertEqual(route.request.headers.get('authorization'), 'Bearer fixture-local')
             pedidos.append(pedido)
             ultima = pedido['messages'][-1]
             if ultima['role'] == 'tool' or ultima['content'] == 'Confira o pedido anterior.':
