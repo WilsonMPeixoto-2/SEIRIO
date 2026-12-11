@@ -103,6 +103,8 @@ export function ehDoCanal(m: unknown): m is { canal: typeof CANAL; tipo: string 
 
 /** Prazo por operação (ms). Escrita e leitura de muitos itens demoram em rede de órgão público. */
 export function prazoDe(op: string): number {
+  if (op === "bloco.incluir" || op === "bloco.candidatos") return 300_000;
+  if (op === "pesquisar" || op === "bloco.conteudo") return 180_000;
   if (op.startsWith("editor.")) return 20_000;
   if (/^caixa\.|historico|documento\.ler/.test(op)) return 180_000;
   if (/criar|editar|alterar|marcador|anotacao|andamento|atribuir|acompanhamento/.test(op)) return 120_000;

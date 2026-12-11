@@ -1,3 +1,5 @@
+import type { EtapaRealizada } from "./resultado-plano";
+
 /**
  * Tipos do motor. As mensagens seguem o formato de chat da OpenAI, que é o
  * que o OpenRouter aceita para qualquer modelo (ele traduz para Anthropic,
@@ -103,6 +105,9 @@ export interface PassoPlano {
   previa: PreviaItem[];
   /** Tem referência a passo anterior: a prévia só é exata na execução. */
   dependente: boolean;
+  inicioReferencias?: number;
+  /** Documentos do lote assistido: conferência obrigatória antes de qualquer escrita. */
+  documentosLote?: string[];
 }
 
 export interface PlanoPrevisto {
@@ -114,6 +119,8 @@ export interface PlanoPrevisto {
 
 export interface DecisaoPlano {
   aprovado: boolean;
+  /** Entrega o resultado ao painel depois de registrar as respostas das ferramentas na conversa. */
+  aoConcluir?(etapas: EtapaRealizada[]): void | Promise<void>;
   /** Aprovar só até o passo N (1-based). */
   ate?: number;
   motivo?: string;
@@ -166,7 +173,7 @@ export interface InterfaceMotor {
   toolTerminada(id: string, ok: boolean, resumo: string): void;
   /** Uma escrita entrou no SEI: o painel guarda para poder desfazer. */
   escritaFeita?(id: string, tool: string, args: Record<string, unknown>, resultado: unknown): void;
-  aprovarPlano(p: PlanoPrevisto): Promise<DecisaoPlano>;
+  aprovarPlano(p: PlanoPrevisto, sinal: AbortSignal): Promise<DecisaoPlano>;
   progressoPlano(passo: number, total: number, rotulo: string): void;
   /**
    * `restrito`: documento de acesso restrito, uma vez por conversa.

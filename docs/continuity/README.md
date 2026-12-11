@@ -1,6 +1,6 @@
 # Estado atual e desenvolvimento futuro do SEIRIO
 
-Atualizado em 7 de dezembro de 2026. Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
+Atualizado em 9 de dezembro de 2026 (candidata de integração; versões publicadas preservadas). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 
 ## Versões disponíveis
 
@@ -14,7 +14,7 @@ Atualizado em 7 de dezembro de 2026. Este índice reúne as versões estáveis p
 | **SEIRIO Plus (Essencial) 1.5.1** | Release anterior (`3.9.5.13`). Atualizou todas as dependências npm dos 28 módulos (`npm audit` zerado), 6 bibliotecas embutidas compatíveis (`Font Awesome Free 5.15.4`, `Moment 2.31.0`, `Papa Parse 5.7.1`, `Leaflet 1.9.4`, `Mammoth 1.13.1`, `@turbodocx/html-to-docx 1.24.0`) e CI (`Python 3.15.2`, `upload-artifact v7.0.2`). | Publicada em 06/12/2026 (Brasília), no commit `70d9c80f`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.1) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47613802244) · [Registro anterior 1.5.0](SEIRIO_PLUS_1_5_0.md) |
 | **SEIRIO Login (Acesso Legível) 1.3.2** | Release anterior (`1.3.2`, zero permissões). Ciclo de vida `pagehide`/`pageshow` (bfcache), reconexão ao substituir `#pwdSenha` sem `.masked`, limpeza do timer de 20 s e CI atualizado para `Python 3.15.2` (PR #20, run `47613285239`). | Publicada em 06/12/2026 (Brasília), no commit `b07ac2f5`. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.2) · [CI do Login](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47608086951) |
 
-A **1.5.5** passou em **31 regressões**, **15 testes Chromium MV3**, **351 combinações de contraste**, **28 suítes TypeScript** e **174 saídas recompiladas**. Bateria independente: 58 aprovados, zero reprovados e uma observação inconclusiva. Login 1.3.3: 13 testes Chromium. Avaliação inicial de uso real favorável, sem homologação exaustiva. A 1.5.6 é candidata separada na [PR #28](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/28), não release publicada.
+A **1.5.5** passou em **31 regressões**, **15 testes Chromium MV3**, **351 combinações de contraste**, **28 suítes TypeScript** e **174 saídas recompiladas**. Bateria independente: 58 aprovados, zero reprovados e uma observação inconclusiva. Login 1.3.3: 13 testes Chromium. Avaliação inicial de uso real favorável, sem homologação exaustiva. A candidata 1.5.6 reúne a [PR #28](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/28) e a [PR #33](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/33) em branch de integração separada, não release publicada. [Registro da manutenção e conciliação](MANUTENCAO_DIRIGIDA_1_5_6.md) · [Pesquisa e blocos](PESQUISA_E_BLOCOS_ASSISTIDOS.md).
 
 ## Homologação em campo
 
@@ -31,7 +31,7 @@ Use a versão identificada no registro e anote tema, Chrome, passos, resultado o
 
 ## Roteiro de desenvolvimento
 
-O próximo marco é concluir a manutenção dirigida da candidata 1.5.6, sem antecipar publicação, e completar a homologação das jornadas reais. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
+O próximo marco é validar a candidata consolidada 1.5.6, conferir o instalador e completar a homologação autorizada das jornadas reais, sem antecipar publicação. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
 
 | Ordem proposta | Funcionalidade | Ganho prático | Como avaliar |
 | --- | --- | --- | --- |

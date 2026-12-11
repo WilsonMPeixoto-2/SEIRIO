@@ -37,6 +37,8 @@ export interface CriteriosPesquisa {
   dataFim?: string;
   /** Até quantos resultados buscar (padrão 50; a tela devolve 10 por página). */
   limite?: number;
+  inicio?: number;
+  tramitadoNaUnidade?: boolean;
 }
 
 export interface ResultadoPesquisa {
@@ -95,7 +97,8 @@ export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSig
   if (!c.texto && !c.especificacao && !c.tipoProcesso && !c.tipoDocumento && !c.numeroDocumento && !c.dataInicio) {
     throw new ErroSei("ARGUMENTO_INVALIDO", "Informe ao menos um crit\u00E9rio de pesquisa.");
   }
-  const limite = Math.min(c.limite ?? 50, 500);
+  const limite = Math.max(1, Math.min(c.limite ?? 50, 500));
+  const inicio = Math.max(0, Math.floor(c.inicio ?? 0));
   let form = await Formulario.abrir(sei.http, sei.linkMenu("protocolo_pesquisar"), "#frmPesquisaProtocolo", { sinal });
   form.definir({
     q: c.texto ?? "",
@@ -104,7 +107,8 @@ export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSig
     txtNumeroDocumentoPesquisa: c.numeroDocumento ?? "",
     txtDataInicio: c.dataInicio ?? "",
     txtDataFim: c.dataFim ?? "",
-    hdnInicio: "0",
+    hdnInicio: String(inicio),
+    ...(c.tramitadoNaUnidade ? { chkSinTramitacao: "S" } : {}),
   });
   if (c.em === "documentos") form.definir({ chkSinDocumentosGerados: "S", chkSinDocumentosRecebidos: "S" });
   if (c.tipoProcesso) form.escolher("selTipoProcedimentoPesquisa", c.tipoProcesso);
@@ -113,6 +117,7 @@ export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSig
   let pagina = await form.enviar({ sinal, botao: "sbmPesquisar", aceitarValidacao: true });
   // Com um único resultado o SEI pula direto para o processo.
   if (parametros(pagina.url).get("acao") === "procedimento_trabalhar") {
+    if (inicio > 0) return { total: 1, resultados: [] };
     const protocolo = textoDe(pagina.doc.querySelector("title")).replace(/^SEI\s*-\s*/, "");
     const idDoc = parametros(pagina.url).get("id_documento");
     const arv = await sei.arvore(protocolo, { sinal });
@@ -125,10 +130,14 @@ export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSig
   if (parametros(pagina.url).get("acao") !== "protocolo_pesquisar") throw new ErroSei("SEI_RESPOSTA_INESPERADA", "A pesquisa do SEI n\u00E3o respondeu como esperado.");
   let { itens, total } = lerResultados(pagina);
   const todos = [...itens];
-  while (todos.length < Math.min(total, limite) && itens.length) {
+  while (inicio + todos.length < total && todos.length < limite && itens.length) {
     form = Formulario.de(pagina, "#frmPesquisaProtocolo", sei.http);
-    pagina = await form.definir({ hdnInicio: String(todos.length) }).enviar({ sinal, aceitarValidacao: true });
+    pagina = await form.definir({ hdnInicio: String(inicio + todos.length) }).enviar({ sinal, aceitarValidacao: true });
+    const anteriores = itens;
     ({ itens } = lerResultados(pagina));
+    if (itens.length && itens.every((x, i) => x.protocolo === anteriores[i]?.protocolo && x.documento?.numero === anteriores[i]?.documento?.numero)) {
+      throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI repetiu a página de pesquisa.");
+    }
     todos.push(...itens);
   }
   return { total, resultados: todos.slice(0, limite) };

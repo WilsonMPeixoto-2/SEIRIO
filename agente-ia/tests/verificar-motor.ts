@@ -4,6 +4,8 @@
  * laço inteiro sem rede e sem aleatoriedade.
  */
 
+import { reciboDoPlano } from "../src/motor/resultado-plano";
+import { diferencaBloco } from "../src/painel/monitor-blocos";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { s, validar } from "../src/motor/esquema";
 import { cortarSemPartir, finalSemPartir, Motor, resolverReferencias } from "../src/motor/motor";
@@ -88,6 +90,126 @@ export async function verificarMotor(): Promise<void> {
 
   const tools = new RegistroTools([...TOOLS_SEI, ...TOOLS_MOTOR]);
 
+  secao("lote de blocos no motor");
+  const diferenca = diferencaBloco(
+    { estado: "Disponibilizado", instante: 1, assinaturas: { "101": 1, "102": 0 } },
+    { estado: "Retornado", instante: 2, assinaturas: { "101": 2, "103": 0 } },
+  );
+  checar("compara devolução, nova assinatura, inclusão e retirada", diferenca.mudou_estado &&
+    diferenca.documentos_com_novas_assinaturas.join() === "101" && diferenca.documentos_incluidos.join() === "103" &&
+    diferenca.documentos_retirados.join() === "102");
+  for (const falha of [false, true]) {
+    const painel = ui();
+    const gravados: string[] = [];
+    let numero = 70;
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("blocos_criar_lote", { assunto: "Termos", conjuntos: [{ documentos: ["101","101","102","103"] }],
+          unidades: ["SME/CRE"], tamanho_bloco: 2, disponibilizar: true }),
+      ] })], []),
+      sei: async (op, args) => {
+        if (op === "bloco.candidatos") return (args.documentos as string[]).map(numero => ({ numero, elegivel: true }));
+        if (args.aplicar) {
+          if (falha && op === "bloco.incluir") throw new Error("inclusão parcial");
+          gravados.push([op,args.bloco ?? args.descricao].join("/"));
+          if (op === "bloco.criar") numero++;
+        }
+        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: String(numero) } };
+      },
+    });
+    await m.enviar("Prepare o lote.");
+    checar("aprovação mostra os seis passos e as listas definitivas", painel.planos[0]?.passos.length === 6 &&
+      JSON.stringify(painel.planos[0].passos[1].args.documentos) === '["101","102"]');
+    checar(falha ? "interrompe após inclusão parcial" : "dois blocos têm números distintos e envio na ordem aprovada",
+      JSON.stringify(gravados) === JSON.stringify(falha ? ["bloco.criar/Termos (1/2)"] :
+      ["bloco.criar/Termos (1/2)", "bloco.incluir/71", "bloco.mudar/71", "bloco.criar/Termos (2/2)", "bloco.incluir/72", "bloco.mudar/72"]), gravados);
+  }
+  for (const incompleta of [false, true]) {
+    const painel = ui();
+    let gravacoes = 0;
+    const conferencias: string[][] = [];
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("blocos_criar_lote", { assunto: "Termos", conjuntos: [{ documentos: ["101","102"] }],
+          unidades: ["SME/CRE"], tamanho_bloco: 1, disponibilizar: true }),
+      ] })], []),
+      sei: async (op, args) => {
+        if (op === "bloco.candidatos") {
+          conferencias.push(args.documentos as string[]);
+          return incompleta ? [{ numero: "101", elegivel: true }] :
+            [{ numero: "101", elegivel: true }, { numero: "102", elegivel: false, erro: "cancelado" }];
+        }
+        if (args.aplicar) gravacoes++;
+        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: "70" } };
+      },
+    });
+    await m.enviar("Prepare o lote.");
+    checar(incompleta ? "conferência incompleta impede todos os cadastros" : "documento inelegível impede cadastros antes da aprovação",
+      gravacoes === 0 && painel.planos.length === 0 && conferencias.length === 1 &&
+      conferencias[0].join() === "101,102" && painel.avisos.some(a => a.includes("Nenhum bloco foi criado")));
+  }
+  {
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, ui: ui(), sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("documentos_pesquisar_variantes", { consultas: [{texto:"renovação"},{texto:"prorrogação"}], sigla_produtora:"CRE" }),
+        chamada("blocos_acompanhar",{blocos:["71","72"]}),
+      ] })], vistos),
+      sei: async (op, args) => {
+        if (op === "pesquisar") return { total:30, resultados:[
+          {protocolo:"P", documento:{numero:"101",tipo:"Termo"}, unidade:"CRE", data:"hoje", trecho:"TRECHO_PRIVADO"},
+          {protocolo:"Q", documento:{numero:"222",tipo:"Parecer"}, unidade:"OUTRA", data:"hoje"},
+        ] };
+        if (args.bloco === "72") throw new Error("sessão expirada");
+        return { bloco:{estado:"Retornado",disponibilizado:["SME"]}, itens:[{documento:"101",assinaturas:["A"]},{documento:"102"}] };
+      },
+    });
+    await m.enviar("Pesquise e acompanhe.");
+    const saidas = vistos.flat().filter(x => x.role === "tool").map(x => JSON.parse(String(x.content)));
+    const busca = saidas.find(x => x.cobertura);
+    checar("cruza variantes, deduplica, filtra a unidade e informa continuidade", busca?.candidatos.length === 1 &&
+      busca.candidatos[0].consultas.length === 2 && busca.cobertura[1].proximo_inicio === 2 && !JSON.stringify(busca).includes("TRECHO_PRIVADO"));
+    const posicao = saidas.find(x => x.blocos)?.blocos;
+    checar("retorno e assinaturas confirmados, falha individual identificada", posicao?.[0].devolucao_observada && posicao[0].com_assinatura_visivel === 1 && posicao[1].situacao === "não confirmada");
+  }
+
+  {
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, ui: ui(), sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("documentos_pesquisar_variantes", {
+          consultas: [{ texto: "renovação" }, { texto: "prorrogação" }, { texto: "renovação", inicio: 10 }],
+          sigla_produtora: "CRE",
+        }),
+      ] })], vistos),
+      sei: async (_op, args) => {
+        if (args.texto === "prorrogação") throw new Error("consulta temporariamente indisponível");
+        if (args.inicio === 10) return { total: 12, resultados: [
+          { protocolo: "P", documento: { numero: "101", tipo: "Termo" }, unidade: "CRE", data: "hoje" },
+        ] };
+        return { total: 12, resultados: [
+          { protocolo: "P", documento: { numero: "101", tipo: "Termo" }, unidade: "CRE", data: "hoje" },
+          { protocolo: "Q", documento: { numero: "102", tipo: "Termo" }, unidade: "", data: "" },
+          { protocolo: "R", documento: { numero: "103", tipo: "Termo" }, unidade: "OUTRA", data: "hoje" },
+          { protocolo: "S", unidade: "", data: "" },
+        ] };
+      },
+    });
+    await m.enviar("Pesquise.");
+    const busca = vistos.flat().filter(x => x.role === "tool").map(x => JSON.parse(String(x.content))).find(x => x.cobertura);
+    checar("falha de variante não apaga resultados anteriores e posteriores", busca?.consultas_com_falha === 1 &&
+      busca.cobertura[1].total === null && busca.cobertura[1].incompleta && busca.cobertura[1].proximo_inicio === 0 &&
+      busca.cobertura[2].inicio === 10);
+    checar("unidade desconhecida não é descartada nem declarada confirmada", busca?.candidatos.length === 2 &&
+      busca.candidatos.find((c: any) => c.numero === "102")?.unidade_confirmada === false &&
+      busca.cobertura[0].sem_numero_documento === 1);
+    checar("janelas da mesma expressão não inflam a relevância", busca?.candidatos.find((c: any) => c.numero === "101")?.expressoes_distintas === 1);
+  }
+
   secao("motor: leitura e anonimizacao na fronteira");
   {
     const vistos: Mensagem[][] = [];
@@ -152,6 +274,30 @@ export async function verificarMotor(): Promise<void> {
     checar("motivo da recusa chega ao modelo", JSON.stringify(vistos[1]).includes("use outro texto"));
   }
 
+  {
+    const log: Array<{ op: string; args: Record<string, unknown> }> = [];
+    const chamadaAoSei = seiFalso(log);
+    const recibos: string[] = [];
+    const vistos: Mensagem[][] = [];
+    const m = new Motor({
+      tools, sistema: () => "", privacidade: new Pseudonimos(),
+      ui: ui({ aprovado: true, aoConcluir: etapas => { recibos.push(reciboDoPlano(etapas).texto); } }),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("plano_propor", { objetivo: "Anotar os processos", passos: [
+          { tool: "processo_anotacao", args: { processos: ["1", "2"], texto: "revisar" } },
+          { tool: "processo_anotacao", args: { processos: ["3"], texto: "prosseguir" } },
+        ] }),
+      ] })], vistos),
+      sei: async (op, args) => {
+        if (args.aplicar && args.processo === "2") throw new Error("Processo indisponível");
+        return chamadaAoSei(op, args);
+      },
+    });
+    await m.enviar("Aplique o plano.");
+    checar("falha em um item preserva as confirmações do lote e interrompe a próxima escrita",
+      recibos.length === 1 && recibos[0].includes("1 de 2 itens") && recibos[0].includes("Sem execução") &&
+      log.every(l => !l.args.aplicar || l.args.processo !== "3") && JSON.stringify(vistos[1]).includes("Processo indisponível"));
+  }
   secao("motor: plano com referencia e reidratacao");
   {
     const log: Array<{ op: string; args: Record<string, unknown> }> = [];

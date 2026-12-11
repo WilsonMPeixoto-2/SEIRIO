@@ -7,9 +7,10 @@
  * páginas da extensão — content scripts não leem a área de sessão).
  *
  * Telas: só uma. A conversa é a tela; a configuração é um <dialog> modal por
- * cima dela (na primeira vez, sem como fechar antes de salvar a chave).
+ * cima dela, acessível também pelo atalho de chave e modelo.
  */
 
+import { acoesDoPlano } from "../motor/motor";
 import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor, type TelaAtual } from "../motor/motor";
@@ -27,6 +28,8 @@ import { duracao, formatarUso, h, icone, markdown, moeda } from "./dom";
 import * as historico from "./historico";
 import { cotacaoDolar, type Cotacao } from "./cambio";
 import { ContadorDeUso, modeloDeVisao, modelosCurtos } from "./uso";
+import { prepararTarefa, TAREFAS_GUIADAS } from "./tarefas-guiadas";
+import { reciboDoPlano } from "../motor/resultado-plano";
 import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
@@ -130,7 +133,7 @@ export interface Config {
 
 type Item =
   /** `ms` (só na resposta do agente): quanto a rodada inteira demorou, do envio à resposta pronta. */
-  | { tipo: "usuario" | "agente" | "aviso" | "decisao"; texto: string; ms?: number }
+  | { tipo: "usuario" | "agente" | "aviso" | "decisao"; texto: string; ms?: number; confirmado?: boolean }
   /** `diagnostico`: o log de auditoria que o botão de copiar leva junto. */
   | { tipo: "erro"; texto: string; ms?: number; diagnostico?: Diagnostico }
   /** `nome`: o nome técnico da ferramenta. O `rotulo` não serve ao diagnóstico — ele traz número de processo. */
@@ -220,7 +223,7 @@ class App {
   private geracaoAnexo = 0;
   /** Há um PDF sendo lido (o envio espera). */
   private lendoAnexo = false;
-  private idConversa = crypto.randomUUID();
+  private idConversa: string = crypto.randomUUID();
   /** Skills do usuário (configurações), disponíveis por `/slug` e por `skill_ler`. */
   private skills: SkillUsuario[] = [];
 
@@ -457,7 +460,7 @@ class App {
   private ultimaResposta: { el: HTMLElement; item: ItemAgente } | null = null;
   /** Cópias de documentos do SEI que o agente gravou em Downloads (ver `baixados.ts`). */
   private baixados: Baixado[] = [];
-  private aoFimDoPlano: (() => void) | null = null;
+  private elStatusConfig!: HTMLElement;
   private toolsEl = new Map<string, { el: HTMLElement; item: Extract<Item, { tipo: "tool" }> }>();
 
   async iniciar(): Promise<void> {
@@ -523,7 +526,6 @@ class App {
       this.ultimoFoco = Date.now();
       void this.sincronizarArquivo();
     });
-    if (!this.config.chave) this.abrirConfig(true);
   }
 
   // ------------------------------------------------------------- tela
@@ -532,6 +534,7 @@ class App {
     this.motor ??= this.criarMotor();
     this.elAba = h("span", { class: "aba" });
     this.elCusto = h("span", { class: "custo", title: "Gasto desta conversa (o servi\u00E7o de IA informa o custo; sem isso, os tokens)" });
+    this.elStatusConfig = h("div", { class: "status-config", role: "status" });
     this.elTarefas = h("div", { class: "tarefas", hidden: true });
     this.elFluxo = h("div", { class: "aviso-fluxo", hidden: true });
     this.elConversa = h("div", { class: "conversa", role: "log", "aria-live": "polite" });
@@ -590,6 +593,7 @@ class App {
       if (this.elMenu.hidden || this.elMenu.dataset.tipo === "skills") {
         this.elMenu.dataset.tipo = "sugestoes";
         this.elMenu.replaceChildren(
+          ...this.botoesDeTarefa("menuitem"),
           ...sugestoesPara(this.tela, 8).map((a) => h("button", { role: "menuitem", onclick: () => ((this.elMenu.hidden = true), void this.enviar(a.prompt)) }, a.rotulo)),
         );
       }
@@ -646,6 +650,7 @@ class App {
         this.elAba,
         h("span", { class: "selo-privacidade", title: PRIVACIDADE }, icone("escudo", 13), "protegido"),
       ),
+      this.elStatusConfig,
       this.elTarefas,
       this.elFluxo,
       this.elConversa,
@@ -937,9 +942,10 @@ class App {
     const ocupado = Boolean(this.motor?.ocupado);
     this.elEnviar.classList.toggle("parando", ocupado);
     this.elEnviar.replaceChildren(icone(ocupado ? "parar" : "setaCima", ocupado ? 16 : 18));
-    this.elEnviar.setAttribute("title", ocupado ? "Parar" : "Enviar");
-    this.elEnviar.setAttribute("aria-label", ocupado ? "Parar" : "Enviar");
-    this.elEnviar.disabled = !ocupado && (!this.elEntrada.value.trim() || !this.config.chave || Boolean(this.arquivada));
+    const rotulo = ocupado ? "Parar" : this.config.chave ? "Enviar" : "Configurar IA para enviar";
+    this.elEnviar.setAttribute("title", rotulo);
+    this.elEnviar.setAttribute("aria-label", rotulo);
+    this.elEnviar.disabled = !ocupado && (!this.elEntrada.value.trim() || Boolean(this.arquivada));
     this.elEntrada.disabled = Boolean(this.arquivada);
     this.elEntrada.placeholder = this.arquivada ? "Conversa guardada: abra uma nova para escrever." : "Pe\u00E7a algo sobre o SEI...";
   }
@@ -1096,8 +1102,28 @@ class App {
    * Endereço em texto puro obriga a copiar e colar; aqui abre em outra aba.
    */
 
-  /** Configuração em modal. `obrigatorio`: primeira vez, sem chave — não fecha sem salvar. */
-  private abrirConfig(obrigatorio = false): void {
+  private secaoDeRotinas(aposSalvar?: () => void, aoRodar?: (rotina: Rotina) => void) {
+    return secaoRotinas({
+      rotinas: () => this.rotinas,
+      definir: async (lista) => {
+        await guardarRotinas(lista);
+        this.rotinas = lista;
+        await this.sincronizarAlarmes();
+        aposSalvar?.();
+      },
+      skills: () => this.skills.map((s) => ({ id: s.id, nome: s.nome })),
+      escritasDisponiveis: () =>
+        [...TOOLS_SEI, ...toolsMotor()]
+          .filter((t) => t.efeito !== "leitura" && t.efeito !== "interna" && t.efeito !== "externo")
+          .map((t) => ({ nome: t.nome, efeito: t.efeito })),
+      abrirModal: (op) => this.abrirModal(op),
+      rodarAgora: aoRodar ?? (r => void this.rodarRotina(r, "manual")),
+      pedirPermissaoDeAviso: () => this.pedirPermissaoDeAviso(),
+    });
+  }
+
+  /** O atalho mostra apenas serviço, chave e modelo; a engrenagem abre a configuração completa. */
+  private abrirConfig(soServico = false): void {
     const servico = h(
       "select",
       { "aria-label": "Servi\u00E7o de IA" },
@@ -1116,13 +1142,15 @@ class App {
       h("option", { value: "" }, "Outro (digitar o endere\u00E7o)"),
     );
     const ajudaUrl = h("div", { class: "ajuda" });
-    const chave = h("input", { type: "password", placeholder: "sk-or-v1-...", value: this.config.chave, autocomplete: "off", autofocus: true, "aria-label": "Chave do servi\u00E7o" });
+    const chave = h("input", { id: "chave-do-servico", type: "password", placeholder: "sk-or-v1-...", value: this.config.chave, autocomplete: "off", autofocus: true, "aria-label": "Chave do servi\u00E7o" });
     const verChave = h("button", { class: "icone", title: "Mostrar a chave", "aria-label": "Mostrar a chave" }, icone("olho"));
     verChave.addEventListener("click", () => {
       const escondida = chave.type === "password";
       chave.type = escondida ? "text" : "password";
       verChave.replaceChildren(icone(escondida ? "olhoCorte" : "olho"));
-      verChave.setAttribute("title", escondida ? "Ocultar a chave" : "Mostrar a chave");
+      const rotulo = escondida ? "Ocultar a chave" : "Mostrar a chave";
+      verChave.title = rotulo;
+      verChave.setAttribute("aria-label", rotulo);
     });
     const modelo = h("select", { "aria-label": "Modelo" }, h("option", { value: this.config.modelo }, this.config.modelo));
     const modeloAux = h("select", { "aria-label": "Modelo das tarefas auxiliares" }, h("option", { value: "" }, "O mesmo da conversa"));
@@ -1517,23 +1545,7 @@ class App {
     );
 
     // ------------------------------------------------- rotinas
-    const rotinasUI = secaoRotinas({
-      rotinas: () => this.rotinas,
-      definir: async (lista) => {
-        this.rotinas = lista;
-        await guardarRotinas(lista);
-        await this.sincronizarAlarmes();
-        atualizarResumos();
-      },
-      skills: () => this.skills.map((s) => ({ id: s.id, nome: s.nome })),
-      escritasDisponiveis: () =>
-        [...TOOLS_SEI, ...toolsMotor()]
-          .filter((t) => t.efeito !== "leitura" && t.efeito !== "interna" && t.efeito !== "externo")
-          .map((t) => ({ nome: t.nome, efeito: t.efeito })),
-      abrirModal: (op) => this.abrirModal(op),
-      rodarAgora: (r) => void this.rodarRotina(r, "manual"),
-      pedirPermissaoDeAviso: () => this.pedirPermissaoDeAviso(),
-    });
+    const rotinasUI = this.secaoDeRotinas(() => atualizarResumos());
     const secaoRotinasEl = rotinasUI.elemento;
     const opcoesArquivo = this.opcoesArquivoUi();
     const arquivoUI = opcoesArquivo ? secaoArquivo(opcoesArquivo) : null;
@@ -1765,13 +1777,12 @@ class App {
     };
     let primeiroGrupo = true;
     const grupo = (titulo: string, resumo: HTMLElement, ...filhos: Array<Node | null>) => {
-      // Na primeira vez (sem chave), o grupo do serviço já abre: é o único
-      // passo obrigatório para o agente funcionar.
-      const abrir = obrigatorio && primeiroGrupo;
+      const primeiro = primeiroGrupo;
       primeiroGrupo = false;
+      if (soServico) return primeiro ? h("div", { class: "grupo-corpo" }, ...filhos) : null;
       return h(
         "details",
-        { class: "grupo", name: "configuracao", ...(abrir ? { open: true } : {}) },
+        { class: "grupo", name: "configuracao", ...(primeiro && !this.config.chave ? { open: true } : {}) },
         h("summary", {}, h("strong", {}, titulo), resumo),
         h("div", { class: "grupo-corpo" }, ...filhos),
       );
@@ -1849,20 +1860,19 @@ class App {
       atualizarResumos();
     };
 
-    const salvar = h("button", { class: "primario" }, obrigatorio ? "Salvar e come\u00E7ar" : "Salvar");
+    const salvar = h("button", { class: "primario" }, soServico ? "Salvar configuração" : "Salvar");
     const dlg = this.abrirModal({
-      titulo: "Configura\u00E7\u00E3o",
-      obrigatorio,
+      titulo: soServico ? "Chave e modelo" : "Configura\u00E7\u00E3o",
       corpo: [
         grupo(
           "Servi\u00E7o de IA",
           resumos.ia,
-          h("div", { class: "campo" }, h("label", {}, "Onde o agente pensa"), servico, ajudaServico),
+          h("div", { class: "campo" }, h("label", {}, "Serviço de IA"), servico, ajudaServico),
           campoUrl,
           h(
             "div",
             { class: "campo" },
-            h("label", {}, "Chave"),
+            h("label", { for: "chave-do-servico" }, "Chave de API"),
             h("div", { class: "com-botao" }, chave, verChave),
             h("div", { class: "ajuda" }, "Fica guardada s\u00F3 neste navegador; o SEI Pro n\u00E3o tem servidor e n\u00E3o v\u00EA a sua chave."),
           ),
@@ -1874,6 +1884,9 @@ class App {
             listaModelos,
             ajudaModelo,
             notaCompativel,
+          ),
+          h("details", { class: "ajustes-modelo", ...(!soServico ? { open: true } : {}) },
+            h("summary", {}, "Opções do modelo"),
             h(
               "div",
               { class: "campo-fino" },
@@ -1885,8 +1898,8 @@ class App {
                 "Quando o agente delega leituras pesadas, elas podem rodar num modelo mais barato (mini, flash, haiku). Precisa ser um modelo que saiba usar ferramentas.",
               ),
             ),
+            controleDoModelo,
           ),
-          controleDoModelo,
         ),
         grupo("O que o agente sabe", resumos.sabe, secaoSkills, secaoMemoria, campoInstrucoes),
         grupo(
@@ -1979,9 +1992,9 @@ class App {
           secaoRotinasEl,
         ),
         secaoArquivoEl ? grupo("Backup em arquivo", h("small", {}, "Opcional"), secaoArquivoEl) : null,
-        h("div", { class: "nota atencao rodape-modal" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
+        soServico ? null : h("div", { class: "nota atencao rodape-modal" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
       ],
-      acoes: [status, obrigatorio ? null : h("button", { onclick: () => dlg.close() }, "Cancelar"), salvar],
+      acoes: [status, h("button", { onclick: () => dlg.close() }, "Cancelar"), salvar],
     });
 
     dlg.addEventListener(
@@ -2009,6 +2022,7 @@ class App {
       const endereco = enderecoDoServico(svc, enderecoLivre);
       if (!k) return erro("Informe a chave.");
       if (comp && !/^https?:\/\//.test(endereco)) return erro("Informe o endereço do serviço.");
+      const id = consulta;
       if (consultando && promessaConsulta) {
         salvar.disabled = true;
         status.className = "status";
@@ -2017,6 +2031,7 @@ class App {
         salvar.disabled = false;
         if (!dlg.open) return;
       }
+      if (id !== consulta) return erro("Os dados do serviço mudaram. Confira os campos e salve novamente.");
       if (consultando) return erro("Aguarde a consulta dos modelos.");
       const m = modeloAtual;
       const aux = auxiliarAtual;
@@ -2052,6 +2067,7 @@ class App {
         if (v === null) {
           // Abre onde está o campo errado: o grupo e, dentro dele, o controle fino.
           controleDoModelo.closest("details.grupo")?.setAttribute("open", "");
+          controleDoModelo.closest("details.ajustes-modelo")?.setAttribute("open", "");
           controleDoModelo.open = true;
           controleDoModelo.scrollIntoView({ block: "center" });
           return;
@@ -2061,7 +2077,6 @@ class App {
       salvar.disabled = true;
       status.className = "status";
       status.textContent = "Conferindo...";
-      const id = consulta;
       if (!roteador && !(await autorizarEndereco(endereco))) return erro("O navegador não autorizou o acesso a esse serviço.");
       if (mudou && (roteador || !catalogo)) {
         try {
@@ -2069,7 +2084,7 @@ class App {
         } catch (e) { return erro((e as Error).message); }
       }
       if (id !== consulta || m !== modeloAtual || aux !== auxiliarAtual || !dlg.open) return erro("A seleção mudou. Confira os campos e salve novamente.");
-      await this.aplicarConfig({
+      const nova = {
         reais: emReais.checked,
         guardar: guardar.checked,
         dias: Number(dias.value),
@@ -2085,8 +2100,17 @@ class App {
         cache: usarCache.checked,
         memoria: usarMemoria.checked,
         modeloAuxiliar: aux,
-      });
+      };
+      try {
+        await this.aplicarConfig(soServico
+          ? { ...this.config, servico: svc, url: enderecoLivre, chave: k, modelo: m, modeloAuxiliar: aux, ajustes }
+          : nova);
+      } catch {
+        return erro("Não foi possível salvar neste navegador. Confira o armazenamento e tente novamente.");
+      }
       dlg.close();
+      this.elStatusConfig.textContent = `Configuração salva neste navegador. Modelo: ${m}.`;
+      this.elEntrada.focus();
     });
     preencher([], servico.value as Servico);
     ajustarServico();
@@ -2131,6 +2155,11 @@ class App {
    */
   private async rodarRotina(rotina: Rotina, motivo: "vencida" | "manual"): Promise<boolean> {
     if (this.rotinaEmCurso) return false;
+    if (!this.config.chave) {
+      if (motivo === "manual") this.abrirModal({ titulo: "Configurar a IA",
+        corpo: ["Salve a chave de API e escolha o modelo em Serviço de IA antes de executar a rotina."], acoes: [] });
+      return false;
+    }
     const emReais = (d: number) => d * (this.cambio?.valor ?? 5.5);
     const veredito = cabeMaisUma(this.config.limites, emReais(this.uso.custo), await gastoDeHoje());
     if (!veredito.permite) {
@@ -2791,8 +2820,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
 
   /** Salva a configuração e refaz o motor mantendo a conversa e os pseudônimos. */
   private async aplicarConfig(nova: Config): Promise<void> {
+    await chrome.storage.local.set({ [CHAVE_CONFIG]: nova });
     this.config = nova;
-    await chrome.storage.local.set({ [CHAVE_CONFIG]: this.config });
     // A configuração acompanha a conta do navegador; a chave do serviço, não.
     void espelharConfig(this.config);
     this.refazerMotor();
@@ -2863,6 +2892,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         ...toolsBaixar({ salvar: (a) => salvarNoDisco(a), registrar: async (b) => void (this.baixados = await registrarBaixado(b)) }),
       ]),
       ui: this.interfaceMotor(),
+      conexaoSei: () => this.ponte.atual()?.porta,
       privacidade: this.privacidade,
       sei: (op, args, sinal) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal)),
       sistema: (tela, nonce) => promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), linhasDeConectores(this.conectores), nonce),
@@ -2891,10 +2921,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       this.abrirConfig(true);
       return;
     }
+    const conversa = this.idConversa;
     this.elEntrada.value = "";
     this.elEntrada.style.height = "auto";
     const emReais = (d: number) => d * (this.cambio?.valor ?? 5.5);
     const veredito = cabeMaisUma(this.config.limites, emReais(this.uso.custo), await gastoDeHoje());
+    if (this.idConversa !== conversa) return;
     if (!veredito.permite) {
       this.adicionar({ tipo: "aviso", texto: veredito.motivo });
       return;
@@ -2929,15 +2961,21 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       this.pensar(true);
       await promessa;
     } catch (e) {
-      this.adicionar({ tipo: "erro", texto: (e as Error).message, diagnostico: await this.diagnosticoDoErro((e as Error).message, e) });
+      if (this.idConversa === conversa) {
+        const texto = (e as Error).message;
+        const diagnostico = await this.diagnosticoDoErro(texto, e);
+        if (this.idConversa === conversa) this.adicionar({ tipo: "erro", texto, diagnostico });
+      }
     } finally {
-      this.pensar(false);
-      this.carimbarRodada(Date.now() - comecou);
-      this.estadoEnvio();
-      // O teto do dia conta o que ESTA rodada custou, já em reais.
-      const gasto = this.uso.custo - custoAntes;
-      if (gasto > 0) await somarGastoDoDia(emReais(gasto));
-      await this.salvarSessao();
+      if (this.idConversa === conversa) {
+        this.pensar(false);
+        this.carimbarRodada(Date.now() - comecou);
+        this.estadoEnvio();
+        // O teto do dia conta o que ESTA rodada custou, já em reais.
+        const gasto = this.uso.custo - custoAntes;
+        if (gasto > 0) await somarGastoDoDia(emReais(gasto));
+        if (this.idConversa === conversa) await this.salvarSessao();
+      }
     }
   }
 
@@ -2957,8 +2995,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   private async novaConversa(): Promise<void> {
     this.motor?.parar();
     this.pensar(false);
-    this.motor = this.criarMotor();
     this.idConversa = crypto.randomUUID();
+    this.motor = this.criarMotor();
     this.arquivada = null;
     this.transcricao = [];
     this.contador.recomecar();
@@ -3039,7 +3077,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       if (item.ms) rodape.append(carimboDeTempo(item.ms));
       return el;
     }
-    if (item.tipo === "aviso" || item.tipo === "decisao") return h("div", { class: "msg aviso" }, icone("alerta", 14), h("span", {}, item.texto));
+    if (item.tipo === "aviso" || item.tipo === "decisao") return h("div", { class: "msg aviso" }, icone(item.confirmado ? "check" : "alerta", 14), h("span", { class: "texto-decisao" }, item.texto));
     if (item.tipo === "erro") return cartaoDeErro(item.texto, item.diagnostico);
     return h("div", { class: "msg usuario" }, item.texto);
   }
@@ -3073,28 +3111,50 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     else requestAnimationFrame(() => (this.elConversa.scrollTop = 0));
   }
 
-  /** Tela de início: o que o agente faz, sugestões de pedido e o aviso de privacidade. */
+  private botoesDeTarefa(role?: "menuitem"): HTMLButtonElement[] {
+    return (Object.keys(TAREFAS_GUIADAS) as Array<keyof typeof TAREFAS_GUIADAS>).map(id => {
+      const tarefa = TAREFAS_GUIADAS[id];
+      const abrir = () => {
+        this.elMenu.hidden = true;
+        prepararTarefa(id, this.tela, op => this.abrirModal(op), pedido => {
+          this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
+          this.elEntrada.dispatchEvent(new Event("input"));
+          this.elEntrada.focus();
+        });
+      };
+      return role
+        ? h("button", { role, disabled: Boolean(this.arquivada), onclick: abrir }, tarefa.titulo)
+        : h("button", { class: "sugestao", onclick: abrir },
+            h("span", {}, h("b", {}, tarefa.titulo), h("small", {}, tarefa.ajuda)));
+    });
+  }
+
   private boasVindas(): HTMLElement {
+    const rotinas = () => {
+      const painel = this.secaoDeRotinas(undefined, rotina => {
+        if (!this.config.chave) {
+          this.abrirConfig(true);
+          return;
+        }
+        dialogo.close();
+        void this.rodarRotina(rotina, "manual");
+      });
+      const dialogo = this.abrirModal({ titulo: "Tarefas agendadas", corpo: [painel.elemento], acoes: [] });
+    };
     return h(
-      "div",
-      { class: "vazio" },
-      marca(52),
-      h("h2", {}, "O que fa\u00E7o no SEI por voc\u00EA?"),
-      h("p", {}, "Consulto processos e documentos, altero sigilo em lote, crio e escrevo documentos, marco, anoto e atribuo processos."),
-      this.config.chave
-        ? h(
-            "div",
-            { class: "sugestoes" },
-            ...sugestoesPara(this.tela).map((a) =>
-              h(
-                "button",
-                { class: "sugestao", onclick: () => void this.enviar(a.prompt) },
-                h("span", { class: "badge" }, icone("faisca", 14)),
-                h("span", {}, h("b", {}, a.rotulo), h("small", {}, a.descricao)),
-              ),
-            ),
-          )
-        : h("button", { class: "primario", onclick: () => this.abrirConfig(true) }, "Configurar a chave do OpenRouter"),
+      "div", { class: "vazio" },
+      h("h2", {}, "O que você precisa fazer?"),
+      h("div", { class: "entrada-config" },
+        h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
+          this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
+        this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " · ", this.config.modelo) : null),
+      h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
+        h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
+      this.config.chave ? h("details", { class: "pedidos-contextuais" },
+        h("summary", {}, "Sugestões para a tela atual"),
+        h("div", { class: "sugestoes" }, ...sugestoesPara(this.tela).map(a =>
+          h("button", { class: "sugestao", onclick: () => void this.enviar(a.prompt) },
+            h("span", {}, h("b", {}, a.rotulo), h("small", {}, a.descricao)))))) : null,
       h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, PRIVACIDADE_CURTA)),
       h("div", { class: "nota atencao" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
     );
@@ -3112,6 +3172,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   // ------------------------------------------------------------- interface do motor
 
   private interfaceMotor(): InterfaceMotor {
+    const conversa = this.idConversa;
     // Cada motor principal é uma fonte nova: recriá-lo não apaga o que o anterior gastou.
     const fonte = this.contador.fonte();
     return {
@@ -3122,6 +3183,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         this.adicionar({ tipo: "aviso", texto: textoDaIntegridade(documento, achados) });
       },
       texto: (delta) => {
+        if (this.idConversa !== conversa) return;
         if (!this.bolhaAtual) {
           this.pensar(false);
           const el = h("div", { class: "msg agente" });
@@ -3144,10 +3206,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         }
       },
       fimDaResposta: () => {
+        if (this.idConversa !== conversa) return;
         this.fecharBolha();
         if (this.motor?.ocupado) this.pensar(true);
-        this.aoFimDoPlano?.();
-        this.aoFimDoPlano = null;
       },
       toolIniciada: (id, nome, rotulo) => {
         this.fecharBolha();
@@ -3157,7 +3218,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       toolTerminada: (id, ok, resumo) => {
         const t = this.toolsEl.get(id);
         if (!t) return;
-        Object.assign(t.item, { estado: ok ? "ok" : "falha", detalhe: ok ? undefined : resumo });
+        Object.assign(t.item, { estado: ok ? "ok" : "falha", detalhe: resumo || undefined });
         t.el.replaceWith(this.desenharItem(t.item));
         this.toolsEl.delete(id);
       },
@@ -3170,14 +3231,14 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         // botão de desfazer nasce junto com a linha da ação.
         if (t) t.item.acao = id;
       },
-      aprovarPlano: (p) => {
+      aprovarPlano: (p, sinal) => {
         const curso = this.rotinaEmCurso;
         // Rotina que aprova sozinha decide aqui, pelas cercas de avaliarPassos.
         // Alcance "aprovar" NÃO entra: o cartão é justamente o que ela quer.
         if (curso && curso.rotina.alcance !== "aprovar") {
           const veredito = avaliarPassos(
             curso.rotina,
-            p.passos.map((passo) => ({ tool: passo.tool, efeito: passo.efeito })),
+            acoesDoPlano(p.passos).map((passo) => ({ tool: passo.tool, efeito: passo.efeito })),
           );
           if (!veredito.aprovado) {
             this.adicionar({ tipo: "aviso", texto: `Rotina "${curso.rotina.nome}": ${veredito.motivo}` });
@@ -3190,7 +3251,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           });
           return Promise.resolve({ aprovado: true });
         }
-        return this.cartaoPlano(p);
+        return this.cartaoPlano(p, sinal);
       },
       progressoPlano: () => undefined,
       consentir: (tipo, detalhe) => this.cartaoConsentimento(tipo, detalhe),
@@ -3205,7 +3266,11 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         fonte(u);
         this.mostrarUso();
       },
-      aviso: (t) => (this.fecharBolha(), void this.adicionar({ tipo: "aviso", texto: t })),
+      aviso: (texto) => {
+        if (this.idConversa !== conversa) return;
+        this.fecharBolha();
+        this.adicionar({ tipo: "aviso", texto });
+      },
     };
   }
 
@@ -3223,15 +3288,17 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   }
 
   /** Fecha as ações de um cartão decidido, deixando no lugar o que foi decidido. */
-  private encerrarCartao(cartao: HTMLElement, seletor: string, texto: string, sim: boolean): HTMLElement {
+  private encerrarCartao(cartao: HTMLElement, seletor: string, texto: string, sim: boolean) {
     this.pensar(Boolean(this.motor?.ocupado));
     const aviso = h("div", { class: "decidido" }, icone(sim ? "check" : "fechar", 14), h("span", {}, texto));
     cartao.querySelector(seletor)?.replaceWith(aviso);
-    this.transcricao.push({ tipo: "decisao", texto });
-    return aviso;
+    const item = { tipo: "decisao" as const, texto, confirmado: sim };
+    this.transcricao.push(item);
+    return { aviso, item };
   }
 
-  private cartaoPlano(p: PlanoPrevisto): Promise<DecisaoPlano> {
+  private cartaoPlano(p: PlanoPrevisto, sinal: AbortSignal): Promise<DecisaoPlano> {
+    if (sinal.aborted) return Promise.resolve({ aprovado: false, motivo: "Pedido cancelado antes da aprovação." });
     this.fecharBolha();
     this.pensar(false);
     return new Promise((resolver) => {
@@ -3308,6 +3375,8 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
             { class: "passo" },
             h("div", { class: "titulo" }, `${p.passos.length > 1 ? `${i + 1}. ` : ""}${passo.rotulo}`, passo.efeito === "irreversivel" ? h("span", { class: "selo irrev" }, "irrevers\u00EDvel") : null),
             passo.dependente ? h("div", { class: "mais" }, "Depende do resultado do passo anterior; a pr\u00E9via exata sai na execu\u00E7\u00E3o.") : null,
+            passo.dependente && Array.isArray(passo.args.documentos) ? h("div", { class: "mais" }, `Documentos: ${passo.args.documentos.join(", ")}`) : null,
+            passo.dependente && Array.isArray(passo.args.unidades_previstas) ? h("div", { class: "mais" }, `Disponibilizar para ${passo.args.unidades_previstas.join(", ")}`) : null,
             linhas.length ? h("table", { class: "previa" }, ...linhas) : null,
             passo.previa.length > 15 ? h("div", { class: "mais" }, `e mais ${passo.previa.length - 15} item(ns).`) : null,
           );
@@ -3326,15 +3395,40 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         motivo,
         h("div", { class: "acoes" }, aprovar, recusar),
       );
+      let decidido = false;
       const decidir = (d: DecisaoPlano, texto: string) => {
-        const aviso = this.encerrarCartao(cartao, ".acoes", texto, Boolean(d.aprovado));
-        this.aoFimDoPlano = () => d.aprovado && aviso.replaceChildren(icone("check", 14), h("span", {}, "Aprovado e executado."));
+        if (decidido) return;
+        decidido = true;
+        sinal.removeEventListener("abort", cancelar);
+        senha.value = "";
+        const { aviso, item } = this.encerrarCartao(cartao, ".acoes", texto, false);
+        aviso.setAttribute("role", "status");
+        if (d.aprovado) {
+          d.aoConcluir = async etapas => {
+            if (!this.transcricao.includes(item)) return;
+            const recibo = reciboDoPlano(etapas);
+            item.texto = "Plano aprovado.";
+            item.confirmado = true;
+            aviso.replaceChildren(icone("check", 14), h("span", {}, item.texto));
+            const retomar = !recibo.completo && p.passos.some(passo => passo.documentosLote);
+            const texto = retomar ? recibo.texto + "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : recibo.texto;
+            const resultado: Item = { tipo: "decisao", texto, confirmado: recibo.completo };
+            const salvo = await this.salvarSessao([...this.transcricao, resultado]);
+            if (!this.transcricao.includes(item)) return;
+            this.adicionar(resultado);
+            if (!salvo) this.adicionar({ tipo: "aviso", texto: "O navegador não conseguiu guardar este resultado para a próxima abertura do painel." });
+          };
+        }
         motivo.hidden = true;
         resolver(d);
       };
+      const cancelar = () => decidir(
+        { aprovado: false, motivo: "Pedido cancelado antes da aprovação." },
+        "Pedido cancelado. Nenhuma alteração foi iniciada.",
+      );
+      sinal.addEventListener("abort", cancelar, { once: true });
       aprovar.addEventListener("click", () => {
         const credencial = assinatura ? { cargo: selCargo.value, senha: senha.value } : undefined;
-        senha.value = "";
         if (credencial) void chrome.storage.local.set({ agenteIA_cargo: credencial.cargo });
         decidir({ aprovado: true, assinatura: credencial }, "Aprovado. Executando...");
       });
@@ -3531,9 +3625,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
    * Grava a transcrição no histórico do navegador. Só ela: o histórico do
    * modelo e o mapa de pseudônimos ficam na sessão, que morre com o navegador.
    */
-  private async guardarConversa(): Promise<void> {
-    if (!this.config.guardar || this.arquivada || !this.transcricao.length) return;
-    const primeira = this.transcricao.find((i) => i.tipo === "usuario");
+  private async guardarConversa(itens: Item[]): Promise<void> {
+    if (!this.config.guardar || this.arquivada || !itens.length) return;
+    const primeira = itens.find((i) => i.tipo === "usuario");
     const titulo = primeira && "texto" in primeira ? primeira.texto.replace(/\s+/g, " ").slice(0, 70) : "Conversa";
     await historico
       .salvar({
@@ -3545,27 +3639,40 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         modelos: this.contador.modelos,
         // A cotação do dia da conversa: a lista mostra em reais o que se pagou então.
         ...(this.config.reais && this.cambio ? { cotacao: this.cambio.valor } : {}),
-        mensagens: this.transcricao.filter((i) => i.tipo === "usuario" || i.tipo === "agente").length,
-        itens: this.transcricao,
+        mensagens: itens.filter((i) => i.tipo === "usuario" || i.tipo === "agente").length,
+        itens,
       })
       .then(() => this.agendarArquivo())
       .catch(() => undefined);
   }
 
-  private async salvarSessao(): Promise<void> {
-    await this.guardarConversa();
-    if (!this.motor) return;
-    const dados = { historico: this.motor.mensagens(), transcricao: this.transcricao, uso: this.uso, modelos: this.contador.modelos, pseudonimos: this.privacidade.exportar(), tarefas: this.tarefas };
-    // storage.session não existe em navegadores antigos (Firefox < 115): a conversa só não sobrevive à recarga.
-    await chrome.storage.session?.set({ [CHAVE_SESSAO]: dados }).catch(() => undefined);
+  private async salvarSessao(itens: Item[] = this.transcricao): Promise<boolean> {
+    const transcricao = [...itens];
+    const historicoLocal = this.guardarConversa(transcricao);
+    const dados = this.motor ? {
+      idConversa: this.idConversa,
+      historico: this.motor.mensagens(),
+      transcricao,
+      uso: this.uso,
+      modelos: this.contador.modelos,
+      pseudonimos: this.privacidade.exportar(),
+      tarefas: this.tarefas,
+    } : null;
+    // Inicie a gravação da sessão na mesma conversa, sem aguardar o histórico.
+    const gravacao = dados && chrome.storage.session
+      ? chrome.storage.session.set({ [CHAVE_SESSAO]: dados }).then(() => true, () => false)
+      : Promise.resolve(false);
+    const [gravou] = await Promise.all([gravacao, historicoLocal]);
+    return gravou;
   }
 
   private async restaurarSessao(): Promise<void> {
     const bruto: Record<string, unknown> = (await chrome.storage.session?.get(CHAVE_SESSAO).catch(() => ({}))) ?? {};
     const d = bruto[CHAVE_SESSAO] as
-      | { historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
+      | { idConversa?: string; historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
       | undefined;
     if (!d || !this.motor || this.transcricao.length) return;
+    if (typeof d.idConversa === "string") this.idConversa = d.idConversa;
     this.motor = this.criarMotor(Pseudonimos.importar(d.pseudonimos, { nomes: this.config.nomes, cnpj: this.config.cnpj }));
     this.motor.restaurar(d.historico);
     this.transcricao = d.transcricao.map((i) => (i.tipo === "tool" && i.estado === "rodando" ? { ...i, estado: "falha", detalhe: "interrompido" } : i));

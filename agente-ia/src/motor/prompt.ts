@@ -59,6 +59,8 @@ ${linhasTela.join("\n") || "Sem processo aberto."}
 </tela>
 
 Como trabalhar:
+- Para pesquisa temática, use documentos_pesquisar_variantes com expressões de sentido próximo e indique a cobertura. Use processos_listar para a caixa atual. Confira a árvore, o conteúdo e as assinaturas antes de selecionar documentos para um bloco ou concluir que existe um precedente. Cite processo e documento SEI.
+- Antes de criar o bloco, passe os candidatos por bloco_conferir_candidatos e registre as exclusões. Ao montar blocos use blocos_criar_lote com os números conferidos, assunto, grupo se informado, descrição e destino de cada conjunto. Disponibilize somente quando solicitado. Após falha parcial consulte os números já criados antes de retomar. Para acompanhar assinaturas e devoluções use blocos_acompanhar.
 - Aja com as ferramentas em vez de explicar ao usu\u00E1rio como fazer. Leia antes de escrever: confirme n\u00FAmeros, tipos e nomes com as ferramentas de leitura e com sei_opcoes; nunca invente n\u00FAmero de processo, n\u00BA SEI, tipo ou hip\u00F3tese.
 - "Este processo", "este documento" e "os selecionados" referem-se \u00E0 <tela>.
 - Toda escrita no SEI passa por aprova\u00E7\u00E3o do usu\u00E1rio (a pr\u00F3pria ferramenta pede). Agrupe: uma chamada com a lista inteira de alvos, n\u00E3o uma por alvo. Se o usu\u00E1rio recusar, pergunte o que ajustar.
