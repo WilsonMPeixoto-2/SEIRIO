@@ -136,38 +136,103 @@ async function abrirLista(sei: Sei, tipo: TipoBloco, sinal?: AbortSignal): Promi
   return { pagina, blocos: lerBlocos(pagina, tipo) };
 }
 
+interface ResultadoLista {
+  paginaInicial: Pagina;
+  pagina: Pagina;
+  blocos: Bloco[];
+  achado?: Bloco;
+  todosEstadosVisiveis: boolean;
+  restaurar: () => Promise<void>;
+}
+
 /**
- * A mesma tela com TODOS os estados marcados — sem isso, bloco concluído
- * simplesmente não aparece (o filtro do SEI vem sem "Concluído") e reabrir ou
- * excluir um bloco concluído viraria "bloco não encontrado".
+ * Percorre todas as páginas de `#frmBlocoLista` a partir da página 0, opcionalmente
+ * marcando todos os estados (para incluir blocos concluídos que o filtro padrão
+ * esconde) e parando cedo quando `pararQuando` encontra o bloco buscado.
  *
- * O filtro fica guardado na sessão do SEI, então o que foi marcado aqui é
- * devolvido ao estado anterior antes de sair.
+ * O SEI guarda página e filtro na sessão: `restaurar()` devolve o formulário
+ * inicial sempre que filtro ou página forem alterados.
  */
-async function abrirListaCompleta(
+async function percorrerLista(
   sei: Sei,
   tipo: TipoBloco,
-  sinal?: AbortSignal,
-): Promise<{ pagina: Pagina; blocos: Bloco[]; restaurar: () => Promise<void> }> {
-  const inicial = await abrirLista(sei, tipo, sinal);
-  const marcadas = ESTADOS_FILTRO.filter((c) => inicial.pagina.doc.querySelector(`#${c}`)?.hasAttribute("checked"));
-  const faltando = ESTADOS_FILTRO.filter((c) => !marcadas.includes(c) && inicial.pagina.doc.querySelector(`#${c}`));
-  if (!faltando.length) return { ...inicial, restaurar: async () => {} };
+  op: { todosEstados?: boolean; pararQuando?: (b: Bloco) => boolean; sinal?: AbortSignal } = {},
+): Promise<ResultadoLista> {
+  const inicial = (await abrirLista(sei, tipo, op.sinal)).pagina;
+  const marcadas = ESTADOS_FILTRO.filter((c) => inicial.doc.querySelector(`#${c}`)?.hasAttribute("checked"));
+  const faltando = ESTADOS_FILTRO.filter((c) => !marcadas.includes(c) && inicial.doc.querySelector(`#${c}`));
+  const precisaFiltro = Boolean(op.todosEstados && faltando.length);
+  const temForm = Boolean(inicial.doc.querySelector("#frmBlocoLista"));
+  const formInicial = temForm ? Formulario.de(inicial, "#frmBlocoLista", sei.http) : null;
+  const temCampoPagina = Boolean(formInicial?.tem("hdnInfraPaginaAtual"));
+  const paginaOrigem = temCampoPagina ? (formInicial!.valor("hdnInfraPaginaAtual") ?? "0") : "0";
 
-  const filtro = (ligadas: string[]) =>
-    Formulario.de(inicial.pagina, "#frmBlocoLista", sei.http).definir({
-      ...Object.fromEntries(ESTADOS_FILTRO.map((c) => [c, ligadas.includes(c) ? "on" : null])),
-      hdnInfraItemId: "",
-      hdnInfraItensSelecionados: "",
-    });
-  const pagina = await filtro(ESTADOS_FILTRO).enviar({ sinal, botao: "sbmPesquisar", aceitarValidacao: true });
-  return {
-    pagina,
-    blocos: lerBlocos(pagina, tipo),
-    restaurar: async () => {
-      await filtro(marcadas).enviar({ sinal, botao: "sbmPesquisar", aceitarValidacao: true });
-    },
+  let mudouFiltro = false;
+  let paginaAtual = paginaOrigem;
+  let restaurado = false;
+  const restaurar = async () => {
+    if (restaurado || (!mudouFiltro && paginaAtual === paginaOrigem)) return;
+    restaurado = true;
+    try {
+      await Formulario.de(inicial, "#frmBlocoLista", sei.http)
+        .definir({ hdnInfraItemId: "", hdnInfraItensSelecionados: "" })
+        .enviar({ ...(mudouFiltro ? { botao: "sbmPesquisar" } : {}), aceitarValidacao: true });
+    } catch {
+      /* Uma falha de limpeza não substitui sucesso confirmado nem o erro original. */
+    }
   };
+
+  try {
+    let pagina = inicial;
+    if (precisaFiltro) {
+      mudouFiltro = true;
+      paginaAtual = "0";
+      pagina = await Formulario.de(inicial, "#frmBlocoLista", sei.http)
+        .definir({
+          ...Object.fromEntries(ESTADOS_FILTRO.map((c) => [c, "on"])),
+          ...(temCampoPagina ? { hdnInfraPaginaAtual: "0" } : {}),
+          hdnInfraItemId: "",
+          hdnInfraItensSelecionados: "",
+        })
+        .enviar({ sinal: op.sinal, botao: "sbmPesquisar", aceitarValidacao: true });
+    } else if (paginaOrigem !== "0") {
+      paginaAtual = "0";
+      pagina = await Formulario.de(inicial, "#frmBlocoLista", sei.http)
+        .definir({ hdnInfraPaginaAtual: "0", hdnInfraItemId: "", hdnInfraItensSelecionados: "" })
+        .enviar({ sinal: op.sinal, aceitarValidacao: true });
+    }
+
+    const blocos: Bloco[] = [];
+    const vistos = new Set<string>();
+    const chave = (b: Bloco) => b.id ?? b.numero;
+    const todosEstadosVisiveis = !faltando.length || precisaFiltro;
+    for (let n = 0; ; n++) {
+      const daPagina = lerBlocos(pagina, tipo);
+      const novos = daPagina.filter((b) => !vistos.has(chave(b)));
+      if (n > 0 && (!daPagina.length || !novos.length)) {
+        throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI não confirmou a próxima página da listagem de blocos.");
+      }
+      for (const b of novos) {
+        vistos.add(chave(b));
+        blocos.push(b);
+      }
+      const achado = op.pararQuando ? daPagina.find(op.pararQuando) : undefined;
+      if (achado) return { paginaInicial: inicial, pagina, blocos, achado, todosEstadosVisiveis, restaurar };
+      if (!/infraAcaoPaginar\(\s*['"]\+['"]/.test(pagina.html)) break;
+      const form = Formulario.de(pagina, "#frmBlocoLista", sei.http);
+      if (n >= 199 || !form.tem("hdnInfraPaginaAtual")) {
+        throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "Não foi possível consultar todas as páginas de blocos.");
+      }
+      paginaAtual = String(n + 1);
+      pagina = await form
+        .definir({ hdnInfraPaginaAtual: paginaAtual, hdnInfraItemId: "", hdnInfraItensSelecionados: "" })
+        .enviar({ sinal: op.sinal, aceitarValidacao: true });
+    }
+    return { paginaInicial: inicial, pagina, blocos, todosEstadosVisiveis, restaurar };
+  } catch (erro) {
+    await restaurar();
+    throw erro;
+  }
 }
 
 export async function listarBlocos(
@@ -175,14 +240,9 @@ export async function listarBlocos(
   tipo: TipoBloco = "assinatura",
   o: { filtro?: string; concluidos?: boolean; sinal?: AbortSignal } = {},
 ): Promise<Bloco[]> {
-  let todos: Bloco[];
-  if (o.concluidos) {
-    const completa = await abrirListaCompleta(sei, tipo, o.sinal);
-    todos = completa.blocos;
-    await completa.restaurar();
-  } else {
-    todos = (await abrirLista(sei, tipo, o.sinal)).blocos;
-  }
+  const lista = await percorrerLista(sei, tipo, { todosEstados: Boolean(o.concluidos), sinal: o.sinal });
+  await lista.restaurar();
+  const todos = lista.blocos;
   if (!o.filtro) return todos;
   const f = o.filtro.toLowerCase();
   return todos.filter((b) => [b.numero, b.descricao, b.estado, b.grupo].join(" ").toLowerCase().includes(f));
@@ -319,22 +379,49 @@ export async function retornarBlocoParaInclusao(
   });
 }
 
-/** Um bloco pelo número, procurando nos dois tipos quando não se sabe qual é. */
-export async function acharBloco(sei: Sei, numero: string, tipo?: TipoBloco, op?: OpcoesHttp): Promise<Bloco> {
+async function localizarBlocoNaLista(
+  sei: Sei,
+  numero: string,
+  tipo?: TipoBloco,
+  sinal?: AbortSignal,
+): Promise<{ pagina: Pagina; bloco: Bloco; restaurar: () => Promise<void> }> {
   const alvo = String(numero).trim();
   const tipos = tipo ? [tipo] : (["assinatura", "interno"] as TipoBloco[]);
+  const pendentesCompleto: TipoBloco[] = [];
   for (const t of tipos) {
-    const achado = (await listarBlocos(sei, t, { sinal: op?.sinal })).find((b) => b.numero === alvo);
-    if (achado) return achado;
+    const busca = await percorrerLista(sei, t, { pararQuando: (b) => b.numero === alvo, sinal });
+    if (busca.achado) return { pagina: busca.pagina, bloco: busca.achado, restaurar: busca.restaurar };
+    await busca.restaurar();
+    if (!busca.todosEstadosVisiveis) pendentesCompleto.push(t);
   }
   // Não estava na lista do dia a dia: pode ser um bloco concluído, que o filtro esconde.
-  for (const t of tipos) {
-    const completa = await abrirListaCompleta(sei, t, op?.sinal);
-    const achado = completa.blocos.find((b) => b.numero === alvo);
+  for (const t of pendentesCompleto) {
+    const completa = await percorrerLista(sei, t, { todosEstados: true, pararQuando: (b) => b.numero === alvo, sinal });
+    if (completa.achado) return { pagina: completa.pagina, bloco: completa.achado, restaurar: completa.restaurar };
     await completa.restaurar();
-    if (achado) return achado;
   }
   throw new ErroSei("SEI_NAO_ENCONTRADO", `A unidade não tem o bloco ${numero} na lista de blocos${tipo ? ` de ${tipo}` : ""}.`);
+}
+
+/** Um bloco pelo número, procurando nos dois tipos quando não se sabe qual é. */
+export async function acharBloco(sei: Sei, numero: string, tipo?: TipoBloco, op?: OpcoesHttp): Promise<Bloco> {
+  const achado = await localizarBlocoNaLista(sei, numero, tipo, op?.sinal);
+  await achado.restaurar();
+  return achado.bloco;
+}
+
+async function abrirTelaDoBloco(
+  sei: Sei,
+  bloco: Bloco,
+  sinal?: AbortSignal,
+): Promise<{ bloco: Bloco; pagina: Pagina; linhas: Array<{ campo: string; item: string; acoes: string; dados: ItemDoBloco }> }> {
+  if (!bloco.link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI n\u00E3o oferece abrir o bloco ${bloco.numero}.`);
+  const pagina = await sei.http.obter(bloco.link, { sinal, aceitarValidacao: true });
+  if (parametros(pagina.url).get("acao") !== "rel_bloco_protocolo_listar") {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", `A tela do bloco ${bloco.numero} n\u00E3o veio como esperado.`);
+  }
+  const linhas = lerItensDoBloco(pagina, bloco.tipo);
+  return { bloco, pagina, linhas };
 }
 
 /** A tela do bloco com o valor do checkbox de cada linha (`idDocumento-idBloco`), que a assinatura em lote exige. */
@@ -344,13 +431,7 @@ async function abrirBloco(
   o: { tipo?: TipoBloco; sinal?: AbortSignal },
 ): Promise<{ bloco: Bloco; pagina: Pagina; linhas: Array<{ campo: string; item: string; acoes: string; dados: ItemDoBloco }> }> {
   const bloco = await acharBloco(sei, numero, o.tipo, { sinal: o.sinal });
-  if (!bloco.link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `O SEI n\u00E3o oferece abrir o bloco ${numero}.`);
-  const pagina = await sei.http.obter(bloco.link, { sinal: o.sinal, aceitarValidacao: true });
-  if (parametros(pagina.url).get("acao") !== "rel_bloco_protocolo_listar") {
-    throw new ErroSei("SEI_RESPOSTA_INESPERADA", `A tela do bloco ${numero} n\u00E3o veio como esperado.`);
-  }
-  const linhas = lerItensDoBloco(pagina, bloco.tipo);
-  return { bloco, pagina, linhas };
+  return abrirTelaDoBloco(sei, bloco, o.sinal);
 }
 
 function lerItensDoBloco(pagina: Pagina, tipo: TipoBloco) {
@@ -390,25 +471,34 @@ function lerItensDoBloco(pagina: Pagina, tipo: TipoBloco) {
   return linhas;
 }
 
-/** Conteúdo de um bloco, na ordem da tela: documentos (assinatura) ou processos (interno). */
-export async function conteudoDoBloco(
+async function lerConteudoDeBloco(
   sei: Sei,
-  numero: string,
-  o: { tipo?: TipoBloco; sinal?: AbortSignal } = {},
+  bloco: Bloco,
+  sinal?: AbortSignal,
 ): Promise<{ bloco: Bloco; itens: ItemDoBloco[] }> {
-  const primeira = await abrirBloco(sei, numero, o);
+  const primeira = await abrirTelaDoBloco(sei, bloco, sinal);
   const itens = primeira.linhas.map(l => l.dados);
   let pagina = primeira.pagina;
   const vistos = new Set(primeira.linhas.map(l => l.item));
   for (let n = 0; /infraAcaoPaginar\(\s*['"]\+['"]/.test(pagina.html); n++) {
     const form = Formulario.de(pagina, "#frmRelBlocoProtocoloLista", sei.http);
     if (n >= 199 || !form.tem("hdnInfraPaginaAtual")) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Paginação do conteúdo não confirmada.");
-    pagina = await form.definir({ hdnInfraPaginaAtual: String(n + 1), hdnInfraItensSelecionados: "", hdnInfraItemId: "" }).enviar({ sinal: o.sinal });
+    pagina = await form.definir({ hdnInfraPaginaAtual: String(n + 1), hdnInfraItensSelecionados: "", hdnInfraItemId: "" }).enviar({ sinal });
     const linhas = lerItensDoBloco(pagina, primeira.bloco.tipo);
     if (!linhas.length || linhas.some(l => vistos.has(l.item))) throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O SEI não confirmou a próxima página do bloco.");
     for (const l of linhas) { vistos.add(l.item); itens.push(l.dados); }
   }
   return { bloco: primeira.bloco, itens };
+}
+
+/** Conteúdo de um bloco, na ordem da tela: documentos (assinatura) ou processos (interno). */
+export async function conteudoDoBloco(
+  sei: Sei,
+  numero: string,
+  o: { tipo?: TipoBloco; sinal?: AbortSignal } = {},
+): Promise<{ bloco: Bloco; itens: ItemDoBloco[] }> {
+  const bloco = await acharBloco(sei, numero, o.tipo, { sinal: o.sinal });
+  return lerConteudoDeBloco(sei, bloco, o.sinal);
 }
 
 /**
@@ -730,23 +820,12 @@ export async function mudarBloco(
   const regra = ACOES[acao];
   if (!regra) throw new ErroSei("ARGUMENTO_INVALIDO", `A\u00E7\u00E3o de bloco desconhecida: ${acao}.`);
   const alvo = String(numero).trim();
-  const tipo = (await acharBloco(sei, alvo, undefined, { sinal: op.sinal })).tipo;
 
-  // A tela que traz o bloco é a que traz o link assinado da ação: um bloco
-  // concluído só aparece (e só oferece "Reabrir") na lista com todos os estados.
-  const achar = async () => {
-    const normal = await abrirLista(sei, tipo, op.sinal);
-    const nela = normal.blocos.find((b) => b.numero === alvo);
-    if (nela) return { pagina: normal.pagina, bloco: nela, restaurar: async () => {} };
-    const completa = await abrirListaCompleta(sei, tipo, op.sinal);
-    const nessa = completa.blocos.find((b) => b.numero === alvo);
-    return { pagina: completa.pagina, bloco: nessa, restaurar: completa.restaurar };
-  };
-  const { pagina, bloco, restaurar } = await achar();
-  if (!bloco) {
-    await restaurar();
-    throw new ErroSei("SEI_NAO_ENCONTRADO", `A unidade n\u00E3o tem o bloco ${alvo} na lista de blocos.`);
-  }
+  // A página exata que traz o bloco é a que traz o link assinado da ação: um
+  // bloco concluído só aparece (e só oferece "Reabrir") na lista com todos os
+  // estados, e em unidades com múltiplas páginas pode estar além da página 1.
+  const { pagina, bloco, restaurar } = await localizarBlocoNaLista(sei, alvo, undefined, op.sinal);
+  const tipo = bloco.tipo;
 
   const base: ResultadoEscrita = {
     alvo: `bloco ${bloco.numero}`,
@@ -754,51 +833,40 @@ export async function mudarBloco(
     aplicado: false,
     resumo: "",
   };
-  const sair = async <T>(r: T): Promise<T> => {
-    await restaurar();
-    return r;
-  };
-  if (regra.ja?.includes(bloco.estado)) {
-    return sair({ ...base, mudancas: [], resumo: `O bloco ${bloco.numero} j\u00E1 est\u00E1 ${bloco.estado.toLowerCase()}.` });
-  }
-  if (regra.exige && !regra.exige.includes(bloco.estado)) {
-    await restaurar();
-    throw new ErroSei(
-      "SEI_ACAO_INDISPONIVEL",
-      `N\u00E3o d\u00E1 para ${regra.frase(bloco.numero)}: ele est\u00E1 ${bloco.estado.toLowerCase()} e o SEI s\u00F3 permite quando est\u00E1 ${regra.exige.join(" ou ").toLowerCase()}.`,
-    );
-  }
-  if (acao === "disponibilizar") {
-    if (!bloco.disponibilizado.length) {
-      await restaurar();
+  try {
+    if (regra.ja?.includes(bloco.estado)) {
+      return { ...base, mudancas: [], resumo: `O bloco ${bloco.numero} j\u00E1 est\u00E1 ${bloco.estado.toLowerCase()}.` };
+    }
+    if (regra.exige && !regra.exige.includes(bloco.estado)) {
       throw new ErroSei(
-        "ARGUMENTO_INVALIDO",
-        `O bloco ${bloco.numero} n\u00E3o tem unidades para disponibiliza\u00E7\u00E3o. Inclua as unidades no cadastro do bloco antes.`,
+        "SEI_ACAO_INDISPONIVEL",
+        `N\u00E3o d\u00E1 para ${regra.frase(bloco.numero)}: ele est\u00E1 ${bloco.estado.toLowerCase()} e o SEI s\u00F3 permite quando est\u00E1 ${regra.exige.join(" ou ").toLowerCase()}.`,
       );
     }
-    // Bloco vazio o SEI simplesmente não disponibiliza, sem dizer por quê.
-    const { itens } = await conteudoDoBloco(sei, bloco.numero, { tipo, sinal: op.sinal }).catch(async erro => {
-      await restaurar();
-      throw erro;
-    });
-    const mesmos = (previstos: string[], observados: string[]) => {
-      const lista = [...new Set(previstos.map(normalizar))].sort();
-      const atual = [...new Set(observados.map(normalizar))].sort();
-      return lista.length === atual.length && lista.every((v, i) => v === atual[i]);
-    };
-    if ((op.documentos && !mesmos(op.documentos, itens.map(i => i.documento ?? ""))) ||
-        (op.unidades && !mesmos(op.unidades, bloco.disponibilizado))) {
-      await restaurar();
-      throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O conteúdo ou o destino divergiu do plano aprovado. Disponibilização interrompida.");
+    if (acao === "disponibilizar") {
+      if (!bloco.disponibilizado.length) {
+        throw new ErroSei(
+          "ARGUMENTO_INVALIDO",
+          `O bloco ${bloco.numero} n\u00E3o tem unidades para disponibiliza\u00E7\u00E3o. Inclua as unidades no cadastro do bloco antes.`,
+        );
+      }
+      // Bloco vazio o SEI simplesmente não disponibiliza, sem dizer por quê.
+      const { itens } = await lerConteudoDeBloco(sei, bloco, op.sinal);
+      const mesmos = (previstos: string[], observados: string[]) => {
+        const lista = [...new Set(previstos.map(normalizar))].sort();
+        const atual = [...new Set(observados.map(normalizar))].sort();
+        return lista.length === atual.length && lista.every((v, i) => v === atual[i]);
+      };
+      if ((op.documentos && !mesmos(op.documentos, itens.map(i => i.documento ?? ""))) ||
+          (op.unidades && !mesmos(op.unidades, bloco.disponibilizado))) {
+        throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O conteúdo ou o destino divergiu do plano aprovado. Disponibilização interrompida.");
+      }
+      if (!itens.length) {
+        throw new ErroSei("ARGUMENTO_INVALIDO", `O bloco ${bloco.numero} est\u00E1 vazio: inclua documentos antes de disponibilizar.`);
+      }
     }
-    if (!itens.length) {
-      await restaurar();
-      throw new ErroSei("ARGUMENTO_INVALIDO", `O bloco ${bloco.numero} est\u00E1 vazio: inclua documentos antes de disponibilizar.`);
-    }
-  }
-  if (!op.aplicar) return sair({ ...base, resumo: `Vai ${regra.frase(bloco.numero)}.` });
+    if (!op.aplicar) return { ...base, resumo: `Vai ${regra.frase(bloco.numero)}.` };
 
-  try {
     await enviarAcaoDeBloco(sei, pagina, bloco.id ?? bloco.numero, acao, op);
   } finally {
     await restaurar();
@@ -841,7 +909,9 @@ export async function criarBloco(
   if (tipo === "interno" && unidades.length) {
     throw new ErroSei("ARGUMENTO_INVALIDO", "Bloco interno n\u00E3o se disponibiliza: ele n\u00E3o tem unidades.");
   }
-  const { pagina, blocos } = await abrirLista(sei, tipo, op.sinal);
+  const listaAntes = await percorrerLista(sei, tipo, { sinal: op.sinal });
+  await listaAntes.restaurar();
+  const { paginaInicial: pagina, blocos } = listaAntes;
   if (a.exigirDescricaoLivre && blocos.some(b => normalizar(b.descricao) === normalizar(descricao))) {
     throw new ErroSei("ARGUMENTO_INVALIDO", `Já existe um bloco visível com a descrição "${descricao}". Confira-o antes de retomar o lote.`);
   }
@@ -887,7 +957,9 @@ export async function criarBloco(
   await form.enviar({ sinal: op.sinal, botao: "sbmCadastrarBloco", operacao: "a cria\u00E7\u00E3o do bloco" });
 
   const antes = new Set(blocos.map((b) => b.numero));
-  const novos = (await abrirLista(sei, tipo, op.sinal)).blocos.filter((b) => !antes.has(b.numero));
+  const listaDepois = await percorrerLista(sei, tipo, { sinal: op.sinal });
+  await listaDepois.restaurar();
+  const novos = listaDepois.blocos.filter((b) => !antes.has(b.numero));
   const candidatos = novos.filter(b => normalizar(b.descricao) === normalizar(descricao));
   if (candidatos.length !== 1) throw new ErroSei("SEI_RESPOSTA_INESPERADA",
     `O cadastro foi enviado, mas não foi possível identificar um único bloco "${descricao}". Confira a lista antes de repetir.`);

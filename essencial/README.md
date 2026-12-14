@@ -14,6 +14,7 @@ Integração da manutenção dirigida e das funcionalidades assistidas de pesqui
 
 - Pesquisa temática com até seis variantes por janela, cobertura individual, paginação, deduplicação e ordenação por expressões distintas; falhas de consultas não apagam os demais resultados. Unidade produtora desconhecida é sinalizada. Usa o índice nativo do SEI, não uma base semântica independente.
 - Conferência de elegibilidade de todos os documentos antes de criar blocos assistidos; composição em lote com descrição, grupo, destino e tamanho; inclusão e disponibilização separadas, conferência do conteúdo e dos destinatários, bloqueio em divergências e interrupção em falha parcial. Consultar os números já criados antes de retomar.
+- Paginação completa na listagem de blocos (`#frmBlocoLista`) para listar, localizar, criar, disponibilizar e reabrir blocos mesmo em unidades com múltiplas páginas, restaurando filtro e página da sessão ao terminar.
 - Acompanhamento de estados e assinaturas visíveis, comparação de contagens na sessão e rotina de monitoramento. Uma assinatura visível não comprova que todos os signatários esperados assinaram. O envio refere-se a blocos internos, não a assinatura de usuário externo.
 - As operações de escrita continuam sujeitas à aprovação ou autorização prévia das rotinas existentes. Nenhuma ampliação de permissões.
 
