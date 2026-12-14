@@ -13,7 +13,7 @@
 import { receitaDoModulo } from "../essencial/receita-build.mjs";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -63,10 +63,10 @@ for (const dir of ["src/pagina", "src/capa", "src/ui", "src/gantt"]) {
   if (!existsSync(abs)) continue;
   for (const f of await fontes(abs)) {
     const codigo = (await readFile(f, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    const rel = f.replace(`${AQUI}/`, "");
+    const rel = relative(AQUI, f).replace(/\\/g, "/");
     for (const [re, motivo] of PROIBIDOS) {
       if (re.test(codigo) && !((SO_LEITURA_DA_PROPRIA_URL.has(rel) || SO_CITA_ENDERECOS.has(rel)) && motivo.startsWith("endereco"))) {
-        console.error(`ERRO: ${f.replace(AQUI + "/", "")} contem ${motivo}.`);
+        console.error(`ERRO: ${rel} contem ${motivo}.`);
         process.exit(1);
       }
     }
