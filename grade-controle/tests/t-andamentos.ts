@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { DOMParser as DOMParserLinkedom } from 'linkedom';
+import { definirAnalisador } from '../../sei-nucleo/src/sessao/dom';
+import { Sei } from '../../sei-nucleo/src/sei';
 import { coletar, ErroSessaoColeta } from '../src/andamentos/coletar';
+import { consultarAndamento } from '../src/andamentos/consultar';
 import { dataDoAndamento, estaValido, extrairDados, faixaDaData, VALIDADE_MS, type AndamentoSei } from '../src/modelo/andamentos';
 import { agrupar } from '../src/modelo/grupos';
 import { criarArmazem } from '../src/persistencia/armazem';
@@ -128,4 +132,52 @@ teste('coleta: sessao caida interrompe a coleta inteira; erros seguidos tambem',
   });
   assert.equal(r2.motivo, 'erros');
   assert.deepEqual(falhas, [true, true, true]);
+});
+
+teste('consultarAndamento grava configDataRecebimentoPro sem requisicao extra', async () => {
+  const parser = new DOMParserLinkedom();
+  definirAnalisador((html) => parser.parseFromString(html, 'text/html') as unknown as Document);
+  const store = new Map<string, string>();
+  const anterior = (globalThis as unknown as { localStorage?: unknown }).localStorage;
+  (globalThis as unknown as { localStorage: Pick<Storage, 'getItem' | 'setItem'> }).localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => void store.set(k, String(v)),
+  };
+  try {
+    const resp = (url: string, html: string) =>
+      ({ url, status: 200, arrayBuffer: async () => new Uint8Array([...html].map((c) => c.charCodeAt(0) & 0xff)).buffer }) as unknown as Response;
+    const hash = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const arvoreHtml = `<html><body><a href="controlador.php?acao=procedimento_consultar_historico&id_procedimento=900&infra_hash=${hash}">Historico</a></body></html>`;
+    const histHtml = `<html><body><form id="frmProcedimentoHistorico" action="controlador.php?acao=procedimento_consultar_historico&id_procedimento=900&infra_hash=${hash}">
+      <input type="hidden" name="hdnTipoHistorico" value="R">
+      <input type="hidden" name="hdnInfraPaginaAtual" value="0">
+      <table id="tblHistorico"><caption>Lista de Andamentos (2 registros - 1 a 2)</caption><tbody>
+        <tr><td>03/11/2026 10:15</td><td>SEAD</td><td>ana</td><td>Processo recebido na unidade</td></tr>
+        <tr><td>01/10/2026 09:00</td><td>GAB</td><td>bia</td><td>Processo p\u00FAblico gerado</td></tr>
+      </tbody></table>
+    </form></body></html>`;
+    const urls: string[] = [];
+    const sei = new Sei('https://sei.exemplo.gov.br/sei/controlador.php', null, {
+      fetch: (async (u: string) => {
+        urls.push(u);
+        if (u.includes('procedimento_consultar_historico')) return resp(u, histHtml);
+        return resp(u, arvoreHtml);
+      }) as unknown as typeof globalThis.fetch,
+    });
+    const dados = await consultarAndamento(
+      sei,
+      { id: '900', protocolo: '50300.000001/2026-11', link: `controlador.php?acao=procedimento_visualizar&id_procedimento=900&infra_hash=${hash}` },
+      { sigla: 'SEAD' },
+      new AbortController().signal,
+    );
+    assert.equal(dados?.recebimento, '2026-11-03');
+    assert.equal(urls.length, 2, 'apenas arvore + historico, nenhuma requisicao extra');
+    const salvo = JSON.parse(store.get('configDataRecebimentoPro') ?? '[]') as Array<Record<string, string>>;
+    assert.equal(salvo.length, 1);
+    assert.equal(salvo[0]?.id_procedimento, '900');
+    assert.equal(salvo[0]?.datahora, '2026-11-03 10:15:00');
+  } finally {
+    if (anterior === undefined) delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
+    else (globalThis as unknown as { localStorage?: unknown }).localStorage = anterior;
+  }
 });

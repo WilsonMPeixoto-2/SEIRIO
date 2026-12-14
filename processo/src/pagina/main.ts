@@ -34,6 +34,7 @@ import { lerSelecao, painelLigado } from "./opcoes";
 import { ligarPaineisVivos } from "./paineisVivos";
 import { criarAbertura, ligarPersonalizar } from "./personalizar/ligar";
 import { ligarPonteDaCapa } from "./ponteCapa";
+import { gravarRecebimento, registroDeRecebimento } from "./recebimento";
 import { ligarTitulo } from "./titulo";
 
 let contextoDaPagina: Promise<ContextoProcesso | null> | null = null;
@@ -101,6 +102,18 @@ async function montarContexto(): Promise<ContextoProcesso | null> {
   // Sem login conhecido o escopo fica sem usuário e o cache não grava (loja.escopoValido).
   const loja = new LojaProcesso(areaChrome(chrome.storage.local, "local"), escopoDoUsuario(u.host, u.login), arv.idProcedimento, {
     sigiloso,
+    protocolo: arv.protocolo,
+    unidade: u.unidade.sigla,
+    // A data de recebimento (`configDataRecebimentoPro`) sai do histórico que o painel já coletou, sem requisição extra.
+    aoGuardarHistorico: (h) => {
+      const r = registroDeRecebimento(h.andamentos, {
+        idProcedimento: arv.idProcedimento,
+        protocolo: arv.protocolo,
+        sigla: u.unidade.sigla,
+        agora: new Date(),
+      });
+      if (r) gravarRecebimento(localStorage, r);
+    },
   });
   const http = criarHttp(location.href);
   const consultasDesativadas = opcaoLegadaMarcada(dataValues, "disablequery");

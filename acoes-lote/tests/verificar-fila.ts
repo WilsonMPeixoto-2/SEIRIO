@@ -47,9 +47,15 @@ export function verificarFila(): void {
   ]);
   igual("restrito sem hipótese", validarFila([{ acao: "alterar-nivel", nivel: "restrito" }]), ["Nível restrito exige hipótese legal."]);
   igual("restrito com hipótese", validarFila([{ acao: "alterar-nivel", nivel: "restrito", hipotese: "12" }]), []);
+  igual("restrito sem hipótese num SEI que não a exige", validarFila([{ acao: "alterar-nivel", nivel: "restrito" }], { hipoteseDispensada: true }), []);
   igual("restrito sem hipótese em alterar-dados", validarFila([{ acao: "alterar-dados", nivel: "restrito" }]), [
     "Nível restrito exige hipótese legal.",
   ]);
+  igual(
+    "restrito sem hipótese em alterar-dados num SEI que não a exige",
+    validarFila([{ acao: "alterar-dados", nivel: "restrito" }], { hipoteseDispensada: true }),
+    [],
+  );
   igual("cancelar sem motivo", validarFila([{ acao: "cancelar-documento", motivo: "  " }]), ["Informe o motivo do cancelamento."]);
   igual("mover sem motivo", validarFila([{ acao: "mover", destino: { protocolo: "1", idProcedimento: "2", tipo: "T" }, motivo: "" }]), [
     "Informe o motivo da movimentação.",

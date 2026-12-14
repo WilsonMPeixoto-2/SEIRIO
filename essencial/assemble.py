@@ -2148,6 +2148,375 @@ def corrigir_locale_moment(out):
           "function setMomentPtBr() {\n    if (setMomentPtBr.localePro && moment.localeData('pt-br') === setMomentPtBr.localePro) {\n        moment.locale('pt-br');\n        return;\n    }\n    setMomentPtBr.localePro = (moment.locales().includes('pt-br') ? moment.updateLocale : moment.defineLocale)('pt-br', {")
 
 
+def aplicar_melhorias_v398(out):
+    """Incorporação cirúrgica e verificada de melhorias seletivas do upstream SEI-Pro v3.9.8.
+    Mantém o editor municipal fixado (build-exclusions.json / proteger_integracoes_editor) intacto.
+    """
+    # Candidato 1 (upstream fac08662 / b082beba / d7b0eabe / ed54c21b):
+    # Elimina as 7-9 recargas ocultas via #frmCheckerProcessoPro ao abrir processo quando os módulos
+    # modernos de processo (processo/) já assumem painéis, capa, menu e título; preserva o caminho
+    # do editor legado (sei-pro-editor.js -> mode='editor') até a migração dedicada do editor.
+    patch(
+        out, 'js/sei-pro.js',
+        "\t} else if ( $(\"#ifrArvore\").length > 0 ) {\n"
+        "        // O teste de checkHostLimit fica dentro de initDadosProcesso, que espera o sei-functions-pro.js.\n"
+        "        // Aqui ele dava falso quando este arquivo chegava primeiro, e os dados do processo (iframe\n"
+        "        // oculto frmCheckerProcessoPro) nao eram carregados naquela abertura.\n"
+        "        initDadosProcesso();\n"
+        "        initObserveUrlChange();",
+        "\t} else if ( $(\"#ifrArvore\").length > 0 ) {\n"
+        "        // Upstream v3.9.8 (fac08662): quando os modulos modernos do processo (processo/) estao ativos,\n"
+        "        // nao dispara as 7-9 recargas ocultas via #frmCheckerProcessoPro na abertura do processo.\n"
+        "        if (!document.documentElement.hasAttribute('data-seipro-processo-capa') && !document.documentElement.hasAttribute('data-seipro-processo-titulo')) {\n"
+        "            initDadosProcesso();\n"
+        "        }\n"
+        "        initObserveUrlChange();",
+    )
+    patch(
+        out, 'js/sei-pro-arvore.js',
+        "            if ( typeof parent.dadosProcessoPro !== 'undefined' && typeof parent.dadosProcessoPro.listLinks !== 'undefined' && parent.dadosProcessoPro.listLinks.length > 0 ) {\n"
+        "                $.each(parent.dadosProcessoPro.listLinks,function(index, value){\n"
+        "                    linksArvore.push(value);\n"
+        "                });\n"
+        "            }",
+        "            // Upstream v3.9.8 (ed54c21b): links da arvore ja vem de Nos[0].acoes; nao depende de dadosProcessoPro.listLinks.",
+    )
+    patch(
+        out, 'js/sei-pro-arvore.js',
+        "        // Com o modulo processo/, a Atribuicao e o espaco das Atividades ([data-spro-slot=\"atividades\"]) sao dele.\n"
+        "        var moduloPaineisPro = document.documentElement.hasAttribute('data-seipro-processo-paineis');\n"
+        "        htmlArvorePro($('#frmArvore'), (moduloPaineisPro ? '' : htmlAtividades+htmlResponsaveis)+disableQuery, 'append');\n"
+        "\n"
+        "        initDadosProcessoArvore();\n"
+        "        initDadosProcessoArvoreSession();",
+        "        // Com o modulo processo/, a Atribuicao e o espaco das Atividades ([data-spro-slot=\"atividades\"]) sao dele.\n"
+        "        var moduloPaineisPro = document.documentElement.hasAttribute('data-seipro-processo-paineis');\n"
+        "        var moduloCapaTopoPro = false;\n"
+        "        try { moduloCapaTopoPro = !!(parent && parent.document && parent.document.documentElement && parent.document.documentElement.hasAttribute('data-seipro-processo-capa')); } catch (e) {}\n"
+        "        htmlArvorePro($('#frmArvore'), (moduloPaineisPro ? '' : htmlAtividades+htmlResponsaveis)+disableQuery, 'append');\n"
+        "\n"
+        "        // Upstream v3.9.8 (b082beba): com paineis e capa novos ativos, dispensa polling de dadosProcessoPro e o GET extra de marcador.\n"
+        "        if (!(moduloPaineisPro && moduloCapaTopoPro)) {\n"
+        "            initDadosProcessoArvore();\n"
+        "            initDadosProcessoArvoreSession();\n"
+        "        }",
+    )
+    patch(
+        out, 'js/sei-pro-arvore.js',
+        "            if (docsNovos.length) {\n"
+        "                initSeiProArvore();\n"
+        "                getLinksArvorePasta(idPasta);\n"
+        "            }",
+        "            if (docsNovos.length) {\n"
+        "                initSeiProArvore();\n"
+        "                // Upstream v3.9.8 (d7b0eabe): sem POST extra por pasta aberta quando o menu rapido e do modulo processo/.\n"
+        "                if (!menuCedidoPro()) getLinksArvorePasta(idPasta);\n"
+        "            }",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "        waitLoadPro(Obj, \"#div\" + idPasta, `a[target=\"${targetIframeVisualizacao_}\"]`, func);\n"
+        "        // console.log(idPasta + \" -> evento click adicionado2.\"); \n"
+        "        $('#ifrArvore')[0].contentWindow.getLinksArvorePasta(idPasta);\n"
+        "        $(this).off(\"click\");",
+        "        waitLoadPro(Obj, \"#div\" + idPasta, `a[target=\"${targetIframeVisualizacao_}\"]`, func);\n"
+        "        // Upstream v3.9.8 (d7b0eabe): evita POST redundante por pasta quando o menu rapido ja foi cedido ao modulo processo/.\n"
+        "        var winArvPasta = $('#ifrArvore')[0] && $('#ifrArvore')[0].contentWindow;\n"
+        "        if (winArvPasta && (typeof winArvPasta.menuCedidoPro !== 'function' || !winArvPasta.menuCedidoPro())) {\n"
+        "            winArvPasta.getLinksArvorePasta(idPasta);\n"
+        "        }\n"
+        "        $(this).off(\"click\");",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "                text: \"Adicionar\",\n"
+        "                click: function() { \n"
+        "                    var stringNewDynamicField = extractDataFormulario('string');",
+        "                text: \"Adicionar\",\n"
+        "                click: function() { \n"
+        "                    // Upstream v3.9.8 (ed54c21b): sem a carga do iframe oculto, degrada com aviso limpo.\n"
+        "                    if (!dadosProcessoPro || typeof dadosProcessoPro.propProcesso === 'undefined') {\n"
+        "                        resetDialogBoxPro('dialogBoxPro');\n"
+        "                        alertaBoxPro('Error', 'exclamation-triangle', 'Os dados do processo n\\u00E3o est\\u00E3o dispon\\u00EDveis nesta tela. Os campos din\\u00E2micos n\\u00E3o foram adicionados.');\n"
+        "                        return;\n"
+        "                    }\n"
+        "                    var stringNewDynamicField = extractDataFormulario('string');",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "function editDadosArvorePro_(this_ = false, parse = false) {\n"
+        "    var _this = this_ ? $(this_) : false;\n"
+        "    var data = _this ? _this.data() : parse;\n"
+        "    var prop = dadosProcessoPro.propProcesso;",
+        "function editDadosArvorePro_(this_ = false, parse = false) {\n"
+        "    var _this = this_ ? $(this_) : false;\n"
+        "    var data = _this ? _this.data() : parse;\n"
+        "    var prop = (typeof dadosProcessoPro !== 'undefined' && dadosProcessoPro && dadosProcessoPro.propProcesso) ? dadosProcessoPro.propProcesso : {};",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "        var txtAcompEsp = (dataAcompEsp) ? dataAcompEsp.observacoes : prop.txtDescricao;",
+        "        var txtAcompEsp = (dataAcompEsp) ? dataAcompEsp.observacoes : (prop.txtDescricao || '');",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "function addUrgenteProcessoPro() {\n"
+        "    var id_procedimento = dadosProcessoPro.propProcesso.hdnIdProcedimento;",
+        "function addUrgenteProcessoPro() {\n"
+        "    if (typeof dadosProcessoPro === 'undefined' || !dadosProcessoPro || !dadosProcessoPro.propProcesso) return;\n"
+        "    var id_procedimento = dadosProcessoPro.propProcesso.hdnIdProcedimento;",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "function addTrancadoProcessoPro() {\n"
+        "    var id_procedimento = dadosProcessoPro.propProcesso.hdnIdProcedimento;",
+        "function addTrancadoProcessoPro() {\n"
+        "    if (typeof dadosProcessoPro === 'undefined' || !dadosProcessoPro || !dadosProcessoPro.propProcesso) return;\n"
+        "    var id_procedimento = dadosProcessoPro.propProcesso.hdnIdProcedimento;",
+    )
+
+    # Candidato 2 (upstream 787bbc53 / 648369fa):
+    # Endurece "Marcar como não visualizado" no Controle de Processos: usa link assinado da linha,
+    # ignora sigilosos, resolve id da própria unidade diretamente da sessão e encerra spinner em erro.
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "function getProcessoNaoLido() {\n"
+        "    var listId = getListIdProtocoloSelected();\n"
+        "    var tableProc = $('#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado');\n"
+        "    if (listId) {\n"
+        "        if ($('body').hasClass('seiSlim')) {\n"
+        "            $(divComandos+' .iconNaoLido').addClass('iconLoading');\n"
+        "        } else {\n"
+        "            setIconLoadinBtnSEI($('.iconNaoLido'),true);\n"
+        "        }\n"
+        "        var id_procedimento = listId[0];\n"
+        "        var tr = tableProc.find('tr#P'+id_procedimento);\n"
+        "        var href = url_host.replace('controlador.php','')+'controlador.php?acao=procedimento_trabalhar&id_procedimento='+String(id_procedimento);\n"
+        "        if (href !== null) {\n"
+        "            $.ajax({ url: href }).done(function (html) {\n"
+        "                var $html = lerHtmlPro(html);\n"
+        "                var urlArvore = $html.find(\"#ifrArvore\").attr('src');\n"
+        "                $.ajax({ url: urlArvore }).done(function (htmlArvore) {\n"
+        "                    var arrayLinksArvore = getLinksArvoreAjax(htmlArvore);\n"
+        "                    var urlEnviar = jmespath.search(arrayLinksArvore, \"[?name=='Enviar Processo'] | [0].url\");\n"
+        "                    var urlAndamento = jmespath.search(arrayLinksArvore, \"[?name=='Atualizar Andamento'] | [0].url\");\n"
+        "                    // console.log(arrayLinksArvore, urlEnviar, urlAndamento);\n"
+        "                    if (urlAndamento !== null && urlEnviar !== null) {",
+        "function pararLoadingNaoLidoPro() {\n"
+        "    if ($('body').hasClass('seiSlim')) {\n"
+        "        $(divComandos+' .iconNaoLido').removeClass('iconLoading');\n"
+        "    } else {\n"
+        "        setIconLoadinBtnSEI($('.iconNaoLido'),false);\n"
+        "    }\n"
+        "}\n"
+        "function getProcessoNaoLido() {\n"
+        "    var listId = getListIdProtocoloSelected();\n"
+        "    var tableProc = $('#tblProcessosRecebidos, #tblProcessosGerados, #tblProcessosDetalhado');\n"
+        "    if (listId) {\n"
+        "        if ($('body').hasClass('seiSlim')) {\n"
+        "            $(divComandos+' .iconNaoLido').addClass('iconLoading');\n"
+        "        } else {\n"
+        "            setIconLoadinBtnSEI($('.iconNaoLido'),true);\n"
+        "        }\n"
+        "        var id_procedimento = listId[0];\n"
+        "        var tr = tableProc.find('tr#P'+id_procedimento);\n"
+        "        var idUnidadeEnvio = idUnidade || (getParamsUrlPro(window.location.href).infra_unidade_atual || '') || ($('#selInfraUnidades').val() || '');\n"
+        "        var siglaEnvio = siglaUnidadeAtual || ($('#lnkInfraUnidade').text() || '').trim() || ($('#selInfraUnidades option:selected').text() || '').trim();\n"
+        "        if (!idUnidadeEnvio) {\n"
+        "            pararLoadingNaoLidoPro();\n"
+        "            alertaBoxPro('Error', 'exclamation-triangle', 'N\\u00E3o foi poss\\u00EDvel identificar a unidade atual (infra_unidade_atual) para devolver o processo.');\n"
+        "            return;\n"
+        "        }\n"
+        "        if (checkProcessoSigilosoId(id_procedimento) || tr.find('a.processoSigiloso').length > 0) {\n"
+        "            tr.find((typeof getElemCheckboxPro === 'function' ? getElemCheckboxPro() : elemCheckbox)+':checked').trigger('click');\n"
+        "            setTimeout(() => { getProcessoNaoLido(); }, 100);\n"
+        "            return;\n"
+        "        }\n"
+        "        var hrefLinha = tr.find('a[href*=\"acao=procedimento_trabalhar\"]').eq(0).attr('href');\n"
+        "        var href = (typeof hrefLinha === 'string' && hrefLinha.trim() !== '')\n"
+        "            ? hrefLinha\n"
+        "            : url_host.replace('controlador.php','')+'controlador.php?acao=procedimento_trabalhar&id_procedimento='+String(id_procedimento);\n"
+        "        if (href !== null) {\n"
+        "            $.ajax({ url: href }).fail(pararLoadingNaoLidoPro).done(function (html) {\n"
+        "                var $html = lerHtmlPro(html);\n"
+        "                var urlArvore = $html.find(\"#ifrArvore\").attr('src');\n"
+        "                if (!urlArvore) { pararLoadingNaoLidoPro(); return; }\n"
+        "                $.ajax({ url: urlArvore }).fail(pararLoadingNaoLidoPro).done(function (htmlArvore) {\n"
+        "                    var arrayLinksArvore = getLinksArvoreAjax(htmlArvore);\n"
+        "                    var urlEnviar = jmespath.search(arrayLinksArvore, \"[?name=='Enviar Processo'] | [0].url\");\n"
+        "                    var urlAndamento = jmespath.search(arrayLinksArvore, \"[?name=='Atualizar Andamento'] | [0].url\");\n"
+        "                    // console.log(arrayLinksArvore, urlEnviar, urlAndamento);\n"
+        "                    if (urlAndamento !== null && urlEnviar !== null) {",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "                                            param.selUnidades = idUnidade;\n"
+        "                                            param.hdnUnidades = idUnidade+'\\u00B1'+siglaUnidadeAtual;\n"
+        "                                            param.sbmEnviar = 'Enviar';\n"
+        "                                \n"
+        "                                        // console.log({nr_sei: nr_sei, name: nameOption, value: value, url: urlDoc, param: param});\n"
+        "                                \n"
+        "                                        var postData = '';\n"
+        "                                        for (var k in param) {\n"
+        "                                            if (postData !== '') postData = postData + '&';\n"
+        "                                            var valor = (k=='hdnAssuntos') ? param[k] : escapeComponent(param[k]);\n"
+        "                                                valor = (k=='hdnInteressados') ? param[k] : valor;\n"
+        "                                                valor = (k=='txtDescricao') ? parent.encodeURI_toHex(param[k].normalize('NFC')) : valor;\n"
+        "                                                valor = (k=='txtNumero') ? escapeComponent(param[k]) : valor;\n"
+        "                                                postData = postData + k + '=' + valor;\n"
+        "                                        }\n"
+        "                                        // console.log(postData);\n"
+        "                                \n"
+        "                                        var xhr = new XMLHttpRequest();\n"
+        "                                        $.ajax({\n"
+        "                                            method: 'POST',\n"
+        "                                            // data: param,\n"
+        "                                            data: postData,\n"
+        "                                            url: hrefForm,\n"
+        "                                            contentType: 'application/x-www-form-urlencoded; charset=ISO-8859-1',\n"
+        "                                            xhr: function() {\n"
+        "                                                return xhr;\n"
+        "                                            },\n"
+        "                                        }).done(function (htmlResult) {\n"
+        "                                            var status = (xhr.responseURL.indexOf('controlador.php?acao=arvore_visualizar&acao_origem=procedimento_enviar') !== -1) ? true : false;\n"
+        "                                            if (status) {\n"
+        "                                                tr.find('a[href*=\"controlador.php?acao=procedimento_trabalhar\"]').attr('class', 'processoNaoVisualizado');\n"
+        "                                                tr.find((typeof getElemCheckboxPro === 'function' ? getElemCheckboxPro() : elemCheckbox)+':checked').trigger('click');\n"
+        "                                                initNaoVisualizadoPro();\n"
+        "                                                initFaviconNrProcesso();\n"
+        "                                                setTimeout(() => {\n"
+        "                                                    getProcessoNaoLido();\n"
+        "                                                }, 500);\n"
+        "                                            }\n"
+        "                                        });\n"
+        "                                        \n"
+        "                                    });\n"
+        "                                    \n"
+        "                                }\n"
+        "                            });\n"
+        "                            \n"
+        "                        });\n"
+        "                    }\n"
+        "                    if (urlEnviar !== null) {\n"
+        "                    }",
+        "                                            param.selUnidades = idUnidadeEnvio;\n"
+        "                                            param.hdnUnidades = idUnidadeEnvio+'\\u00B1'+siglaEnvio;\n"
+        "                                            param.sbmEnviar = 'Enviar';\n"
+        "                                \n"
+        "                                        var postData = '';\n"
+        "                                        for (var k in param) {\n"
+        "                                            if (postData !== '') postData = postData + '&';\n"
+        "                                            var valor = (k=='hdnAssuntos') ? param[k] : escapeComponent(param[k]);\n"
+        "                                                valor = (k=='hdnInteressados') ? param[k] : valor;\n"
+        "                                                valor = (k=='txtDescricao') ? parent.encodeURI_toHex(String(param[k] ?? '').normalize('NFC')) : valor;\n"
+        "                                                valor = (k=='txtNumero') ? escapeComponent(param[k]) : valor;\n"
+        "                                                postData = postData + k + '=' + valor;\n"
+        "                                        }\n"
+        "                                \n"
+        "                                        var xhr = new XMLHttpRequest();\n"
+        "                                        $.ajax({\n"
+        "                                            method: 'POST',\n"
+        "                                            data: postData,\n"
+        "                                            url: hrefForm,\n"
+        "                                            contentType: 'application/x-www-form-urlencoded; charset=ISO-8859-1',\n"
+        "                                            xhr: function() {\n"
+        "                                                return xhr;\n"
+        "                                            },\n"
+        "                                        }).fail(pararLoadingNaoLidoPro).done(function (htmlResult) {\n"
+        "                                            var respUrl = String((xhr && xhr.responseURL) || '');\n"
+        "                                            var status = respUrl.indexOf('acao=procedimento_enviar') === -1 && (respUrl.indexOf('acao_origem=procedimento_enviar') !== -1 || respUrl.indexOf('controlador.php?acao=arvore_visualizar') !== -1);\n"
+        "                                            if (status) {\n"
+        "                                                tr.find('a[href*=\"controlador.php?acao=procedimento_trabalhar\"]').attr('class', 'processoNaoVisualizado');\n"
+        "                                                tr.find((typeof getElemCheckboxPro === 'function' ? getElemCheckboxPro() : elemCheckbox)+':checked').trigger('click');\n"
+        "                                                initNaoVisualizadoPro();\n"
+        "                                                initFaviconNrProcesso();\n"
+        "                                                setTimeout(() => {\n"
+        "                                                    getProcessoNaoLido();\n"
+        "                                                }, 500);\n"
+        "                                            } else {\n"
+        "                                                pararLoadingNaoLidoPro();\n"
+        "                                            }\n"
+        "                                        });\n"
+        "                                        \n"
+        "                                    }).fail(pararLoadingNaoLidoPro);\n"
+        "                                    \n"
+        "                                } else {\n"
+        "                                    pararLoadingNaoLidoPro();\n"
+        "                                }\n"
+        "                            }).fail(pararLoadingNaoLidoPro);\n"
+        "                            \n"
+        "                        }).fail(pararLoadingNaoLidoPro);\n"
+        "                    } else {\n"
+        "                        pararLoadingNaoLidoPro();\n"
+        "                    }",
+    )
+
+    # Candidato 4 (upstream 2e7b3e7c):
+    # Certidão na instalação limpa (getConfigValue retorna false quando opções nunca foram salvas)
+    # e declaração de urlReload (evita ReferenceError que impedia o reload automático da árvore no SEI 4.1/5).
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "    var nameDoc = (checkConfigValue('certidaosigilo_nomedoc')) ? getConfigValue('certidaosigilo_nomedoc') : 'Certid\\u00E3o';",
+        "    // Upstream v3.9.8 (2e7b3e7c): getConfigValue devolve false quando as opcoes nunca foram salvas (instalacao limpa).\n"
+        "    var nameDoc = (checkConfigValue('certidaosigilo_nomedoc')) ? getConfigValue('certidaosigilo_nomedoc') : false;\n"
+        "        nameDoc = (typeof nameDoc === 'string' && nameDoc.trim() !== '') ? nameDoc : 'Certid\\u00E3o';",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "                                                    var $htmlResult = lerHtmlPro(htmlResult);\n"
+        "                                                    var urlEditor = [];\n"
+        "                                                    var idUser = false;\n"
+        "                                                    $.each($htmlResult.text().split('\\n'), function(i, v){",
+        "                                                    var $htmlResult = lerHtmlPro(htmlResult);\n"
+        "                                                    var urlEditor = [];\n"
+        "                                                    var idUser = false;\n"
+        "                                                    var urlReload = false; // Upstream v3.9.8 (2e7b3e7c): evita ReferenceError no SEI 4.1/5 sem atualizarArvore()\n"
+        "                                                    $.each($htmlResult.text().split('\\n'), function(i, v){",
+    )
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "                                                var $htmlResult = lerHtmlPro(htmlResult);\n"
+        "                                                var urlEditor = [];\n"
+        "                                                var idUser = false;\n"
+        "                                                $.each($htmlResult.text().split('\\n'), function(i, v){",
+        "                                                var $htmlResult = lerHtmlPro(htmlResult);\n"
+        "                                                var urlEditor = [];\n"
+        "                                                var idUser = false;\n"
+        "                                                var urlReload = false; // Upstream v3.9.8 (2e7b3e7c): evita ReferenceError no SEI 4.1/5 sem atualizarArvore()\n"
+        "                                                $.each($htmlResult.text().split('\\n'), function(i, v){",
+    )
+    patch(
+        out, 'js/sei-pro-arvore.js',
+        "            var $htmlResult = lerHtmlArvorePro(htmlResult);\n"
+        "            var urlEditor = [];\n"
+        "            var idUser = false;\n"
+        "            $.each($htmlResult.text().split('\\n'), function(i, v){",
+        "            var $htmlResult = lerHtmlArvorePro(htmlResult);\n"
+        "            var urlEditor = [];\n"
+        "            var idUser = false;\n"
+        "            var urlReload = false; // Upstream v3.9.8 (2e7b3e7c): evita ReferenceError quando resposta nao traz link de reload\n"
+        "            $.each($htmlResult.text().split('\\n'), function(i, v){",
+    )
+
+    # Bônus cirúrgico (upstream 2599a9d3): fallback seguro de instância CKEditor em enableButtonSavePro().
+    patch(
+        out, 'js/sei-functions-pro.js',
+        "        var idEditor = $('#idEditor').val();\n"
+        "        $('div#cke_'+idEditor).find('.cke_button__save').removeClass('cke_button_disabled').addClass('cke_button_off').removeAttr('aria-disabled').css('background-color','');\n"
+        "        CKEDITOR.instances[idEditor].commands.save.state = undefined;",
+        "        var idEditor = $('#idEditor').val();\n"
+        "        // Upstream v3.9.8 (2599a9d3): fallback para a primeira instancia com comando salvar.\n"
+        "        var instSalvar = CKEDITOR.instances[idEditor];\n"
+        "        if (!instSalvar || !instSalvar.commands || !instSalvar.commands.save) {\n"
+        "            instSalvar = null;\n"
+        "            $.each(CKEDITOR.instances, function (nome, inst) { if (!instSalvar && inst && inst.commands && inst.commands.save) { instSalvar = inst; } });\n"
+        "        }\n"
+        "        var nomeEditor = instSalvar ? instSalvar.name : idEditor;\n"
+        "        $('div#cke_'+nomeEditor).find('.cke_button__save').removeClass('cke_button_disabled').addClass('cke_button_off').removeAttr('aria-disabled').css('background-color','');\n"
+        "        if (instSalvar) { instSalvar.commands.save.state = undefined; }",
+    )
+
+
 def install_current_overlays(destination):
     """Copy the current, versioned municipal overlays byte for byte."""
     source = VENDOR_DIR.parent / 'overlay'
@@ -2239,6 +2608,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         install_updates(out, m)
         suspender_atividades_legadas(out, m)
         corrigir_locale_moment(out)
+        aplicar_melhorias_v398(out)
         proteger_integracoes_editor(out)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
