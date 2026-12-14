@@ -207,6 +207,266 @@ class InstalledExtension(unittest.TestCase):
         self.assertEqual(self.errors, [])
         page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
 
+    @unittest.skipUnless(ATUALIZADO, 'Configuração rápida opcional do Google Gemini')
+    def test_agent_gemini_quick_setup_prioritizes_hydrogen_and_preserves_security(self):
+        page = self.page
+        page.add_init_script("""(() => {
+          const real = window.fetch.bind(window);
+          window.ids = ['models/gemini-2.5-flash', 'models/gemini-4-hydrogen', 'models/gemini-2.5-pro'];
+          window.httpCatalogo = 200;
+          window.permitirIA = true;
+          window.atrasar = false;
+          window.abortado = false;
+          window.pedidosIA = [];
+          chrome.permissions.contains = async () => window.permitirIA;
+          chrome.permissions.request = async (p) => {
+            if (p.origins?.join(',') !== 'https://generativelanguage.googleapis.com/*')
+              throw Error('Origem inesperada: ' + p.origins?.join(','));
+            return window.permitirIA;
+          };
+          window.fetch = async (url, init = {}) => {
+            const u = new URL(url, location.href);
+            if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com', 'api.anthropic.com'].includes(u.hostname))
+              return real(url, init);
+            const corpo = init.body ? JSON.parse(init.body) : null;
+            window.pedidosIA.push({
+              host: u.hostname,
+              path: u.pathname,
+              method: init.method || 'GET',
+              auth: init.headers?.Authorization || '',
+              redirect: init.redirect || '',
+              body: corpo,
+            });
+            if (u.pathname.endsWith('/models')) {
+              if (window.atrasar) {
+                window.atrasar = false;
+                await new Promise((resolve, reject) => {
+                  window.liberar = resolve;
+                  init.signal?.addEventListener('abort', () => {
+                    window.abortado = true;
+                    reject(init.signal.reason || new DOMException('cancelado', 'AbortError'));
+                  }, { once: true });
+                });
+              }
+              if (window.httpCatalogo !== 200) {
+                return Response.json({ error: { message: 'fixture-' + window.httpCatalogo } }, { status: window.httpCatalogo });
+              }
+              return Response.json({ data: window.ids.map(id => ({ id })) }, { status: 200 });
+            }
+            if (u.pathname.endsWith('/chat/completions')) {
+              const sse = 'data: {"choices":[{"delta":{"content":"Resposta Gemini OK"},"finish_reason":"stop"}]}\\n\\ndata: [DONE]\\n\\n';
+              return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+            }
+            throw Error('Chamada inesperada no teste: ' + u.pathname);
+          };
+        })()""")
+        page.goto(self.origin + '/html/agente.html')
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); localStorage.clear(); }'))
+        page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); localStorage.clear(); }')
+        page.reload()
+        expect(page.get_by_role('button', name='Configurar chave e modelo', exact=True)).to_be_visible()
+        atalho = page.get_by_role('button', name='Configuração rápida: Google Gemini (opcional)', exact=True)
+        expect(atalho).to_be_visible()
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+
+        atalho.click()
+        dlg = page.get_by_role('dialog', name='Chave e modelo')
+        expect(dlg.locator('details.gemini-rapido')).to_have_attribute('open', '')
+        expect(dlg).to_contain_text('Camada gratuita (Free Tier) e LGPD')
+        expect(dlg).to_contain_text('sem ativação automática de cobrança')
+        expect(dlg).to_contain_text('data_collection: "deny"')
+        expect(dlg).to_contain_text('Ollama')
+        expect(dlg.get_by_role('link', name='aistudio.google.com/apikey')).to_have_attribute('rel', 'noopener noreferrer')
+        # O modo multiprovedor continua acessível no mesmo diálogo.
+        service = dlg.get_by_label('Serviço de IA', exact=True)
+        expect(service).to_be_visible()
+        self.assertEqual(
+            service.locator('option').evaluate_all('els => els.map(e => e.value)'),
+            ['openrouter', 'openai', 'gemini', 'anthropic', 'compativel'],
+        )
+        expect(dlg.locator('select[aria-label="Modelo"]')).to_be_visible()
+
+        quick_key = dlg.get_by_label('Chave da API do Google AI Studio', exact=True)
+        activate = dlg.get_by_role('button', name='Ativar Google Gemini', exact=True)
+        activate.click()
+        expect(dlg.get_by_role('status')).to_contain_text('Informe a chave')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+
+        quick_key.fill('chave-gemini-ficticia')
+        page.evaluate('window.permitirIA = false')
+        activate.click()
+        expect(dlg.get_by_role('status')).to_contain_text('não autorizou')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+
+        page.evaluate('window.permitirIA = true')
+        for http, trecho in [(401, 'Chave recusada'), (429, 'cota'), (503, 'temporariamente indisponível')]:
+            page.evaluate('(v) => window.httpCatalogo = v', http)
+            activate.click()
+            expect(dlg.get_by_role('status')).to_contain_text(trecho)
+            if http == 429:
+                expect(dlg.get_by_role('status')).to_contain_text('AI Studio')
+            expect(quick_key).to_have_value('chave-gemini-ficticia')
+            self.assertFalse(page.evaluate("async () => !!(await chrome.storage.local.get('agenteIA_config')).agenteIA_config?.chave"))
+
+        page.evaluate('window.httpCatalogo = 200; window.ids = []')
+        activate.click()
+        expect(dlg.get_by_role('status')).to_contain_text('não retornou modelos compatíveis')
+        self.assertFalse(page.evaluate("async () => !!(await chrome.storage.local.get('agenteIA_config')).agenteIA_config?.chave"))
+
+        # Cancelar durante a consulta aborta a requisição e não grava nada.
+        page.evaluate("window.ids = ['models/gemini-2.5-flash', 'models/gemini-4-hydrogen', 'models/gemini-2.5-pro']; window.atrasar = true")
+        activate.click()
+        page.wait_for_function('typeof window.liberar === "function"')
+        dlg.get_by_role('button', name='Cancelar', exact=True).click()
+        expect(dlg).to_have_count(0)
+        self.assertTrue(page.evaluate('window.abortado'))
+        self.assertFalse(page.evaluate("async () => !!(await chrome.storage.local.get('agenteIA_config')).agenteIA_config?.chave"))
+
+        atalho.click()
+        dlg = page.get_by_role('dialog', name='Chave e modelo')
+        quick_key = dlg.get_by_label('Chave da API do Google AI Studio', exact=True)
+        activate = dlg.get_by_role('button', name='Ativar Google Gemini', exact=True)
+        quick_key.fill('chave-gemini-ficticia')
+        page.evaluate("""() => {
+          const set = chrome.storage.local.set.bind(chrome.storage.local);
+          chrome.storage.local.set = async (v) => {
+            if (v.agenteIA_config) {
+              chrome.storage.local.set = set;
+              throw Error('armazenamento indisponível');
+            }
+            return set(v);
+          };
+        }""")
+        activate.click()
+        expect(dlg.get_by_role('status')).to_contain_text('Não foi possível salvar')
+        expect(quick_key).to_have_value('chave-gemini-ficticia')
+        activate.click()
+        expect(dlg).to_have_count(0)
+        expect(page.locator('.status-config')).to_contain_text('gemini-4-hydrogen')
+
+        estado = page.evaluate("""async () => {
+          const { agenteIA_config: c } = await chrome.storage.local.get('agenteIA_config');
+          const sync = JSON.stringify(await chrome.storage.sync.get(null));
+          const ls = JSON.stringify(Object.entries(localStorage));
+          return { servico: c?.servico, modelo: c?.modelo, chave: c?.chave, sync, ls };
+        }""")
+        self.assertEqual((estado['servico'], estado['modelo'], estado['chave']), ('gemini', 'gemini-4-hydrogen', 'chave-gemini-ficticia'))
+        self.assertNotIn('chave-gemini-ficticia', estado['sync'])
+        self.assertNotIn('chave-gemini-ficticia', estado['ls'])
+
+        page.reload()
+        expect(page.get_by_role('button', name='Chave e modelo', exact=True)).to_be_visible()
+        expect(page.locator('.entrada-config')).to_contain_text('Google Gemini')
+        expect(page.locator('.entrada-config')).to_contain_text('gemini-4-hydrogen')
+        self.assertEqual(page.evaluate('pedidosIA'), [])
+
+        # Conversa usa gemini-4-hydrogen sem forçar reasoning_effort.
+        page.get_by_role('textbox', name='Mensagem').fill('Teste Gemini')
+        page.get_by_role('button', name='Enviar', exact=True).click()
+        expect(page.get_by_text('Resposta Gemini OK', exact=True)).to_be_visible()
+        ultimo = page.evaluate('pedidosIA.at(-1)')
+        self.assertEqual(ultimo['host'], 'generativelanguage.googleapis.com')
+        self.assertEqual(ultimo['path'], '/v1beta/openai/chat/completions')
+        self.assertEqual(ultimo['auth'], 'Bearer chave-gemini-ficticia')
+        self.assertEqual(ultimo['redirect'], 'error')
+        self.assertEqual(ultimo['body']['model'], 'gemini-4-hydrogen')
+        self.assertNotIn('reasoning_effort', ultimo['body'])
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Fallback Gemini e preservação de provedores existentes')
+    def test_agent_gemini_quick_setup_fallback_and_preserves_existing_providers(self):
+        page = self.page
+        page.add_init_script("""(() => {
+          const real = window.fetch.bind(window);
+          window.ids = ['models/gemini-2.0-flash', 'models/gemini-2.5-pro', 'models/gemini-2.5-flash'];
+          window.httpCatalogo = 200;
+          chrome.permissions.contains = async () => true;
+          chrome.permissions.request = async () => true;
+          window.fetch = async (url, init = {}) => {
+            const u = new URL(url, location.href);
+            if (!['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com', 'api.anthropic.com'].includes(u.hostname))
+              return real(url, init);
+            if (!u.pathname.endsWith('/models')) throw Error('Chamada inesperada: ' + u.pathname);
+            if (u.hostname === 'openrouter.ai') return Response.json({ data: [] }, { status: 200 });
+            if (window.httpCatalogo !== 200) return Response.json({ error: { message: 'quota' } }, { status: window.httpCatalogo });
+            return Response.json({ data: window.ids.map(id => ({ id })) }, { status: 200 });
+          };
+        })()""")
+        page.goto(self.origin + '/html/agente.html')
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
+
+        # 1. Preserva configuração prévia do OpenRouter mesmo após erro 429 ou cancelamento.
+        page.evaluate("""async () => {
+          await chrome.storage.local.clear(); await chrome.storage.sync.clear();
+          await chrome.storage.local.set({
+            agenteIA_config: { servico: 'openrouter', url: '', chave: 'sk-or-preservada', modelo: 'anthropic/claude-sonnet-5', modeloAuxiliar: '' },
+            spro_migrado: 1,
+          });
+        }""")
+        page.reload()
+        expect(page.locator('.entrada-config')).to_contain_text('OpenRouter (recomendado)')
+        expect(page.locator('.entrada-config')).to_contain_text('anthropic/claude-sonnet-5')
+        page.get_by_role('button', name='Chave e modelo', exact=True).click()
+        dlg = page.get_by_role('dialog', name='Chave e modelo')
+        dlg.locator('details.gemini-rapido > summary').click()
+        expect(dlg.locator('details.gemini-rapido')).to_contain_text('OpenRouter')
+        quick_key = dlg.get_by_label('Chave da API do Google AI Studio', exact=True)
+        expect(quick_key).to_have_value('')
+        quick_key.fill('chave-gemini-cota')
+        page.evaluate('window.httpCatalogo = 429')
+        dlg.get_by_role('button', name='Ativar Google Gemini', exact=True).click()
+        expect(dlg.get_by_role('status')).to_contain_text('cota')
+        dlg.get_by_role('button', name='Cancelar', exact=True).click()
+        expect(dlg).to_have_count(0)
+        salvo_or = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config")
+        self.assertEqual((salvo_or['servico'], salvo_or['chave'], salvo_or['modelo']), ('openrouter', 'sk-or-preservada', 'anthropic/claude-sonnet-5'))
+
+        # 2. Preserva Ollama local ao usar "Testar e escolher modelo" + Cancelar; ativa com fallback seguro ao confirmar.
+        page.evaluate("""async () => {
+          await chrome.storage.local.set({
+            agenteIA_config: { servico: 'compativel', url: 'http://localhost:11434/v1', chave: 'ollama', modelo: 'qwen2.5:14b', modeloAuxiliar: '' },
+          });
+        }""")
+        page.reload()
+        expect(page.locator('.entrada-config')).to_contain_text('qwen2.5:14b')
+        page.evaluate('window.httpCatalogo = 200')
+        page.get_by_role('button', name='Chave e modelo', exact=True).click()
+        dlg = page.get_by_role('dialog', name='Chave e modelo')
+        dlg.locator('details.gemini-rapido > summary').click()
+        quick_key = dlg.get_by_label('Chave da API do Google AI Studio', exact=True)
+        expect(quick_key).to_have_value('')
+        quick_key.fill('chave-gemini-fallback')
+        dlg.get_by_role('button', name='Testar e escolher modelo', exact=True).click()
+        expect(dlg.locator('select[aria-label="Serviço de IA"]')).to_have_value('gemini')
+        expect(dlg.locator('select[aria-label="Modelo"]')).to_have_value('gemini-2.5-flash')
+        expect(dlg.get_by_role('status')).to_contain_text('gemini-2.5-flash')
+        dlg.get_by_role('button', name='Cancelar', exact=True).click()
+        salvo_ollama = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config")
+        self.assertEqual(
+            (salvo_ollama['servico'], salvo_ollama['url'], salvo_ollama['chave'], salvo_ollama['modelo']),
+            ('compativel', 'http://localhost:11434/v1', 'ollama', 'qwen2.5:14b'),
+        )
+
+        # Ativação confirmada sem gemini-4-hydrogen faz fallback seguro para gemini-2.5-flash retornado por /models.
+        page.get_by_role('button', name='Chave e modelo', exact=True).click()
+        dlg = page.get_by_role('dialog', name='Chave e modelo')
+        dlg.locator('details.gemini-rapido > summary').click()
+        dlg.get_by_label('Chave da API do Google AI Studio', exact=True).fill('chave-gemini-fallback')
+        dlg.get_by_role('button', name='Ativar Google Gemini', exact=True).click()
+        expect(dlg).to_have_count(0)
+        expect(page.locator('.status-config')).to_contain_text('fallback')
+        expect(page.locator('.status-config')).to_contain_text('gemini-2.5-flash')
+        salvo_fb = page.evaluate("""async () => {
+          const { agenteIA_config: c } = await chrome.storage.local.get('agenteIA_config');
+          const sync = JSON.stringify(await chrome.storage.sync.get(null));
+          return { servico: c?.servico, url: c?.url, modelo: c?.modelo, chave: c?.chave, sync };
+        }""")
+        self.assertEqual((salvo_fb['servico'], salvo_fb['url'], salvo_fb['modelo'], salvo_fb['chave']), ('gemini', '', 'gemini-2.5-flash', 'chave-gemini-fallback'))
+        self.assertNotIn('chave-gemini-fallback', salvo_fb['sync'])
+        self.assertEqual(self.errors, [])
+
     @unittest.skipUnless(ATUALIZADO, 'Tarefas guiadas no Assistente')
     def test_agent_prepares_tasks_without_sending_or_losing_draft(self):
         page = self.page
