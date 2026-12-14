@@ -3,7 +3,7 @@ name: Validar e publicar SEI.RIO Essencial 1.5.6
 on:
   push:
     branches: [sei-rio-essencial-1-4, 'modernizacao-essencial-*', 'contraste-essencial-*']
-    paths-ignore: ['docs/**', 'README.md']
+    paths-ignore: ['docs/**', 'README.md', '.codex/**', '.agents/**']
   pull_request:
     branches: [sei-rio-essencial-1-4]
   workflow_dispatch:
