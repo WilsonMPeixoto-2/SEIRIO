@@ -4,24 +4,24 @@
   "portal": "https://sei-rio-extensoes.vercel.app",
   "products": {
     "plus": {
-      "version": "1.5.5",
-      "manifest": "3.9.5.17",
+      "version": "1.5.6",
+      "manifest": "3.9.5.18",
       "branch": "sei-rio-essencial-1-4",
-      "tag": "v3.9.5-rio.essencial-1.5.5",
-      "commit": "fc2fe4fb9fe2470af6f3ec17f4a62426fa20a444",
-      "published_at": "2026-12-07T16:23:42Z",
-      "ci": 47864755733,
+      "tag": "v3.9.5-rio.essencial-1.5.6",
+      "commit": "49e47e7544bbb8deb3fbfc3cfe7ffb0335d8918f",
+      "published_at": "2026-12-14T19:49:50Z",
+      "ci": 49376182073,
       "installer": {
-        "name": "SEI_RIO_ESSENCIAL_1_5_5.zip",
-        "url": "https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5.zip",
-        "sha256": "880dfad9a15be6ac90cc626332a3bd0269da3a0e94479a19ad2d8b1d5b3ad044",
-        "bytes": 9412943
+        "name": "SEI_RIO_ESSENCIAL_1_5_6.zip",
+        "url": "https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.6/SEI_RIO_ESSENCIAL_1_5_6.zip",
+        "sha256": "d621ee1168361058708321fed5818b76c39a8c73240ca71626a8d6a354951df3",
+        "bytes": 9117991
       },
       "source": {
-        "name": "SEI_RIO_ESSENCIAL_1_5_5_FONTE_TESTES.zip",
-        "url": "https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.5/SEI_RIO_ESSENCIAL_1_5_5_FONTE_TESTES.zip",
-        "sha256": "e6d5e004e314785794da7e944f812120bbe6beb9c30770b02524ae77a080d6c8",
-        "bytes": 32243916
+        "name": "SEI_RIO_ESSENCIAL_1_5_6_FONTE_TESTES.zip",
+        "url": "https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.6/SEI_RIO_ESSENCIAL_1_5_6_FONTE_TESTES.zip",
+        "sha256": "5a7a89855b0446f8249951bb2c32b75ce69e2ad9d1923e39827b41ca897e67c6",
+        "bytes": 32290914
       }
     },
     "login": {
