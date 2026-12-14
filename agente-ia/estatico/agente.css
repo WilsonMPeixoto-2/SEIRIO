@@ -582,6 +582,30 @@ dialog.modal[open]::backdrop { background: rgba(12, 16, 24, .42); backdrop-filte
 .grupo-corpo { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e3); }
 .rodape-modal { margin-top: var(--e2); }
 
+/* Configuração rápida opcional do Google Gemini: cartão expansível acima dos seletores multiprovedor. */
+button.plana.atalho-gemini-rapido { font-size: 12px; color: var(--acento); }
+button.plana.atalho-gemini-rapido:hover:not(:disabled) { color: var(--acento-forte); }
+.gemini-rapido { border: 1px solid color-mix(in srgb, var(--acento) 38%, var(--linha)); border-radius: var(--r2); background: var(--superficie); }
+.gemini-rapido > summary {
+  cursor: pointer; padding: 10px var(--e3); list-style: none;
+  display: flex; align-items: flex-start; gap: 8px; position: relative; padding-right: 30px;
+}
+.gemini-rapido > summary::-webkit-details-marker { display: none; }
+.gemini-rapido > summary .svg { color: var(--acento); margin-top: 2px; }
+.gemini-rapido > summary strong { display: block; font-size: 12.5px; color: var(--ink); }
+.gemini-rapido > summary small { display: block; font-size: 11.5px; color: var(--ink-2); font-weight: 400; margin-top: 1px; }
+.gemini-rapido > summary::after {
+  content: ""; position: absolute; right: var(--e3); top: 15px;
+  width: 7px; height: 7px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3);
+  transform: rotate(45deg); transition: transform .15s ease;
+}
+.gemini-rapido[open] > summary::after { transform: rotate(-135deg); top: 18px; }
+.gemini-rapido[open] > summary { border-bottom: 1px solid var(--linha); background: var(--acento-suave); }
+.gemini-rapido-corpo { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e3); }
+.gemini-rapido-aviso { margin-top: 0; }
+.gemini-rapido-acoes { flex-wrap: wrap; }
+.gemini-rapido-acoes button { flex: 1 1 auto; }
+
 /* ---------------------------------------------------- Estúdio de Fluxo
    A página do estúdio (html/fluxos.html) usa ESTA folha: os tokens, os botões,
    os campos e o modal são os mesmos do painel. O que entra aqui é só o que a

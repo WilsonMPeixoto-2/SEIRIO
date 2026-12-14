@@ -15,7 +15,7 @@ import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor, type TelaAtual } from "../motor/motor";
 import { promptSistema } from "../motor/prompt";
-import { aceitaImagem, COMPATIVEIS, ehErroDeImagem, ENDERECO_OUTRO, ErroProvedor, traduzirErroDeVisao, atalhoDeEndereco, campoModeloEhSelect, conferirChave, criarProvedor, DOC_CHAVES, enderecoDoServico, listarModelos, MODELO_OUTRO, MODELO_PADRAO, normalizarUrl, SERVICOS, TEMPERATURA_PADRAO, type Ajustes, type Servico } from "../motor/provedor";
+import { aceitaImagem, COMPATIVEIS, ehErroDeImagem, ENDERECO_OUTRO, ErroProvedor, traduzirErroDeVisao, atalhoDeEndereco, campoModeloEhSelect, conferirChave, criarProvedor, DOC_CHAVES, enderecoDoServico, listarModelos, MODELO_GEMINI_PREFERIDO, MODELO_OUTRO, MODELO_PADRAO, normalizarUrl, ordenarModelosParaSeletor, SERVICOS, TEMPERATURA_PADRAO, type Ajustes, type ModeloDisponivel, type Servico } from "../motor/provedor";
 import { RegistroTools, type ServicoDeImagens } from "../motor/tools";
 import type { DecisaoPlano, ImagemPronta, InterfaceMotor, Mensagem, PlanoPrevisto, Tarefa, Uso } from "../motor/tipos";
 import { PontePainel } from "../ponte/cliente";
@@ -34,6 +34,7 @@ import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
 import { CHAVE_CONFIG, configPadrao } from "./config";
+import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
 import { anotar, blocoDeMemoria, guardarMemoria, listarMemoria, MAX_TEXTO, type Lembranca } from "./memoria";
@@ -1123,7 +1124,7 @@ class App {
   }
 
   /** O atalho mostra apenas serviço, chave e modelo; a engrenagem abre a configuração completa. */
-  private abrirConfig(soServico = false): void {
+  private abrirConfig(soServico = false, opcoes: { abrirGeminiRapido?: boolean } = {}): void {
     const servico = h(
       "select",
       { "aria-label": "Servi\u00E7o de IA" },
@@ -1142,7 +1143,7 @@ class App {
       h("option", { value: "" }, "Outro (digitar o endere\u00E7o)"),
     );
     const ajudaUrl = h("div", { class: "ajuda" });
-    const chave = h("input", { id: "chave-do-servico", type: "password", placeholder: "sk-or-v1-...", value: this.config.chave, autocomplete: "off", autofocus: true, "aria-label": "Chave do servi\u00E7o" });
+    const chave = h("input", { id: "chave-do-servico", type: "password", placeholder: "sk-or-v1-...", value: this.config.chave, autocomplete: "off", ...(opcoes.abrirGeminiRapido ? {} : { autofocus: true }), "aria-label": "Chave do servi\u00E7o" });
     const verChave = h("button", { class: "icone", title: "Mostrar a chave", "aria-label": "Mostrar a chave" }, icone("olho"));
     verChave.addEventListener("click", () => {
       const escondida = chave.type === "password";
@@ -1247,13 +1248,19 @@ class App {
 
     // Uma opção explícita vazia impede o navegador de selecionar o primeiro modelo.
     const preencher = (lista: Awaited<ReturnType<typeof listarModelos>>, svc: Servico): void => {
+      const ordenada = ordenarModelosParaSeletor(lista, svc);
+      const rotuloModelo = (m: ModeloDisponivel) =>
+        svc === "openrouter"
+          ? `${m.nome} \u2014 US$ ${m.precoEntrada.toFixed(2)} / ${m.precoSaida.toFixed(2)}`
+          : svc === "gemini" && m.id === MODELO_GEMINI_PREFERIDO
+            ? `${m.nome} (recomendado)`
+            : m.nome;
       const criarOpcoes = (atual: string, auxiliar: boolean) => [
         h("option", { value: "" }, auxiliar ? "O mesmo da conversa" : "Escolha um modelo"),
-        ...(atual && !lista.some(m => m.id === atual)
-          ? [h("option", { value: atual }, catalogo ? `${atual} (ausente do catálogo)` : atual)]
+        ...(atual && !ordenada.some(m => m.id === atual)
+          ? [h("option", { value: atual }, catalogo ? `${atual} (ausente do cat\u00E1logo)` : atual)]
           : []),
-        ...lista.map(m => h("option", { value: m.id }, svc === "openrouter"
-          ? `${m.nome} — US$ ${m.precoEntrada.toFixed(2)} / ${m.precoSaida.toFixed(2)}` : m.nome)),
+        ...ordenada.map(m => h("option", { value: m.id }, rotuloModelo(m))),
       ];
       modelo.replaceChildren(...criarOpcoes(modeloAtual, false));
       if (svc === "compativel" && temCatalogo()) modelo.append(h("option", { value: MODELO_OUTRO }, "Outro (digitar o nome do modelo)"));
@@ -1860,6 +1867,71 @@ class App {
       atualizarResumos();
     };
 
+    let modal: HTMLDialogElement | null = null;
+    const geminiRapido = secaoGeminiRapido({
+      aberto: Boolean(opcoes.abrirGeminiRapido),
+      chaveInicial: this.config.servico === "gemini" ? this.config.chave : "",
+      servicoAtual: this.config.servico,
+      temOutroConfigurado: Boolean(this.config.chave.trim()) && this.config.servico !== "gemini",
+      autorizar: () => autorizarEndereco(SERVICOS.gemini.url),
+      listar: (k, signal) => {
+        ++consulta;
+        consultando = false;
+        promessaConsulta = null;
+        modelo.disabled = modeloAux.disabled = false;
+        return listarModelos({ servico: "gemini", url: SERVICOS.gemini.url, chave: k, signal });
+      },
+      ativar: async (r) => {
+        ++consulta;
+        consultando = false;
+        promessaConsulta = null;
+        const auxiliar =
+          this.config.servico === "gemini" && r.modelos.some((m) => m.id === this.config.modeloAuxiliar)
+            ? this.config.modeloAuxiliar
+            : "";
+        await this.aplicarConfig({
+          ...this.config,
+          servico: "gemini",
+          url: "",
+          chave: r.chave,
+          modelo: r.escolha.modelo.id,
+          modeloAuxiliar: auxiliar,
+        });
+        modal?.close();
+        this.elStatusConfig.textContent = mensagemStatusGeminiRapido(r.escolha);
+        this.elEntrada.focus();
+      },
+      preencherNoFormulario: (r) => {
+        ++consulta;
+        consultando = false;
+        promessaConsulta = null;
+        modelo.disabled = modeloAux.disabled = false;
+        servico.value = "gemini";
+        chave.value = r.chave;
+        catalogo = new Set(r.modelos.map((m) => m.id));
+        modeloOutro = false;
+        modeloAuxOutro = false;
+        modeloAtual = r.escolha.modelo.id;
+        auxiliarAtual =
+          this.config.servico === "gemini" && catalogo.has(this.config.modeloAuxiliar)
+            ? this.config.modeloAuxiliar
+            : "";
+        preencher(r.modelos, "gemini");
+        listaModelos.replaceChildren(...r.modelos.map((m) => h("option", { value: m.id })));
+        ajudaModelo.textContent = r.escolha.preferido
+          ? `Modelo recomendado (${MODELO_GEMINI_PREFERIDO}) pr\u00E9-selecionado a partir de /models. Voc\u00EA pode escolher outro modelo da lista.`
+          : `${MODELO_GEMINI_PREFERIDO} n\u00E3o apareceu no cat\u00E1logo; selecionamos o modelo dispon\u00EDvel ${r.escolha.modelo.id}. Confira a sele\u00E7\u00E3o antes de salvar.`;
+        ajustarServico();
+        atualizarResumos();
+        modelo.focus();
+      },
+      reportar: (textoStatus, tipo = "") => {
+        status.className = tipo ? `status ${tipo}` : "status";
+        status.textContent = textoStatus;
+      },
+      aindaAberto: () => Boolean(modal?.open),
+    });
+
     const salvar = h("button", { class: "primario" }, soServico ? "Salvar configuração" : "Salvar");
     const dlg = this.abrirModal({
       titulo: soServico ? "Chave e modelo" : "Configura\u00E7\u00E3o",
@@ -1867,6 +1939,7 @@ class App {
         grupo(
           "Servi\u00E7o de IA",
           resumos.ia,
+          geminiRapido.elemento,
           h("div", { class: "campo" }, h("label", {}, "Serviço de IA"), servico, ajudaServico),
           campoUrl,
           h(
@@ -1997,10 +2070,12 @@ class App {
       acoes: [status, h("button", { onclick: () => dlg.close() }, "Cancelar"), salvar],
     });
 
+    modal = dlg;
     dlg.addEventListener(
       "close",
       () => {
         ++consulta;
+        geminiRapido.cancelar();
         this.redesenharConfig = [];
         this.redesenharArquivo = null;
         this.recarregarCamposConfig = null;
@@ -2114,7 +2189,8 @@ class App {
     });
     preencher([], servico.value as Servico);
     ajustarServico();
-    void carregarModelos(false);
+    if (opcoes.abrirGeminiRapido) geminiRapido.focarChave();
+    else void carregarModelos(false);
   }
 
   /**
@@ -3147,7 +3223,15 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       h("div", { class: "entrada-config" },
         h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
           this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
-        this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " · ", this.config.modelo) : null),
+        !this.config.chave
+          ? h(
+              "button",
+              { class: "plana atalho-gemini-rapido", onclick: () => this.abrirConfig(true, { abrirGeminiRapido: true }) },
+              icone("faisca", 14),
+              "Configura\u00E7\u00E3o r\u00E1pida: Google Gemini (opcional)",
+            )
+          : null,
+        this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo) : null),
       h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
         h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
       this.config.chave ? h("details", { class: "pedidos-contextuais" },

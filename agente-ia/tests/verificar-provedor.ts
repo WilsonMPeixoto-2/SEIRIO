@@ -4,7 +4,7 @@
  * `fetch` é substituído por um que grava o que recebeu.
  */
 
-import { Acumulador, aceitaImagem, ehErroDeImagem, ErroProvedor, traduzirErroDeVisao, comCache, atalhoDeEndereco, criarProvedor, enderecoDoServico, ENDERECO_OUTRO, lerSSE, limparAssinaturasDeOutro, listarModelos, parametroRecusado, serveParaConversar, SERVICOS, TEMPERATURA_PADRAO, campoModeloEhSelect, enderecoLocal, esperaDaTentativa, mensagemDeErro, valeRepetir, valorSelectEndereco } from "../src/motor/provedor";
+import { Acumulador, aceitaImagem, ehErroDeImagem, ErroProvedor, traduzirErroDeVisao, comCache, atalhoDeEndereco, criarProvedor, enderecoDoServico, ENDERECO_OUTRO, escolherModeloGeminiRapido, lerSSE, limparAssinaturasDeOutro, listarModelos, MODELO_GEMINI_PREFERIDO, ordenarModelosParaSeletor, parametroRecusado, serveParaConversar, SERVICOS, TEMPERATURA_PADRAO, campoModeloEhSelect, enderecoLocal, esperaDaTentativa, mensagemDeErro, valeRepetir, valorSelectEndereco, type ModeloDisponivel } from "../src/motor/provedor";
 import { promptSistema } from "../src/motor/prompt";
 import type { ChamadaTool, PedidoLLM } from "../src/motor/tipos";
 import { checar, secao, lanca } from "./util";
@@ -583,5 +583,106 @@ export async function verificarImagemNoProvedor(): Promise<void> {
     );
     checar("POST /chat/completions usa redirect: error", redirectUsado === "error", redirectUsado);
     checar("SSE sem quebra de linha final ainda entrega o ultimo pedaco", rSemLf.texto === "fim-sem-lf", rSemLf);
+  }
+}
+
+export async function verificarGeminiRapidoProvedor(): Promise<void> {
+  const modelo = (id: string, nome = id): ModeloDisponivel => ({ id, nome, contexto: 0, precoEntrada: 0, precoSaida: 0, imagem: null });
+
+  secao("provedor: selecao e fallback da configuracao rapida Google Gemini");
+  {
+    checar("modelo preferencial documentado", MODELO_GEMINI_PREFERIDO === "gemini-4-hydrogen");
+
+    const comPreferido = escolherModeloGeminiRapido([modelo("gemini-2.5-flash"), modelo("gemini-4-hydrogen"), modelo("gemini-2.5-pro")]);
+    checar("prioriza gemini-4-hydrogen quando presente em /models", comPreferido?.modelo.id === "gemini-4-hydrogen" && comPreferido.preferido === true, comPreferido);
+
+    const comSufixo = escolherModeloGeminiRapido([modelo("gemini-2.5-flash"), modelo("gemini-4-hydrogen-001")]);
+    checar("usa variante versionada de hydrogen como primeiro fallback explicito", comSufixo?.modelo.id === "gemini-4-hydrogen-001" && comSufixo.preferido === false, comSufixo);
+
+    const fallbackFlash = escolherModeloGeminiRapido([modelo("gemini-2.0-flash"), modelo("gemini-2.5-pro"), modelo("gemini-2.5-flash")]);
+    checar("sem hydrogen, prefere Flash estavel mais recente antes de Pro", fallbackFlash?.modelo.id === "gemini-2.5-flash" && fallbackFlash.preferido === false, fallbackFlash);
+
+    const fallbackLite = escolherModeloGeminiRapido([modelo("gemini-2.5-pro"), modelo("gemini-2.5-flash-lite")]);
+    checar("sem Flash estavel, prefere variante Flash antes de Pro", fallbackLite?.modelo.id === "gemini-2.5-flash-lite" && fallbackLite.preferido === false, fallbackLite);
+
+    const fallbackGenerico = escolherModeloGeminiRapido([modelo("gemini-teste-b"), modelo("gemini-teste-a")]);
+    checar("fallback deterministico para modelos genericos do catalogo", fallbackGenerico?.modelo.id === "gemini-teste-a" && fallbackGenerico.preferido === false, fallbackGenerico);
+
+    checar("catalogo vazio devolve null (nao inventa ID)", escolherModeloGeminiRapido([]) === null);
+    checar(
+      "catalogo so com modelos fora de conversa devolve null",
+      escolherModeloGeminiRapido([modelo("gemini-embedding-001"), modelo("imagen-3.0"), modelo("veo-2.0")]) === null,
+    );
+
+    const ordenadosGemini = ordenarModelosParaSeletor([modelo("gemini-2.5-flash"), modelo("gemini-2.5-pro"), modelo("gemini-4-hydrogen")], "gemini");
+    checar("ordenarModelosParaSeletor coloca gemini-4-hydrogen no topo no Gemini", ordenadosGemini[0]?.id === "gemini-4-hydrogen", ordenadosGemini);
+    const ordenadosOR = ordenarModelosParaSeletor([modelo("a"), modelo("gemini-4-hydrogen")], "openrouter");
+    checar("ordenarModelosParaSeletor nao altera outros servicos", ordenadosOR[0]?.id === "a", ordenadosOR);
+  }
+
+  secao("provedor: Gemini com tools nao forca reasoning_effort e preserva OpenRouter");
+  {
+    const tools = [{ type: "function" as const, function: { name: "processos_listar", description: "lista", parameters: { type: "object" as const, properties: {}, additionalProperties: false as const } } }];
+    const gem = espiao([]);
+    await criarProvedor({ servico: "gemini", chave: "AIza-teste", modelo: "gemini-4-hydrogen", fetch: gem.f }).conversar(
+      { mensagens: [{ role: "user", content: "oi" }], tools },
+      new AbortController().signal,
+      () => {},
+    );
+    checar("gemini usa endpoint compativel oficial", gem.chamadas[0].url === "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    checar("gemini envia model gemini-4-hydrogen", gem.chamadas[0].corpo.model === "gemini-4-hydrogen");
+    checar("gemini NAO forca reasoning_effort com tools", gem.chamadas[0].corpo.reasoning_effort === undefined, gem.chamadas[0].corpo);
+    checar("gemini NAO envia provider do OpenRouter", gem.chamadas[0].corpo.provider === undefined);
+
+    const or = espiao([]);
+    await criarProvedor({ servico: "openrouter", chave: "sk-or-teste", modelo: "anthropic/claude-sonnet-5", fetch: or.f }).conversar(
+      { mensagens: [{ role: "user", content: "oi" }], tools },
+      new AbortController().signal,
+      () => {},
+    );
+    checar("openrouter preserva provider.data_collection deny", (or.chamadas[0].corpo.provider as { data_collection?: string })?.data_collection === "deny", or.chamadas[0].corpo);
+  }
+
+  secao("provedor: erros claros do Gemini sem fallback silencioso e cancelamento em /models");
+  {
+    const msg429 = mensagemDeErro(429, "Quota exceeded for FreeTier", "gemini", "45");
+    checar("429 Gemini menciona cota, AI Studio, sem cobranca automatica e Retry-After", /cota/i.test(msg429) && /AI Studio/.test(msg429) && /ativa\u00E7\u00E3o autom\u00E1tica de cobran\u00E7a/i.test(msg429) && /45 segundos/.test(msg429), msg429);
+
+    const msg404 = mensagemDeErro(404, "model not found", "gemini");
+    checar("404 Gemini informa indisponibilidade sem fallback pago", /n\u00E3o est\u00E1 dispon\u00EDvel/i.test(msg404) && /nenhum modelo pago/i.test(msg404), msg404);
+
+    const msg503 = mensagemDeErro(503, "Service Unavailable", "gemini");
+    checar("503 Gemini informa indisponibilidade temporaria sem troca automatica", /temporariamente indispon\u00EDvel/i.test(msg503) && /nenhum outro modelo/i.test(msg503), msg503);
+
+    // 429 por quota esgotada no Gemini nao insiste nem aciona outro modelo.
+    let chamadas = 0;
+    const f429 = (async () => {
+      chamadas += 1;
+      return { ok: false, status: 429, headers: { get: () => null }, text: async () => JSON.stringify({ error: { message: "Quota exceeded for quota metric GenerateRequestsPerDay" } }) } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const err429 = await lanca(() =>
+      criarProvedor({ servico: "gemini", chave: "AIza-teste", modelo: "gemini-4-hydrogen", fetch: f429 }).conversar(PEDIDO, new AbortController().signal, () => {}),
+    );
+    checar("429 por cota no Gemini falha sem repetir nem trocar modelo", chamadas === 1 && /AI Studio/.test(err429?.message ?? ""), { chamadas, msg: err429?.message });
+
+    // listarModelos 503 no Gemini informa indisponibilidade temporaria.
+    const err503 = await lanca(() => listarModelos({ servico: "gemini", chave: "AIza-teste", fetch: espiao([{ status: 503, corpo: "unavailable" }]).f }));
+    checar("listarModelos 503 no Gemini explica indisponibilidade temporaria", /temporariamente indispon\u00EDvel/i.test(err503?.message ?? ""), err503?.message);
+
+    // listarModelos respeita cancelamento externo (signal).
+    const ac = new AbortController();
+    ac.abort(new DOMException("cancelado", "AbortError"));
+    const errCancel = await lanca(() =>
+      listarModelos({
+        servico: "gemini",
+        chave: "AIza-teste",
+        signal: ac.signal,
+        fetch: (async (_u: string, init?: RequestInit) => {
+          if (init?.signal?.aborted) throw init.signal.reason;
+          return { ok: true, status: 200, json: async () => ({ data: [] }) } as unknown as Response;
+        }) as unknown as typeof fetch,
+      }),
+    );
+    checar("listarModelos propaga cancelamento sem virar erro de timeout", (errCancel as Error | null)?.name === "AbortError", errCancel);
   }
 }

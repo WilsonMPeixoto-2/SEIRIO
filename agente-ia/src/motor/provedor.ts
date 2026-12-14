@@ -29,6 +29,8 @@ import type { ChamadaTool, PedidoLLM, Provedor, RespostaLLM, Uso } from "./tipos
 
 export const URL_OPENROUTER = "https://openrouter.ai/api/v1";
 export const MODELO_PADRAO = "anthropic/claude-sonnet-5";
+/** Modelo preferencial sugerido na configuração rápida opcional do Google Gemini quando presente em `/models`. */
+export const MODELO_GEMINI_PREFERIDO = "gemini-4-hydrogen";
 
 interface Delta {
   content?: string | null;
@@ -392,7 +394,7 @@ export class ErroProvedor extends Error {
 
 /** O 429 é de falta de crédito (permanente) e não de pressa (passageiro)? */
 export function semCredito(corpo: string): boolean {
-  return /insufficient_quota|exceeded your current quota|billing|sem cr\u00E9dito/i.test(corpo);
+  return /insufficient_quota|exceeded your current quota|quota exceeded|billing|sem cr\u00E9dito/i.test(corpo);
 }
 
 /**
@@ -474,7 +476,13 @@ export function mensagemDeErro(status: number, corpo: string, servico: Servico =
   }
   if (status === 401 || status === 403) return `A chave do ${onde} foi recusada. Confira a chave nas configura\u00E7\u00F5es do agente.`;
   if (servico === "gemini" && (status === 402 || status === 429)) {
-    return `O Gemini atingiu um limite ou uma restrição de cota do projeto (${status}). Confira os limites no AI Studio antes de tentar novamente.`;
+    const espera = status === 429 ? segundosDoRetryAfter(retryAfter) : null;
+    return (
+      `O Gemini atingiu um limite ou uma restri\u00E7\u00E3o de cota do projeto (${status})` +
+      `${espera ? ` \u2014 tente novamente em cerca de ${espera} segundos` : ""}. ` +
+      "Na camada gratuita, novas chamadas s\u00E3o bloqueadas sem ativa\u00E7\u00E3o autom\u00E1tica de cobran\u00E7a nem troca silenciosa para outro modelo. " +
+      "Confira os limites no AI Studio antes de tentar novamente."
+    );
   }
   if (status === 402) return `Sem cr\u00E9dito no ${onde} para este modelo. Adicione cr\u00E9ditos ou escolha um modelo mais barato.`;
   // O agente depende de ferramentas: é com elas que ele lê o processo e
@@ -485,6 +493,9 @@ export function mensagemDeErro(status: number, corpo: string, servico: Servico =
   }
   if ([400, 422].includes(status) && /(?:tools?|function calling).{0,45}(?:not supported|unsupported|not available)|(?:does not support|unsupported).{0,25}(?:tools?|function calling)/i.test(msg)) {
     return "O modelo escolhido não aceita as ferramentas do agente. Escolha outro modelo nas configurações.";
+  }
+  if (status === 404 && servico === "gemini") {
+    return "O modelo configurado n\u00E3o est\u00E1 dispon\u00EDvel no Google Gemini (404). Abra Chave e modelo, atualize o cat\u00E1logo e escolha outro modelo dispon\u00EDvel; nenhum modelo pago foi acionado automaticamente.";
   }
   if (status === 404 && servico !== "openrouter") return `O ${onde} respondeu 404. Confira o endere\u00E7o (costuma terminar em /v1) e o nome do modelo.`;
   if (status === 429) {
@@ -501,6 +512,11 @@ export function mensagemDeErro(status: number, corpo: string, servico: Servico =
       "Cada pergunta do agente leva junto o cat\u00E1logo de ferramentas do SEI (cerca de 9 mil tokens), e conta nova costuma ter limite baixo por minuto. " +
       "Se repetir, escolha um modelo com limite maior (um \"mini\" costuma ter) ou aumente o limite da sua conta."
     );
+  }
+  if (status === 503) {
+    return servico === "gemini"
+      ? "O Google Gemini est\u00E1 temporariamente indispon\u00EDvel (503). Tente novamente em instantes; nenhum outro modelo foi acionado automaticamente."
+      : `O ${onde} est\u00E1 temporariamente indispon\u00EDvel (503). Tente novamente em instantes.`;
   }
   // O pedido leva `data_collection: "deny"`: se todo provedor daquele modelo
   // guarda ou treina com os dados, o OpenRouter fica sem para onde rotear.
@@ -684,6 +700,61 @@ export interface ModeloDisponivel {
   imagem: boolean | null;
 }
 
+export interface EscolhaModeloGemini {
+  modelo: ModeloDisponivel;
+  /** Verdadeiro quando `MODELO_GEMINI_PREFERIDO` estava no catálogo retornado por `/models`. */
+  preferido: boolean;
+}
+
+/** Extrai a versão numérica (ex.: `gemini-2.5-flash` -> `2.5`) para ordenar fallback determinístico. */
+function versaoGemini(id: string): number {
+  const m = /^gemini-(\d+(?:\.\d+)?)/i.exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
+/** Faixa de prioridade para fallback seguro no catálogo Gemini quando `gemini-4-hydrogen` não está presente. */
+function faixaFallbackGemini(id: string): number {
+  if (/^gemini-4-hydrogen(?:[-.]|$)/i.test(id)) return 0;
+  if (/flash/i.test(id) && !/lite|exp|preview|thinking/i.test(id)) return 1;
+  if (/flash/i.test(id)) return 2;
+  if (!/(?:^|[-.])(pro|ultra|exp)(?:[-.]|$)/i.test(id)) return 3;
+  return 4;
+}
+
+/**
+ * Escolhe o modelo inicial da configuração rápida opcional do Google Gemini
+ * exclusivamente entre os modelos compatíveis retornados por `/models`.
+ *
+ * Prioriza `gemini-4-hydrogen` quando presente no catálogo; se o ID mudar ou
+ * não estiver disponível para a chave, escolhe o melhor modelo Gemini retornado
+ * pela própria API (preferindo variantes Flash mais recentes), sem inventar IDs
+ * nem ativar cobrança ou fallback silencioso durante a conversa.
+ */
+export function escolherModeloGeminiRapido(modelos: readonly ModeloDisponivel[]): EscolhaModeloGemini | null {
+  const validos = modelos.filter((m) => typeof m.id === "string" && m.id.trim() !== "" && serveParaConversar("gemini", m.id));
+  if (!validos.length) return null;
+  const exato = validos.find((m) => m.id === MODELO_GEMINI_PREFERIDO);
+  if (exato) return { modelo: exato, preferido: true };
+  const ordenados = [...validos].sort((a, b) => {
+    const fa = faixaFallbackGemini(a.id);
+    const fb = faixaFallbackGemini(b.id);
+    if (fa !== fb) return fa - fb;
+    const va = versaoGemini(a.id);
+    const vb = versaoGemini(b.id);
+    if (va !== vb) return vb - va;
+    return a.id.localeCompare(b.id);
+  });
+  return { modelo: ordenados[0], preferido: false };
+}
+
+/** Coloca `gemini-4-hydrogen` no topo do seletor Gemini quando presente no catálogo. */
+export function ordenarModelosParaSeletor(modelos: readonly ModeloDisponivel[], servico: Servico): ModeloDisponivel[] {
+  if (servico !== "gemini") return [...modelos];
+  const idx = modelos.findIndex((m) => m.id === MODELO_GEMINI_PREFERIDO);
+  if (idx <= 0) return [...modelos];
+  return [modelos[idx], ...modelos.slice(0, idx), ...modelos.slice(idx + 1)];
+}
+
 /**
  * Modelos para o seletor do painel.
  *
@@ -691,43 +762,68 @@ export interface ModeloDisponivel {
  * mostrar preço. Num serviço compatível, `/models` costuma devolver só os ids:
  * o painel lista todos e avisa que nem todo modelo sabe usar ferramentas.
  */
-async function consultarMetadados<T>(f: typeof fetch, endereco: string, servico: Servico, chave?: string): Promise<T> {
-  const sinal = AbortSignal.timeout(15000);
+async function consultarMetadados<T>(f: typeof fetch, endereco: string, servico: Servico, chave?: string, cancelar?: AbortSignal): Promise<T> {
+  const controle = new AbortController();
+  let expirou = false;
+  const relogio = setTimeout(() => {
+    expirou = true;
+    controle.abort(new DOMException("Tempo esgotado", "TimeoutError"));
+  }, 15000);
+  const aoCancelar = () => controle.abort(cancelar?.reason ?? new DOMException("cancelado", "AbortError"));
+  if (cancelar?.aborted) aoCancelar();
+  else cancelar?.addEventListener("abort", aoCancelar, { once: true });
   try {
-    const r = await f(endereco, { headers: chave ? cabecalhos(servico, chave) : {}, signal: sinal, redirect: "error" });
+    const r = await f(endereco, { headers: chave ? cabecalhos(servico, chave) : {}, signal: controle.signal, redirect: "error" });
     if (!r.ok) {
-      if (r.status === 429) throw new Error("Limite de uso ou cota atingida (429). Consulte os limites do seu projeto e tente mais tarde.");
-      if (r.status === 404) throw new Error("O endereço do catálogo não foi encontrado (404). Confira o serviço configurado.");
+      if (r.status === 429) {
+        throw new Error(
+          servico === "gemini"
+            ? "Limite de uso ou cota atingida no Google Gemini (429). Na camada gratuita, novas chamadas s\u00E3o bloqueadas sem cobran\u00E7a autom\u00E1tica. Consulte os limites no AI Studio e tente mais tarde."
+            : "Limite de uso ou cota atingida (429). Consulte os limites do seu projeto e tente mais tarde.",
+        );
+      }
+      if (r.status === 404) throw new Error("O endere\u00E7o do cat\u00E1logo n\u00E3o foi encontrado (404). Confira o servi\u00E7o configurado.");
       if (r.status === 401 || r.status === 403) {
         if (r.status === 403 && servico === "compativel" && enderecoLocal(endereco)) {
           throw new Error(mensagemDeErro(403, "", servico, null, new URL(endereco).origin));
         }
-        throw new Error(r.status === 401 ? "Chave recusada (401). Confira a chave deste serviço." : "Acesso negado (403). Confira as permissões do projeto.");
+        throw new Error(r.status === 401 ? "Chave recusada (401). Confira a chave deste servi\u00E7o." : "Acesso negado (403). Confira as permiss\u00F5es do projeto.");
       }
-      throw new Error(`O serviço não conseguiu atender ao pedido (HTTP ${r.status}).`);
+      if (r.status === 503) {
+        throw new Error(
+          servico === "gemini"
+            ? "O Google Gemini est\u00E1 temporariamente indispon\u00EDvel (503). Tente novamente em instantes; nenhum outro modelo foi ativado."
+            : "O servi\u00E7o est\u00E1 temporariamente indispon\u00EDvel (503). Tente novamente em instantes.",
+        );
+      }
+      throw new Error(`O servi\u00E7o n\u00E3o conseguiu atender ao pedido (HTTP ${r.status}).`);
     }
     return await r.json() as T;
   } catch (erro) {
-    if (sinal.aborted || (erro instanceof Error && erro.name === "TimeoutError")) throw new Error("O serviço demorou a responder. Tente atualizar novamente.");
-    if (erro instanceof TypeError) throw new Error("Não foi possível conectar ao serviço. Confira a conexão e o endereço.");
-    if (erro instanceof SyntaxError) throw new Error("O serviço devolveu uma resposta inválida.");
+    if (cancelar?.aborted) throw erro;
+    if (expirou || (erro instanceof Error && erro.name === "TimeoutError")) throw new Error("O servi\u00E7o demorou a responder. Tente atualizar novamente.");
+    if (erro instanceof TypeError) throw new Error("N\u00E3o foi poss\u00EDvel conectar ao servi\u00E7o. Confira a conex\u00E3o e o endere\u00E7o.");
+    if (erro instanceof SyntaxError) throw new Error("O servi\u00E7o devolveu uma resposta inv\u00E1lida.");
     throw erro;
+  } finally {
+    clearTimeout(relogio);
+    cancelar?.removeEventListener("abort", aoCancelar);
   }
 }
 
-export async function listarModelos(o: { servico?: Servico; url?: string; chave?: string; fetch?: typeof fetch } = {}): Promise<ModeloDisponivel[]> {
+export async function listarModelos(o: { servico?: Servico; url?: string; chave?: string; fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<ModeloDisponivel[]> {
   const f = o.fetch ?? fetch;
   const servico = o.servico ?? "openrouter";
   const endereco = `${base({ servico, url: o.url })}/models`;
   if (servico !== "openrouter") {
-    const j = await consultarMetadados<{ data?: Array<{ id: string; display_name?: string; supported_parameters?: string[] }> }>(f, endereco, servico, o.chave);
+    const j = await consultarMetadados<{ data?: Array<{ id: string; display_name?: string; supported_parameters?: string[] }> }>(f, endereco, servico, o.chave, o.signal);
     return (j.data ?? [])
       .filter(m => typeof m.id === "string" && (!Array.isArray(m.supported_parameters) || m.supported_parameters.includes("tools")))
       .map((m) => ({ id: m.id.replace(/^models\//, ""), nome: m.display_name ?? m.id.replace(/^models\//, ""), contexto: 0, precoEntrada: 0, precoSaida: 0, imagem: null }))
       .filter((m) => serveParaConversar(servico, m.id))
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }
-  const j = await consultarMetadados<{ data: ModeloDoOpenRouter[] }>(f, endereco, servico);
+  const j = await consultarMetadados<{ data: ModeloDoOpenRouter[] }>(f, endereco, servico, undefined, o.signal);
   return j.data
     .filter((m) => m.supported_parameters?.includes("tools") && !m.id.endsWith(":batch"))
     .map((m) => ({
@@ -796,13 +892,13 @@ export function traduzirErroDeVisao(erro: unknown, modelo: string): unknown {
 }
 
 /** Confere a chave: `GET /key` no OpenRouter, `GET /models` autenticado nos demais. */
-export async function conferirChave(o: { chave: string; servico?: Servico; url?: string; fetch?: typeof fetch }): Promise<{ ok: boolean; limite?: number | null; usado?: number }> {
+export async function conferirChave(o: { chave: string; servico?: Servico; url?: string; fetch?: typeof fetch; signal?: AbortSignal }): Promise<{ ok: boolean; limite?: number | null; usado?: number }> {
   const f = o.fetch ?? fetch;
   const servico = o.servico ?? "openrouter";
   if (servico !== "openrouter") {
-    await consultarMetadados(f, `${base({ servico, url: o.url })}/models`, servico, o.chave);
+    await consultarMetadados(f, `${base({ servico, url: o.url })}/models`, servico, o.chave, o.signal);
     return { ok: true };
   }
-  const j = await consultarMetadados<{ data?: { limit?: number | null; usage?: number } }>(f, `${URL_OPENROUTER}/key`, servico, o.chave);
+  const j = await consultarMetadados<{ data?: { limit?: number | null; usage?: number } }>(f, `${URL_OPENROUTER}/key`, servico, o.chave, o.signal);
   return { ok: true, limite: j.data?.limit ?? null, usado: j.data?.usage };
 }
