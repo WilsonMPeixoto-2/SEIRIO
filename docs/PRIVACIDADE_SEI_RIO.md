@@ -1,7 +1,7 @@
 # Privacidade e permissões do SEIRIO
 
-**Última atualização:** 07/12/2026 (Brasília)  
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.5** (`3.9.5.17`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
+**Última atualização:** 14/12/2026 (Brasília)  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.6** (`3.9.5.18`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
 **Página pública da política:** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.5)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.6)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
@@ -54,9 +54,7 @@ Os recursos externos têm finalidades próprias e devem ser usados apenas com co
 3. **Integrações opcionais de planilhas/skills (opcional):** somente quando configuradas pelo usuário (ex.: pasta pública no GitHub para skills da equipe).
 
 
-**Integrações herdadas:** mapas OpenStreetMap/Nominatim, consulta de normas públicas, importação de documentos públicos no Google, TinyURL e prévia de fórmulas CodeCogs podem comunicar com serviços externos. Na versão 1.5.5, não use encurtamento de links internos/assinados do SEI nem inclua dados institucionais protegidos em fórmulas, mapas ou outros serviços. Não há autorização para exportar documentos do SEI ao Google. As medidas adicionais da candidata 1.5.6 não são apresentadas aqui como publicadas.
-
-**Notas de privacidade da candidata 1.5.6 (não publicada):** o encurtador TinyURL bloqueia endereços internos do SEI.Rio e parâmetros conhecidos de sessão/documento, exigindo confirmação do envio da URL integral e do alias; a prévia LaTeX exige clique explícito antes do envio ao CodeCogs. A proteção não substitui a avaliação humana. O acompanhamento de blocos pode comparar contagens de assinaturas, números de documentos, estado e horário em `chrome.storage.session`, com chave de escopo separada por origem, unidade e usuário. Não guarda texto documental nem nomes de signatários nesse registro de comparação. Os resultados de consultas fornecidos ao modelo seguem a política de IA acima; não há novo servidor de coleta. A pesquisa temática não cria índice remoto próprio. Nenhuma ampliação de permissões.
+**Integrações herdadas e proteções da 1.5.6:** mapas OpenStreetMap/Nominatim, consulta de normas públicas, importação de documentos públicos no Google, TinyURL e prévia de fórmulas CodeCogs podem comunicar com serviços externos. A partir da versão **1.5.6**, o encurtador TinyURL bloqueia endereços internos do SEI.Rio e parâmetros conhecidos de sessão/documento, exigindo confirmação explícita da URL integral e do alias (com `no-referrer`, sem credenciais e sem redirecionamento); a prévia LaTeX exige clique explícito do usuário antes de enviar ao CodeCogs. Essas proteções não substituem a avaliação humana: não inclua dados institucionais protegidos em fórmulas, mapas ou serviços externos. Não há autorização para exportar documentos do SEI ao Google. O acompanhamento de blocos de assinatura do Assistente pode comparar contagens de assinaturas, números de documentos, estado e horário em `chrome.storage.session`, com chave separada por origem, unidade e usuário — sem gravar conteúdo documental nem nomes de signatários nesse registro de comparação. A pesquisa temática usa apenas o índice nativo do SEI, sem criar índice remoto próprio e sem ampliação de permissões.
 
 ---
 
