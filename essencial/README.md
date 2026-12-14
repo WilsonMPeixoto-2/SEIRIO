@@ -1,8 +1,30 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.6
+# SEIRIO Plus — SEI.RIO Essencial 1.5.7
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-## Novidades da 1.5.6 (manifesto `3.9.5.18`)
+## Novidades da 1.5.7 (manifesto `3.9.5.19`)
+
+Consolidação sobre a base municipal publicada 1.5.6 com melhorias seletivas verificadas do upstream SEI-Pro `v3.9.8` (sem substituição em bloco), configuração rápida opcional do Google Gemini preservando a arquitetura multiprovedor e tooling de revisão multiagente/CI. Consulte o [catálogo de versões publicadas](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json) para verificar a distribuição vigente e seus checksums oficiais. A homologação de jornadas em sessão institucional é separada da validação automatizada.
+
+### Evolução seletiva do upstream SEI-Pro `v3.9.8`
+
+- **Menos recargas ocultas na abertura de processos:** corta `initDadosProcesso()` e o iframe oculto `#frmCheckerProcessoPro` (7 a 9 recargas redundantes) na tela do processo quando os módulos modernos de `processo/` já assumem capa, título, painéis e menu rápido, além de eliminar o `POST` extra por pasta aberta (`getLinksArvorePasta`) e persistir `configDataRecebimentoPro` a partir do histórico já coletado em `processo/` e `grade-controle/` (sem requisições extras e nunca em processos sigilosos).
+- **Marcar como não visualizado e proteção contra envio para unidade errada:** endurece `getProcessoNaoLido()` (link assinado da linha, pulo de sigilosos, fallback `infra_unidade_atual`, reconhecimento de redirect do SEI 5 e parada de loading em erro) e impede `resolverUnidade()` no `sei-nucleo` de enviar para outra sigla quando não há correspondência exata, com suporte a destinos diretos (`Envio.destinos`).
+- **Hipótese Legal opcional em nível Restrito:** `hipoteseObrigatoria(form)` em `sei-nucleo` e **Ações em Lote** passa a consultar a obrigatoriedade nativa do formulário (`lblHipoteseLegal.infraLabelObrigatorio`) com comportamento `fail-closed` (`true` se ausente), preservando integralmente a obrigatoriedade exigida no SEI.Rio 5.0.5.
+- **Certidão na instalação limpa e reload automático da árvore:** corrige o fallback de `getDocCertidao()` quando as opções nunca foram salvas (`getConfigValue` retornando `false`) e declara `var urlReload = false` em `getDocCertidao`, `setNewDoc` e `saveDuplicateArvore` para restabelecer o recarregamento automático da árvore sem conflitar com o botão permanente **Ordenar documentos** (`essencial/overlay/tree.js`).
+- **Estabilidade adicional e preservação do endurecimento municipal:** ignora colunas `td.prazoBoxDisplay` ao ler o atribuído na caixa (`sei-nucleo/caixa.ts`) e adiciona fallback seguro de instância CKEditor em `enableButtonSavePro()`. Permanecem intactos o editor municipal fixado (`js/editor/pagina.js`, travas `TinyURL`/`CodeCogs`, `modelo-limpo`), `ferramentas-pdf`, paginação completa de `blocos.ts`, remoção física dos scripts externos legados suspensos e o sistema de contraste WCAG 351/351.
+
+### Assistente de IA: configuração rápida opcional do Google Gemini
+
+- Novo cartão expansível opcional **"Configuração rápida: Google Gemini (opcional)"** no diálogo **Chave e modelo** (acima dos seletores completos de **Serviço de IA** e **Modelo**) e atalho opcional na tela inicial exibido apenas quando ainda não há chave configurada.
+- Prioriza `gemini-4-hydrogen` quando presente no catálogo `/models` da conta, com fallback determinístico para outro modelo Gemini compatível retornado pela API (nunca inventando IDs). Mensagens claras para erros `402`/`404`/`429`/`503`, sem ativação automática de cobrança nem troca silenciosa para modelo pago.
+- Aviso explícito sobre camada gratuita (*Free Tier*), limites de cota e tratamento de dados/LGPD (indicando OpenRouter com `data_collection: "deny"` e Ollama local). Preserva integralmente configurações existentes (OpenRouter, Ollama local, OpenAI, Anthropic, modelo auxiliar) e grava chaves exclusivamente em `chrome.storage.local`.
+
+### Tooling de revisão e higiene de CI
+
+- Perfis consultivos de revisão multiagente (`.codex/**` e `.agents/skills/revisao-multiagente/**`) e ajuste de `on.push.paths-ignore` no workflow `validate-essencial.yml` (mantendo `on.pull_request` completo para o check obrigatório `validar-pacote`).
+
+## Destaques preservados da 1.5.6 (manifesto `3.9.5.18`)
 
 Integração da manutenção dirigida e das funcionalidades assistidas de pesquisa documental e blocos de assinatura sobre a base municipal publicada 1.5.5. Consulte o [catálogo de versões publicadas](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json) para verificar a distribuição vigente. A homologação de jornadas em sessão institucional é separada da validação automatizada.
 
@@ -151,7 +173,7 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 A release 1.5.6 (manifesto `3.9.5.18`) foi publicada em 14/12/2026 às 16h49 (Brasília), após [CI aprovada](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/49376182073). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.6/SEI_RIO_ESSENCIAL_1_5_6.zip). SHA-256 `d621ee1168361058708321fed5818b76c39a8c73240ca71626a8d6a354951df3`; fonte/testes SHA-256 `5a7a89855b0446f8249951bb2c32b75ce69e2ad9d1923e39827b41ca897e67c6`. Avaliação inicial de campo da linha 1.5.x favorável; homologação por cenário da 1.5.6 pendente.
 
 
-O **SEIRIO Plus** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1`, a auditoria WCAG/MV3 da `1.5.2`, as correções operacionais e de segurança da `1.5.3` e o fechamento `fail-closed`/anti-redirect da `1.5.4`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
+O **SEIRIO Plus** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio sob a **GNU AGPL-3.0**. Combina a base municipal `v3.9.5-rio.1` (`cd9d0d3`), atualizações do SEI Pro `v3.9.5` (`d677998`), correções seletivas da `3.9.6`/`3.9.7`/`3.9.8`, o endurecimento próprio do SEIRIO, as dependências/bibliotecas atualizadas da `1.5.1`, a auditoria WCAG/MV3 da `1.5.2`, as correções operacionais e de segurança da `1.5.3` e o fechamento `fail-closed`/anti-redirect da `1.5.4`. Agradecemos a **Pedro Soares** e colaboradores do SEI Pro pelo projeto original.
 
 [Baixar fonte e montagem da 1.5.6](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.6/SEI_RIO_ESSENCIAL_1_5_6_FONTE_TESTES.zip) · [Código da tag publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.6) · [Créditos](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/CREDITOS.md) · [Licença](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/LICENSE.txt) · [Origem e avisos por versão](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/LICENCA-E-FONTES.md) · [Privacidade](https://sei-rio-extensoes.vercel.app/privacidade.html)
 
@@ -167,7 +189,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_6.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_7.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
