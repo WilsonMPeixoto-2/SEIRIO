@@ -1,7 +1,7 @@
 # Privacidade e permissões do SEIRIO
 
 **Última atualização:** 14/12/2026 (Brasília)  
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.6** (`3.9.5.18`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.7** (`3.9.5.19`) e **SEIRIO Login (Acesso Legível) 1.3.3**  
 **Página pública da política:** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.6)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.7)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
@@ -55,6 +55,8 @@ Os recursos externos têm finalidades próprias e devem ser usados apenas com co
 
 
 **Integrações herdadas e proteções da 1.5.6:** mapas OpenStreetMap/Nominatim, consulta de normas públicas, importação de documentos públicos no Google, TinyURL e prévia de fórmulas CodeCogs podem comunicar com serviços externos. A partir da versão **1.5.6**, o encurtador TinyURL bloqueia endereços internos do SEI.Rio e parâmetros conhecidos de sessão/documento, exigindo confirmação explícita da URL integral e do alias (com `no-referrer`, sem credenciais e sem redirecionamento); a prévia LaTeX exige clique explícito do usuário antes de enviar ao CodeCogs. Essas proteções não substituem a avaliação humana: não inclua dados institucionais protegidos em fórmulas, mapas ou serviços externos. Não há autorização para exportar documentos do SEI ao Google. O acompanhamento de blocos de assinatura do Assistente pode comparar contagens de assinaturas, números de documentos, estado e horário em `chrome.storage.session`, com chave separada por origem, unidade e usuário — sem gravar conteúdo documental nem nomes de signatários nesse registro de comparação. A pesquisa temática usa apenas o índice nativo do SEI, sem criar índice remoto próprio e sem ampliação de permissões.
+
+**Proteções e comportamento introduzidos na 1.5.7:** o cartão opcional **"Configuração rápida: Google Gemini (opcional)"** armazena a chave exclusivamente em `chrome.storage.local` (nunca em `chrome.storage.sync` nem `localStorage`), exibe aviso explícito sobre camada gratuita (*Free Tier*), limites de cota sem cobrança automática nem fallback silencioso para modelo pago e tratamento de dados/LGPD (indicando OpenRouter com `data_collection: "deny"` e Ollama local), e só consulta a API do Google mediante ação explícita do usuário com permissão de host concedida. As melhorias seletivas do upstream `v3.9.8` eliminam recargas ocultas na abertura do processo e gravam a data de recebimento (`configDataRecebimentoPro`) localmente apenas a partir do histórico já coletado e nunca para processos sigilosos. Nenhuma ampliação de permissões.
 
 ---
 
