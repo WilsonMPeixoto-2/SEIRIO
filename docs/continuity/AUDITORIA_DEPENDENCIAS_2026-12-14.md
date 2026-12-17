@@ -9,3 +9,9 @@ Base: SEIRIO Plus 1.5.7, manifesto 3.9.5.19; release pública 207b73b933eb94a029
 - Proposta isolada de resolução npm para @types/node 26.6.12, tsx 4.23.16, puppeteer-core 26.1.0 e fflate 0.8.4, sem scripts de instalação. Lockfiles candidatos gerados pelo npm e disponibilizados como evidência; **não** são considerados integrados antes da revisão e da CI no commit exato.
 - Inventário dos lockfiles de todos os módulos, consulta do registro, npm audit antes/depois e inventário inicial das bibliotecas vendorizadas. Itens sem versão identificada exigem inspeção interna; catálogo npm não prova a versão do bundle.
 - Sem credenciais reais, tráfego institucional, mudanças de permissões ou publicação. A versão 1.5.7 continua estável; o gate completo do produto e a sincronização documental são obrigatórios para eventual nova release.
+
+## Reconferencia de continuidade — 17/12/2026
+
+- Comparacao com a branch estavel: 1 commit a frente, nenhum atrasado, na revisao 6af4e496f1c4ab2136c4294d32829e6b624c849e.
+- Execucao 49428345128, job 152146594415: 28 modulos com resolucao candidata bem-sucedida e zero vulnerabilidades reportadas pelo npm audit antes e depois. Artefato 16826794587, ainda disponivel na reconferencia.
+- Os lockfiles candidatos ainda nao foram integrados. A publicacao permanece condicionada a revisao e homologacao do commit final.
