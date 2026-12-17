@@ -14,13 +14,13 @@
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",
     "@types/chrome": "^0.3.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
-    "tsx": "^4.19.2",
+    "tsx": "4.23.16",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   }
 }
