@@ -1,5 +1,6 @@
 name: Auditoria de dependencias e proposta de lockfiles
 on:
+  workflow_dispatch:
   pull_request:
     branches: [sei-rio-essencial-1-4]
     paths:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 jobs:
   inventario:
-    if: github.head_ref == 'manutencao/dependencias-2026-12-14'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'manutencao/dependencias-2026-12-14'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
