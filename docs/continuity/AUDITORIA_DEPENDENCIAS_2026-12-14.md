@@ -14,4 +14,7 @@ Base: SEIRIO Plus 1.5.7, manifesto 3.9.5.19; release pública 207b73b933eb94a029
 
 - Comparacao com a branch estavel: 1 commit a frente, nenhum atrasado, na revisao 6af4e496f1c4ab2136c4294d32829e6b624c849e.
 - Execucao 49428345128, job 152146594415: 28 modulos com resolucao candidata bem-sucedida e zero vulnerabilidades reportadas pelo npm audit antes e depois. Artefato 16826794587, ainda disponivel na reconferencia.
-- Os lockfiles candidatos ainda nao foram integrados. A publicacao permanece condicionada a revisao e homologacao do commit final.
+- Na sequencia de 17/12/2026, foram integrados 12/28 modulos na branch `manutencao/dependencias-2026-12-14`:
+  - Commit `f05d77a3a130362501dff5402e8ad560b6a8f0e6` (4 modulos prioritarios): `acoes-lote`, `agente-ia`, `editor`, `ferramentas-pdf`.
+  - Commit `17d5ac7e20e874936326380a6b122122544995c0` (8 modulos adicionais): `anotacoes-controle`, `aviso-atribuicao`, `base-conhecimento`, `blocos-assinatura`, `comparador-documentos`, `demandas`, `documentos-lote`, `estilo-avancado`.
+- Restam 16/28 modulos para integracao final. A publicacao permanece condicionada a revisao e homologacao do commit final.
