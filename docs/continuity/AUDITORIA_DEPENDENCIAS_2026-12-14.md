@@ -29,6 +29,6 @@ Base: SEIRIO Plus 1.5.7, manifesto 3.9.5.19; release pública 207b73b933eb94a029
   - `modelo-limpo`, `ordem-paineis` (`2d9e7e916936fc8b5f9c734d874e87f9018813c2`)
   - `pesquisa-rapida`, `prazos` (`7ed277e4886105caabdad4d588f8a5afade92905`)
   - `sei-nucleo`, `tabela-colunas` (`ef825df91676a381ff26160e96a28f9cc0c8af6e`)
-  - `sei-comum` (neste commit de fechamento)
-- Pendente apenas a adicao manual de `workflow_dispatch:` em `.github/workflows/auditar-dependencias-candidata.yml` (o token OAuth do conector MCP nao possui o escopo `workflow` do GitHub).
+  - `sei-comum` (`b07af762f6bb86f2d3ec2fd87bf58af2f3778aeb`)
+- Habilitado `workflow_dispatch:` em `.github/workflows/auditar-dependencias-candidata.yml` (commit `062e60d`), com ajuste da condicao `if:` do job `inventario` para permitir execucao manual.
 - A publicacao e o merge permanecem condicionados a revisao, execucao da CI e homologacao do commit final; a versao `1.5.7` segue inalterada.
