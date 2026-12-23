@@ -65,6 +65,12 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 
 A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, `site/privacidade.html` e `site/vercel.json`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. [Código da central](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
 
+### Publicação Plus 1.5.10 e Portal atualizado (23/12/2026)
+
+- **Release:** [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54), commit `4fa8af0647e70008933fefa2e72d33b1f6972f1d`, [CI de publicação 51423522207](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207), publicada às 16h56m33s (Brasília). 28 módulos aprovados, 41 regressões Chromium e 21 testes de instalação MV3, 351 verificações de contraste. Instalador 9.128.926 bytes e fontes 32.374.448 bytes conferidos por SHA-256 e `SHA256SUMS.txt`; permissões e módulo Login 1.3.3 idênticos à versão anterior.
+- **Portal:** [PR #56](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/56), commit `93fcd6e09dd6f3a5e2e5b4c6566cfe233f79a757`, Vercel `dpl_3XaGNUH5BZfxya8jTVZ7XvMVwCGu` em produção, READY. HTTP 200 e paridade integral dos dois HTML com o commit, seis cabeçalhos de segurança verificados. SHA-256: index `bca5341e5c1b8333913009077d0b7f970b4d832a86abecb2d11804236bb39ac4`; privacidade `b84f7e1ca3c83f81b23cafc470fbd1be6845fe7efc50d1b745738a5213477310`.
+- **Sincronização documental:** [Login #55](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/55), [Plus #57](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/57) e [master #58](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/58); verificação global após integração de todas. Homologação institucional por cenário permanece pendente.
+
 ### Publicação Plus 1.5.7 e Portal atualizado (14/12/2026)
 
 - **Plus 1.5.7:** [PR #35](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/35) e [PR #36](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/36) integradas + evolução seletiva `v3.9.8`, commit `207b73b933eb94a029347bb399aba357417ba55c`, CI `49402120287`, instalador `SEI_RIO_ESSENCIAL_1_5_7.zip` (`9.124.924 B`) SHA-256 `0239154dbb2f1c17435c7abfd3cfc7114f0c4b26d70f1f7dbc9f3548b9e22ec8`; fonte/testes `SEI_RIO_ESSENCIAL_1_5_7_FONTE_TESTES.zip` (`32.341.547 B`) SHA-256 `5dc4dc32b238d4d7a585776d3845d3b29324f1dfa2d8b61198facc206dcde993`.
