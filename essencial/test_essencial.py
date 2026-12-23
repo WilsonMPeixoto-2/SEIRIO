@@ -668,6 +668,15 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(self.page.locator('#assunto').input_value(), '2')
         code_input = self.page.locator('#codigo')
         code_input.click()
+        # Masked Input 1.4.1 inicializa o buffer e o cursor em um timer de
+        # 10 ms no focus.mask. Espere o campo estar pronto, como na digitação
+        # humana, em vez de permitir que o timer reposicione o cursor no meio
+        # das teclas enviadas imediatamente pelo Playwright.
+        self.page.wait_for_function("""() => {
+            const e = document.querySelector('#codigo');
+            return document.activeElement === e && e.value === '___-___' &&
+                   e.selectionStart === 0 && e.selectionEnd === 0;
+        }""")
         code_input.press_sequentially('123456')
         self.page.locator('#fora').click()
         self.assertEqual(code_input.input_value(), '123-456')
