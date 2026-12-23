@@ -8,6 +8,7 @@ Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trab
 
 | Edição | Alterações municipais e data de publicação em Brasília | Versão e fontes gratuitas |
 | --- | --- | --- |
+| **Plus 1.5.9** | Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. Publicada em **22/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.9/SEI_RIO_ESSENCIAL_1_5_9_FONTE_TESTES.zip) |
 | **Plus 1.5.8** | Manutenção dos 28 módulos e correções do Assistente para confirmar operações em bloco e sinalizar leituras parciais. Publicada em **22/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.8/SEI_RIO_ESSENCIAL_1_5_8_FONTE_TESTES.zip) |
 | **Plus 1.5.7** | Evolução seletiva do upstream SEI Pro `v3.9.8` (eliminação de 7 a 9 recargas ocultas na abertura de processos, correção de "Marcar como não visualizado" na unidade da sessão e anti-desvio de unidade em `sei-nucleo`, Hipótese Legal opcional `fail-closed` quando o SEI não exige, certidão em instalação limpa e recarga automática da árvore), configuração rápida opcional do Google Gemini preservando 100% o modo multiprovedor (`OpenRouter`, `Ollama` local, catálogo `/models`) e higiene de tooling/CI (PRs #35 e #36). Publicada em **14/12/2026**. | [Instalador e notas](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.7) · [ZIP de fontes e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.7/SEI_RIO_ESSENCIAL_1_5_7_FONTE_TESTES.zip) · [Árvore da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.7) |
 | **Plus 1.5.6** | Manutenção dirigida + Assistente de pesquisa documental e blocos de assinatura em lote com paginação completa de `#frmBlocoLista`, tela inicial guiada, cancelamento `Parar`, persistência de resultados na sessão, `modelo-limpo` recompilado com proteção de rascunho em 2 fases, limites SEI 5 nas Ferramentas de PDF, trava de intenção em TinyURL/CodeCogs, locale `moment` idempotente e exclusão física dos scripts externos legados suspensos. Publicada em **14/12/2026**. | [Instalador e notas](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.6) · [ZIP de fontes e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.6/SEI_RIO_ESSENCIAL_1_5_6_FONTE_TESTES.zip) · [Árvore da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.6) |
@@ -39,6 +40,13 @@ No **Login 1.3.3**, a tag `acesso-legivel-v1.3.3` inclui `acesso-legivel/assembl
 
 - Instalador: SHA-256 `2c313ce158944234c556a7abf44809fa9aa8f84732d253fd361a99439820f571`.
 - ZIP de fontes e testes: SHA-256 `bdd3434f2d902df25803f65e39c31d45a43f48dd1925421a56dc2e6d24d8af83`.
+
+## Evidência Plus 1.5.9 (22/12/2026)
+
+[Build de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063), commit `4c255930d0aad4bc64aec73ecfe9cd9ea81eb826`.
+
+- Instalador: SHA-256 `c7af3a36c089a7d4b933dbcee21cf0d082c407377ba2c9c6d6a709b99881b60d`.
+- ZIP de fontes e testes: SHA-256 `08103e9d126496b2925ea8bb5fe6eaf414b9d825020ac7b94bcfe49ba14aa392`.
 
 ## Evidência da revisão de 14/12/2026 (Plus 1.5.7)
 
