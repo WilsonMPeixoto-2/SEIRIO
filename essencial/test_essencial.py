@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.20', '1.5.8 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.21', '1.5.9 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -244,6 +244,16 @@ class TestAssembly(unittest.TestCase):
     @unittest.skipUnless(ATUALIZADO, 'Protecoes municipais do editor')
     def test_external_editor_integrations_require_intent(self):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_integracoes_editor.cjs')), str(ROOT / 'js/editor/pagina.js')], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(ATUALIZADO, 'Preservação de Observações no SEI')
+    def test_personalizados_preservam_observacoes(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_personalizados_municipais.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(ATUALIZADO, 'Barra municipal de documentos')
+    def test_barra_documento_sei5(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_barra_documento_municipal.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(ATUALIZADO, 'Melhorias seletivas do upstream v3.9.8')
