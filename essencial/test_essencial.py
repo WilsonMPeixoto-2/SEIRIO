@@ -246,6 +246,11 @@ class TestAssembly(unittest.TestCase):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_integracoes_editor.cjs')), str(ROOT / 'js/editor/pagina.js')], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(ATUALIZADO, 'Barra municipal de documentos')
+    def test_barra_documento_sei5(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_barra_documento_municipal.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(ATUALIZADO, 'Melhorias seletivas do upstream v3.9.8')
     def test_melhorias_v398(self):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_melhorias_v398.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
