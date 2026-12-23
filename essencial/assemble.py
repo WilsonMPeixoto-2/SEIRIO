@@ -6,6 +6,11 @@ from pathlib import Path
 import argparse, hashlib, json, re, shutil, stat, zipfile
 from urllib.parse import quote
 
+if __package__:
+    from .personalizados_municipais import aplicar_personalizados
+else:
+    from personalizados_municipais import aplicar_personalizados
+
 BASE_SHA='e68d0a72c7753cffdbd446cbcce834383e97bb50fae13807be6f2507708db358'
 LEGACY_SHA='402072928b11c6840815286aecec5bf40c0f3eb790ec24ba6aa227870fd12e25'
 HOST='https://prefeitura.sei.rio'
@@ -2610,6 +2615,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         corrigir_locale_moment(out)
         aplicar_melhorias_v398(out)
         proteger_integracoes_editor(out)
+        aplicar_personalizados(out, patch)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
