@@ -76,6 +76,7 @@ class FakeElement {
 }
 
 const docListeners = {};
+const winListeners = {};
 const fakeRoot = new FakeElement('html');
 const fakeBody = new FakeElement('body');
 const fakeHead = new FakeElement('head');
@@ -111,7 +112,7 @@ const sandbox = {
   document: fakeDocument,
   window: {
     top: null,
-    addEventListener: () => {},
+    addEventListener: (t, fn) => { (winListeners[t] = winListeners[t] || []).push(fn); },
     close: () => {},
   },
   location: { pathname: '/sei/controlador.php', search: '?acao=procedimento_controlar', href: 'https://sei.rio/sei/controlador.php?acao=procedimento_controlar', replace: () => {} },
@@ -153,11 +154,25 @@ assert.strictEqual(fakeDocument.activeElement, botoesVisiveis[botoesVisiveis.len
 const caixa = aviso.children[0];
 const btnMostrar = caixa.querySelector('button[data-acao="mostrar"]');
 assert(btnMostrar, 'Botao mostrar nao encontrado');
+const btnVer = caixa.querySelector('button[data-acao="ver"]');
+const btnVoltar = caixa.querySelector('button[data-acao="voltar"]');
+assert(btnMostrar.closest('[hidden]'), 'Confirmacao inicialmente oculta');
+caixa.dispatchEvent({ type: 'click', target: btnVer });
+assert(!btnMostrar.closest('[hidden]'), 'Confirmacao deve aparecer ao clicar Ver');
+assert.strictEqual(fakeDocument.activeElement, btnMostrar);
+caixa.dispatchEvent({ type: 'click', target: btnVoltar });
+assert(btnMostrar.closest('[hidden]'), 'Voltar deve esconder a confirmacao');
+assert.strictEqual(fakeDocument.activeElement, btnVer);
+caixa.dispatchEvent({ type: 'click', target: btnVer });
 caixa.dispatchEvent({ type: 'click', target: btnMostrar });
 assert.strictEqual(fakeDocument.getElementById('seiproAvisoSessao'), null, 'Aviso deveria ser removido ao clicar em mostrar');
 assert.strictEqual(fakeRoot.getAttribute('data-seipro-sessao-antiga'), '1', 'Atributo data-seipro-sessao-antiga deveria ser 1');
 
 for (const fn of (docListeners.visibilitychange || [])) fn();
 assert.strictEqual(fakeDocument.getElementById('seiproAvisoSessao'), null, 'visibilitychange nao pode reexibir o aviso apos liberacao');
+
+store.seipro_sessaoInicio = String(Date.now() + 120000);
+for (const fn of (winListeners.storage || [])) fn({ key: 'seipro_sessaoInicio' });
+assert.strictEqual(fakeDocument.getElementById('seiproAvisoSessao'), null, 'storage nao pode reexibir o aviso apos liberacao');
 
 console.log('OK: protecao-sessao (AUD-02 sem loop de rebloqueio + focus trap)');

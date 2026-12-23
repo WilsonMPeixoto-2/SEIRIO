@@ -29,7 +29,7 @@ export function aplicarTema(doc: Document, cfg: ConfigTema, sistemaEscuro: boole
   // Em documentos de leitura, o tema inteiro é apenas visual. Na impressão,
   // conserva-se o CSS do documento, sem alterar as cores ou a geometria de origem.
   const texto = somenteTela
-    ? `@media screen {\n${folha}\n}\n@media print { :root[data-spro-tema-ativo][data-spro-papel] { color-scheme: light !important; } }`
+    ? `@media screen {\n${folha}\n}\n@media print { :root[data-spro-tema-ativo][data-spro-papel] { color-scheme: light !important; } :root[data-spro-tema-ativo] div.spro-doc-acoes { display: none !important; } }`
     : folha;
   if (estilo.textContent !== texto) estilo.textContent = texto;
 

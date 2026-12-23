@@ -305,23 +305,6 @@
     margin: 52px 16px 16px;
   }
 }
-/* Impressão (e PDF pelo navegador) do documento de leitura: sem o papel, sem a tela cinza e com as cores do SEI.
-   O tema escuro põe color-scheme: dark inline na raiz, que pintaria a folha impressa de escuro e faria o "initial"
-   da cor ser texto claro: só um !important vence o inline (única exceção da folha, e só na impressão). */
-@media print {
-  :root[data-spro-tema-ativo][data-spro-papel] {
-    color-scheme: light !important;
-    background: none;
-  }
-  :root[data-spro-tema-ativo][data-spro-papel] body {
-    color: initial;
-    background: none;
-  }
-  :root[data-spro-tema-ativo] div.spro-doc-acoes {
-    display: none;
-  }
-}
-
 /* ---------- Visualização do documento: uma caixa só (o papel), e a largura escolhida ---------- */
 /* A tela de fora (arvore_visualizar) tinha um cartão branco com sombra em volta do iframe, e o papel de dentro
    outro: ficam só o papel (estreito) ou o documento em toda a largura. */
@@ -445,4 +428,12 @@
 :root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo i,
 :root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo span {
   color: var(--spro-texto);
+}
+
+/* Impressão: ocultar as ações da tela externa de visualização.
+   Em documentos de leitura, aplicar.ts limita toda a folha à tela e preserva as cores originais. */
+@media print {
+  :root[data-spro-tema-ativo] div.spro-doc-acoes {
+    display: none;
+  }
 }

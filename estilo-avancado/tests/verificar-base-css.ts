@@ -83,18 +83,8 @@ function verificarPapelSoNaTela(): void {
     "",
   );
   const papel = regrasPorMidia(css).filter((r) => r.seletor.includes("[data-spro-papel]"));
-  const vazadas = papel.filter((r) => r.midia !== "screen" && r.midia !== "print");
-  checar("controles: o papel (borda, sombra, margem) so vale em @media screen", vazadas.length === 0, vazadas.map((r) => r.seletor));
-  const naImpressao = papel.filter((r) => r.midia === "print");
-  checar(
-    "controles: impressao do documento sem o papel (nada de borda, sombra, padding ou margem)",
-    naImpressao.length > 0 && naImpressao.every((r) => !/box-shadow|border|padding|margin|max-width/.test(r.corpo)),
-  );
-  checar(
-    "controles: impressao do documento clara mesmo no tema escuro (color-scheme claro vence o inline da raiz, texto initial)",
-    naImpressao.some((r) => /\[data-spro-papel\]$/.test(r.seletor) && /color-scheme:\s*light\s*!important/.test(r.corpo)) &&
-      naImpressao.some((r) => /\bbody$/.test(r.seletor) && /color:\s*initial/.test(r.corpo)),
-  );
+  const vazadas = papel.filter((r) => r.midia !== "screen");
+  checar("controles: o papel (borda, sombra, margem e cores) so vale em @media screen", papel.length > 0 && vazadas.length === 0, vazadas.map((r) => r.seletor));
   checar(
     "controles: impressao oculta div.spro-doc-acoes",
     regrasPorMidia(css).some((r) => r.midia === "print" && r.seletor.includes("div.spro-doc-acoes") && /display:\s*none/.test(r.corpo)),
@@ -107,8 +97,7 @@ function verificarFolhaSemExcecoes(arquivo: string): void {
   const semComentario = css.replace(/\/\*[\s\S]*?\*\//g, "");
   checar(`${arquivo}: nenhuma cor literal`, !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(semComentario));
   checar(`${arquivo}: sem recurso externo`, !/@import|url\((?!\s*["']?data:)/i.test(semComentario));
-  const excecaoImpressao = arquivo === "controles" ? /color-scheme:\s*light\s*!important/g : /$^/g;
-  checar(`${arquivo}: sem !important`, !/!important/.test(semComentario.replace(excecaoImpressao, "")));
+  checar(`${arquivo}: sem !important`, !/!important/.test(semComentario));
   const seletores = semComentario
     .split("{")
     .slice(0, -1)
