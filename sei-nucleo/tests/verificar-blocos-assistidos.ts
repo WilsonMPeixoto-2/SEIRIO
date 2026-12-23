@@ -72,6 +72,13 @@ export async function verificarBlocosAssistidos() {
   await assert.rejects(() => mudarBloco(b.sei,"123","disponibilizar",{...op,documentos:["002"]}), /divergiu/);
   await assert.rejects(() => mudarBloco(b.sei,"123","disponibilizar",{...op,unidades:["OUTRA"]}), /divergiu/);
   assert.deepEqual(b.eventos,[]);
+  const ja = cenario(); ja.itens.add("001"); ja.estado.enviado = true;
+  await assert.rejects(() => mudarBloco(ja.sei,"123","disponibilizar",{...op,documentos:["002"],unidades:["SME/CRE"]}), /123.*disponibilizado.*divergiu/i);
+  await assert.rejects(() => mudarBloco(ja.sei,"123","disponibilizar",{...op,documentos:["001"],unidades:["OUTRA"]}), /123.*disponibilizado.*divergiu/i);
+  const confirmado = await mudarBloco(ja.sei,"123","disponibilizar",{...op,documentos:["001"],unidades:["SME/CRE"]});
+  assert.equal(confirmado.aplicado, false);
+  assert.match(confirmado.resumo, /já.*disponibilizado/i);
+  assert.deepEqual(ja.eventos,[], 'nenhum reenvio ou escrita para um bloco já disponível');
   b.estado.sumir=true;
   await assert.rejects(() => mudarBloco(b.sei,"123","disponibilizar",op), /não confirmado/);
   const c = cenario();

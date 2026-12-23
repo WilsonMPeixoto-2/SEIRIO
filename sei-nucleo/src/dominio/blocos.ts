@@ -834,16 +834,14 @@ export async function mudarBloco(
     resumo: "",
   };
   try {
-    if (regra.ja?.includes(bloco.estado)) {
-      return { ...base, mudancas: [], resumo: `O bloco ${bloco.numero} j\u00E1 est\u00E1 ${bloco.estado.toLowerCase()}.` };
-    }
-    if (regra.exige && !regra.exige.includes(bloco.estado)) {
+    const jaEsta = regra.ja?.includes(bloco.estado) === true;
+    if (!jaEsta && regra.exige && !regra.exige.includes(bloco.estado)) {
       throw new ErroSei(
         "SEI_ACAO_INDISPONIVEL",
         `N\u00E3o d\u00E1 para ${regra.frase(bloco.numero)}: ele est\u00E1 ${bloco.estado.toLowerCase()} e o SEI s\u00F3 permite quando est\u00E1 ${regra.exige.join(" ou ").toLowerCase()}.`,
       );
     }
-    if (acao === "disponibilizar") {
+    if (acao === "disponibilizar" && (!jaEsta || op.documentos !== undefined || op.unidades !== undefined)) {
       if (!bloco.disponibilizado.length) {
         throw new ErroSei(
           "ARGUMENTO_INVALIDO",
@@ -859,11 +857,14 @@ export async function mudarBloco(
       };
       if ((op.documentos && !mesmos(op.documentos, itens.map(i => i.documento ?? ""))) ||
           (op.unidades && !mesmos(op.unidades, bloco.disponibilizado))) {
-        throw new ErroSei("SEI_RESPOSTA_INESPERADA", "O conteúdo ou o destino divergiu do plano aprovado. Disponibilização interrompida.");
+        throw new ErroSei("SEI_RESPOSTA_INESPERADA", `Bloco ${bloco.numero} (${bloco.estado}): o conteúdo ou o destino divergiu do plano aprovado. Nenhuma disponibilização foi realizada.`);
       }
       if (!itens.length) {
         throw new ErroSei("ARGUMENTO_INVALIDO", `O bloco ${bloco.numero} est\u00E1 vazio: inclua documentos antes de disponibilizar.`);
       }
+    }
+    if (jaEsta) {
+      return { ...base, mudancas: [], resumo: `O bloco ${bloco.numero} j\u00E1 est\u00E1 ${bloco.estado.toLowerCase()}.` };
     }
     if (!op.aplicar) return { ...base, resumo: `Vai ${regra.frase(bloco.numero)}.` };
 

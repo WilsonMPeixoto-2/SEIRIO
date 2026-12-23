@@ -1,3 +1,43 @@
+export function confirmarResultadoDeBloco(nome: string, resultado: unknown): string | undefined {
+  if (![
+    "bloco_criar", "bloco_incluir", "bloco_retirar", "bloco_disponibilizar", "bloco_cancelar_disponibilizacao",
+    "bloco_retornar", "bloco_concluir", "bloco_reabrir", "bloco_assinar",
+  ].includes(nome)) return;
+  const r = (resultado ?? {}) as { aplicado?: boolean; alvo?: string; resumo?: string; mudancas?: unknown[];
+    dados?: { bloco?: string } };
+  const formato = typeof r.alvo === "string" && r.alvo.trim() && typeof r.resumo === "string" && r.resumo.trim()
+    && Array.isArray(r.mudancas);
+  const confirmacao = nome === "bloco_criar"
+    ? r.aplicado === true && /^\d+$/.test(r.dados?.bloco ?? "")
+    : r.aplicado === true || (r.aplicado === false && r.mudancas?.length === 0);
+  if (!formato || !confirmacao) return "O SEI não confirmou esta etapa. Confira o bloco antes de repetir.";
+}
+
+export type EstadoLeituraSei = "concluida" | "sem_resultado" | "parcial" | "indisponivel";
+
+export function estadoLeituraSei(total: number, falhas: number, encontrados: number, incompleta = false): EstadoLeituraSei {
+  if (total === 0 || falhas >= total) return "indisponivel";
+  if (falhas > 0 || incompleta) return "parcial";
+  return encontrados > 0 ? "concluida" : "sem_resultado";
+}
+
+export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boolean; detalhe: string } | undefined {
+  if (tool !== "documentos_pesquisar_variantes" && tool !== "blocos_acompanhar") return;
+  const r = (resultado ?? {}) as { estado_leitura?: EstadoLeituraSei };
+  switch (r.estado_leitura) {
+    case "concluida": return { ok: true, detalhe: "" };
+    case "sem_resultado": return { ok: true, detalhe: "Nenhum resultado nas consultas confirmadas." };
+    case "parcial": return { ok: false, detalhe: "Leitura parcial. Confira as falhas ou páginas pendentes." };
+    default: return { ok: false, detalhe: "Leitura indisponível. Nenhum resultado pôde ser confirmado." };
+  }
+}
+
+export function resumoRotinaComLeituras(resultado: string, leiturasSemConfirmacao: string[]): { ok: boolean; resumo: string } {
+  const avisos = [...new Set(leiturasSemConfirmacao.filter(Boolean))];
+  return avisos.length ? { ok: false, resumo: [avisos.join(" "), resultado].filter(Boolean).join(" ") }
+    : { ok: true, resumo: resultado };
+}
+
 /** Uma resposta de escrita pode conter sucessos e erros no mesmo lote. */
 export function pendenciaDaEscrita(resultado: unknown): string | undefined {
   if (resultado == null) return "A operação não devolveu um resultado.";

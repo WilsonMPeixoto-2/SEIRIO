@@ -18,7 +18,7 @@
 import type { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { nonceDaConversa } from "../seguranca/envelope";
 import { planoDeBlocos } from "../tools/lote-blocos";
-import { pendenciaDaEscrita, type EtapaRealizada } from "./resultado-plano";
+import { confirmarResultadoDeBloco, pendenciaDaEscrita, retornoLeituraSei, type EtapaRealizada } from "./resultado-plano";
 import { validar } from "./esquema";
 import type { ContextoTool, DefTool, EstadoConversa, RegistroTools, ServicoDeImagens } from "./tools";
 import type {
@@ -320,7 +320,8 @@ export class Motor {
         try {
           const r = await t.executar(args, this.contexto(sinal, { aoModelo: (f) => void finais.push(f) }));
           saida.set(c.id, this.paraModelo(r, finais));
-          this.o.ui.toolTerminada(c.id, true, "");
+          const leitura = retornoLeituraSei(t.nome, r);
+          this.o.ui.toolTerminada(c.id, leitura?.ok ?? true, leitura?.detalhe ?? "");
         } catch (e) {
           saida.set(c.id, this.paraModelo(erroParaModelo(e), finais));
           this.o.ui.toolTerminada(c.id, false, erroParaModelo(e).erro);
@@ -498,14 +499,16 @@ export class Motor {
         const doPasso = (finais[i] ??= []);
         const aoModelo = (f: (texto: string) => string) => void doPasso.push(f);
         const r = await t.executar(args, this.contexto(sinal, p.efeito === "assinatura" ? { assinatura: decisao.assinatura, aoModelo, previa: p.previa } : { aoModelo, previa: p.previa }));
-        resultados.push(r);
-        const pendencia = pendenciaDaEscrita(r);
+        const pendencia = pendenciaDaEscrita(r) ?? confirmarResultadoDeBloco(p.tool, r);
         if (pendencia) {
+          const dadosParciais = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+          resultados.push({ ...dadosParciais, executado: false, sem_confirmacao: true, erro: pendencia });
           etapas[i].estado = "pendente";
           etapas[i].detalhe = pendencia;
           this.o.ui.toolTerminada(id, false, pendencia);
           break;
         }
+        resultados.push(r);
         const retorno = r as { resumo?: string; dados?: { bloco?: string } };
         etapas[i].estado = "concluida";
         etapas[i].detalhe = p.tool === "bloco_criar" && retorno.dados?.bloco
