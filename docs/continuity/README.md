@@ -1,14 +1,14 @@
 # Estado atual e desenvolvimento futuro do SEIRIO
 
-Atualizado em 23/12/2026 (candidata 1.5.10; distribuição vigente 1.5.9). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
+Atualizado em 23/12/2026 (publicação do SEIRIO Plus 1.5.10). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 
-**Distribuição vigente:** Plus 1.5.9 (`3.9.5.21`), publicada em 22/12/2026. Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063). SHA-256 do instalador: `c7af3a36c089a7d4b933dbcee21cf0d082c407377ba2c9c6d6a709b99881b60d`. Homologação institucional por cenário pendente.
+**Distribuição vigente:** Plus 1.5.10 (`3.9.5.22`), publicada em 23/12/2026. Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207). SHA-256 do instalador: `6a8184cd07e38050fbe8f22db82ebef7f899b8f93837c866237ad087d6b3f0ac`; fontes: `c1ee445a3ee7e67ba2de3807a672795fa6339351459dc6a3d322ece3f1ff72a6`. Homologação institucional por cenário pendente.
 
 ## Versões disponíveis
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
-| **SEIRIO Plus (Essencial) 1.5.10** | Candidata em validação, não publicada (`3.9.5.22`): proteção de sessão, nomes de downloads e impressão. | [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54) · [Notas](NOTAS_PLUS_1_5_10.md) |
+| **SEIRIO Plus (Essencial) 1.5.10** | Release estável publicada (`3.9.5.22`). Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. | [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207) · [Notas](NOTAS_PLUS_1_5_10.md) |
 | **SEIRIO Plus (Essencial) 1.5.9** | Release estável publicada (`3.9.5.21`). Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063) |
 | **SEIRIO Plus (Essencial) 1.5.8** | Release anterior publicada (`3.9.5.20`): manutenção e confiabilidade do Assistente. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51213375016) |
 | **SEIRIO Plus (Essencial) 1.5.7** | Release anterior publicada (`3.9.5.19`): evolução seletiva do upstream `v3.9.8` (eliminação de 7 a 9 recargas ocultas na abertura de processos, "Marcar como não visualizado" na unidade certa + anti-desvio de unidade, Hipótese Legal opcional `fail-closed`, certidão em instalação limpa e recarga da árvore), configuração rápida opcional do Google Gemini preservando 100% o modo multiprovedor (`OpenRouter`, `Ollama`, `/models`) e higiene de tooling/CI. | Publicada em 14/12/2026 às 18h58 (Brasília), commit `207b73b9`, [PR #35](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/35), [PR #36](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/36), [release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.7) e [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/49402120287). |
@@ -38,7 +38,7 @@ Use a versão identificada no registro e anote tema, Chrome, passos, resultado o
 
 ## Roteiro de desenvolvimento
 
-O próximo marco é validar a candidata 1.5.10 e, após autorização, integrá-la e sincronizar a documentação de distribuição. Em paralelo, é necessário completar a homologação autorizada das jornadas reais da **1.5.9** (`3.9.5.21`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
+O próximo marco é completar a homologação autorizada das jornadas reais da **1.5.10** (`3.9.5.22`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
 
 | Ordem proposta | Funcionalidade | Ganho prático | Como avaliar |
 | --- | --- | --- | --- |
