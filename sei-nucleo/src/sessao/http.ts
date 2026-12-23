@@ -169,7 +169,17 @@ export function criarHttp(base: string | URL, deps: DependenciasHttp = {}): Http
           throw new ErroSei("SEI_RESPOSTA_INESPERADA", `O SEI recusou o download do arquivo (HTTP ${r.status}).`);
         }
         const cd = r.headers?.get("content-disposition") ?? "";
-        const nome = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? "");
+        const nomeUtf8 = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+        let nome = "";
+        if (nomeUtf8 !== undefined) {
+          try {
+            nome = decodeURIComponent(nomeUtf8.trim());
+          } catch {
+            nome = nomeUtf8.trim();
+          }
+        } else {
+          nome = (/filename="?([^";]+)"?/i.exec(cd)?.[1] ?? "").trim();
+        }
         return { bytes, tipo, nome };
       } catch (e) {
         throw comoErroSei(e);

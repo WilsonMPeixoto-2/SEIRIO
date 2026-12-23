@@ -16,6 +16,7 @@ import { verificarPrivacidade } from "./verificar-privacidade";
 import { verificarTextoPadrao } from "./verificar-texto-padrao";
 import { verificarTextoPadraoConferencia } from "./verificar-texto-padrao-conferencia";
 import { verificarV398 } from "./verificar-v398";
+import { verificarHttpDownload } from "./verificar-http-download";
 import { resumo } from "./util";
 
 await verificarBase();
@@ -36,4 +37,5 @@ await verificarAcoesLote();
 await verificarLocksFirefox();
 await verificarCaixaSei40();
 await verificarV398();
+await verificarHttpDownload();
 resumo();
