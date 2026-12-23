@@ -1,8 +1,12 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.7
+# SEIRIO Plus — SEI.RIO Essencial 1.5.8
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-## Novidades da 1.5.7 (manifesto `3.9.5.19`)
+## Novidades da 1.5.8 (manifesto `3.9.5.20`)
+
+A manutenção dos 28 módulos foi integrada no #38. O #42 corrige confirmação de operações em blocos, confere novamente o conteúdo e o destino antes de aceitar um bloco já disponibilizado e diferencia consultas parciais, indisponíveis e concluídas. Sem novas permissões ou mudanças na edição Login. A homologação em sessão institucional é separada.
+
+## Histórico da 1.5.7 (manifesto `3.9.5.19`)
 
 Consolidação sobre a base municipal publicada 1.5.6 com melhorias seletivas verificadas do upstream SEI-Pro `v3.9.8` (sem substituição em bloco), configuração rápida opcional do Google Gemini preservando a arquitetura multiprovedor e tooling de revisão multiagente/CI. Consulte o [catálogo de versões publicadas](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/RELEASES.json) para verificar a distribuição vigente e seus checksums oficiais. A homologação de jornadas em sessão institucional é separada da validação automatizada.
 
@@ -179,7 +183,7 @@ O **SEIRIO Plus** é uma versão modificada do **SEI Pro Lab** para o SEI.Rio so
 
 ### Reproduzir o instalador a partir do ZIP técnico
 
-Use Node.js 26.14.0 e Python 3.15.2 na raiz do ZIP técnico extraído:
+Use Node.js 26.15.0 e Python 3.15.3 na raiz do ZIP técnico extraído:
 
 ```sh
 for definition in */package.json; do
@@ -189,7 +193,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_7.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_8.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
