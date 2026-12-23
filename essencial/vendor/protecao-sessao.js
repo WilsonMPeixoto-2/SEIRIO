@@ -225,6 +225,25 @@
             }
         });
 
+        aviso.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Tab') return;
+            var botoes = Array.prototype.slice.call(caixa.querySelectorAll('button')).filter(function (b) {
+                return !b.disabled && !b.hidden && !b.closest('[hidden]');
+            });
+            if (!botoes.length) return;
+            var primeiro = botoes[0];
+            var ultimo = botoes[botoes.length - 1];
+            if (ev.shiftKey) {
+                if (document.activeElement === primeiro || !caixa.contains(document.activeElement)) {
+                    ev.preventDefault();
+                    ultimo.focus();
+                }
+            } else if (document.activeElement === ultimo || !caixa.contains(document.activeElement)) {
+                ev.preventDefault();
+                primeiro.focus();
+            }
+        });
+
         aviso.appendChild(caixa);
         document.body.appendChild(aviso);
         try { aviso.querySelector('button').focus(); } catch (e) {}
@@ -232,6 +251,7 @@
 
     function verificar() {
         if (!opcaoLigada()) return;
+        if (document.documentElement.getAttribute('data-seipro-sessao-antiga') === '1') return;
         var inicio = inicioDaSessao();
         if (inicio && abertaEm < inicio) mostrarAviso();
     }
