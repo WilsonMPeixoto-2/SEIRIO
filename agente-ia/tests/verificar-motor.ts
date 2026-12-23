@@ -4,7 +4,7 @@
  * laço inteiro sem rede e sem aleatoriedade.
  */
 
-import { reciboDoPlano } from "../src/motor/resultado-plano";
+import { reciboDoPlano, resumoRotinaComLeituras } from "../src/motor/resultado-plano";
 import { diferencaBloco } from "../src/painel/monitor-blocos";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { s, validar } from "../src/motor/esquema";
@@ -91,6 +91,68 @@ export async function verificarMotor(): Promise<void> {
   const tools = new RegistroTools([...TOOLS_SEI, ...TOOLS_MOTOR]);
 
   secao("lote de blocos no motor");
+  {
+    const resultado = resumoRotinaComLeituras("Resposta do modelo", ["Leitura indisponível."]);
+    checar("a rotina não registra sucesso se uma leitura não foi confirmada", !resultado.ok &&
+      resultado.resumo.startsWith("Leitura indisponível."));
+    checar("sem erro de ferramenta, mantém resposta e estado da rotina",
+      resumoRotinaComLeituras("Nenhum resultado", []).ok);
+  }
+  {
+    const gravacoes: string[] = [];
+    const fechamentos: Array<[boolean,string]> = [];
+    const vistos: Mensagem[][] = [];
+    let recibo = "";
+    const painel = ui({ aprovado: true, aoConcluir: (etapas) => { recibo = reciboDoPlano(etapas).texto; } });
+    painel.toolTerminada = (_id, ok, detalhe) => { fechamentos.push([ok, detalhe]); };
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("blocos_criar_lote", { assunto: "Termos", conjuntos: [{ documentos: ["101","102"] }],
+          unidades: ["SME/CRE"], tamanho_bloco: 1, disponibilizar: true }),
+      ] })], vistos),
+      sei: async (op, args) => {
+        if (op === "bloco.candidatos") return (args.documentos as string[]).map(numero => ({ numero, elegivel: true }));
+        if (args.aplicar) gravacoes.push(op);
+        if (op === "bloco.mudar" && args.aplicar) return {};
+        return { alvo: "bloco 90", resumo: "confirmado", aplicado: args.aplicar,
+          mudancas: [{campo: "Estado", antes: "", depois: "Gerado"}], dados: { bloco: "90" } };
+      },
+    });
+    await m.enviar("Prepare os dois blocos.");
+    checar("resposta vazia no envio interrompe o segundo bloco", gravacoes.join() === "bloco.criar,bloco.incluir,bloco.mudar" &&
+      /Sem confirmação/i.test(recibo) && /2 de 6/.test(recibo), { gravacoes, recibo, fechamentos });
+    const saida = vistos.flat().find(x => x.role === "tool");
+    checar("o modelo recebe confirmação explícita da falha, não um objeto vazio", !!saida &&
+      JSON.parse(String(saida.content)).passos[2].sem_confirmacao === true);
+  }
+  {
+    const eventos: Array<[string, boolean, string]> = [];
+    const painel = ui();
+    painel.toolTerminada = (id, ok, detalhe) => { eventos.push([id, ok, detalhe]); };
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("documentos_pesquisar_variantes", { consultas: [{ texto: "indisponível" }] }, "busca-falhou"),
+        chamada("documentos_pesquisar_variantes", { consultas: [{ texto: "sem resultado" }] }, "busca-vazia"),
+        chamada("blocos_acompanhar", { blocos: ["7"] }, "bloco-falhou"),
+        chamada("blocos_acompanhar", { blocos: ["7","8"] }, "bloco-parcial"),
+      ] })], []),
+      sei: async (op, args) => {
+        if (op === "pesquisar" && args.texto === "sem resultado") return { total: 0, resultados: [] };
+        if (op === "bloco.conteudo" && args.bloco === "8") return { bloco:{estado:"Gerado",disponibilizado:[]}, itens:[] };
+        throw Error("Leitura indisponível no teste");
+      },
+    });
+    await m.enviar("Confira os dados.");
+    const resultado = Object.fromEntries(eventos.map(([id, ok, detalhe]) => [id, {ok, detalhe}]));
+    checar("estado da ferramenta separa indisponível, parcial e vazio confirmado",
+      resultado["busca-falhou"]?.ok === false && /indisponível/i.test(resultado["busca-falhou"].detalhe) &&
+      resultado["busca-vazia"]?.ok === true && /nenhum/i.test(resultado["busca-vazia"].detalhe) &&
+      resultado["bloco-falhou"]?.ok === false && /indisponível/i.test(resultado["bloco-falhou"].detalhe) &&
+      resultado["bloco-parcial"]?.ok === false && /parcial/i.test(resultado["bloco-parcial"].detalhe), resultado);
+  }
+
   const diferenca = diferencaBloco(
     { estado: "Disponibilizado", instante: 1, assinaturas: { "101": 1, "102": 0 } },
     { estado: "Retornado", instante: 2, assinaturas: { "101": 2, "103": 0 } },
@@ -115,7 +177,7 @@ export async function verificarMotor(): Promise<void> {
           gravados.push([op,args.bloco ?? args.descricao].join("/"));
           if (op === "bloco.criar") numero++;
         }
-        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: String(numero) } };
+        return { alvo: "bloco", resumo: "ok", aplicado: args.aplicar, mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: String(numero) } };
       },
     });
     await m.enviar("Prepare o lote.");
@@ -142,7 +204,7 @@ export async function verificarMotor(): Promise<void> {
             [{ numero: "101", elegivel: true }, { numero: "102", elegivel: false, erro: "cancelado" }];
         }
         if (args.aplicar) gravacoes++;
-        return { alvo: "bloco", resumo: "ok", mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: "70" } };
+        return { alvo: "bloco", resumo: "ok", aplicado: args.aplicar, mudancas: [{ campo: "descrição", antes: "", depois: "Termos" }], dados: { bloco: "70" } };
       },
     });
     await m.enviar("Prepare o lote.");

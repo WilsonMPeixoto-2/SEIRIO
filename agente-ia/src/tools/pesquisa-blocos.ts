@@ -1,5 +1,6 @@
 import { compararNaSessao } from "../painel/monitor-blocos";
 import { s } from "../motor/esquema";
+import { estadoLeituraSei } from "../motor/resultado-plano";
 import { definirTool } from "../motor/tools";
 import type { Bloco, ItemDoBloco } from "@nucleo/dominio/blocos";
 import type { ResultadoPesquisa } from "@nucleo/dominio/pesquisa";
@@ -77,7 +78,9 @@ export const TOOL_BUSCA_DOCUMENTAL = definirTool({
       Number(y.unidade_confirmada === true) - Number(x.unidade_confirmada === true));
     const pagina = Number(pagina_candidatos ?? 1);
     const fim = pagina * 15;
-    return { cobertura, consultas_com_falha: cobertura.filter(c => c.erro !== undefined).length,
+    const falhas = cobertura.filter(c => c.erro !== undefined).length;
+    return { estado_leitura: estadoLeituraSei(cobertura.length, falhas, ordenados.length, cobertura.some(c => c.incompleta)),
+      cobertura, consultas_com_falha: falhas,
       distintos_nesta_rodada: ordenados.length, pagina_candidatos: pagina,
       proxima_pagina_candidatos: fim < ordenados.length ? pagina + 1 : null, candidatos: ordenados.slice(fim - 15, fim) };
   },
@@ -113,6 +116,8 @@ export const TOOL_MONITOR_BLOCOS = definirTool({
         situacoes.push({ numero, situacao: "não confirmada", erro: e instanceof Error ? e.message : String(e) });
       }
     }
-    return { consultado_em: new Date().toISOString(), blocos: situacoes };
+    const falhas = situacoes.filter(s => s.situacao === "não confirmada").length;
+    return { estado_leitura: estadoLeituraSei(situacoes.length, falhas, situacoes.length - falhas),
+      consultado_em: new Date().toISOString(), blocos: situacoes };
   },
 });

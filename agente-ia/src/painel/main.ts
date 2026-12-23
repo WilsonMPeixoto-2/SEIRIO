@@ -29,7 +29,7 @@ import * as historico from "./historico";
 import { cotacaoDolar, type Cotacao } from "./cambio";
 import { ContadorDeUso, modeloDeVisao, modelosCurtos } from "./uso";
 import { prepararTarefa, TAREFAS_GUIADAS } from "./tarefas-guiadas";
-import { reciboDoPlano } from "../motor/resultado-plano";
+import { reciboDoPlano, resumoRotinaComLeituras } from "../motor/resultado-plano";
 import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
@@ -420,7 +420,7 @@ class App {
    * motor: `aprovarPlano` consulta isto e decide por `avaliarPassos` em vez
    * de abrir o cartão. Fora de rotina, vale `null` e tudo segue como sempre.
    */
-  private rotinaEmCurso: { rotina: Rotina; escritas: string[] } | null = null;
+  private rotinaEmCurso: { rotina: Rotina; escritas: string[]; leiturasSemConfirmacao: string[] } | null = null;
 
   /**
    * Vigia do teto de gasto da rotina em curso.
@@ -2265,7 +2265,7 @@ class App {
 
     if (this.motorDesatualizado && !this.motor?.ocupado) this.refazerMotor();
     const antes = this.uso.custo;
-    const curso = { rotina, escritas: [] as string[] };
+    const curso = { rotina, escritas: [] as string[], leiturasSemConfirmacao: [] as string[] };
     this.rotinaEmCurso = curso;
     const parar = new AbortController();
     this.tetoDaRotina = { rotina, base: antes, parar, avisado: false };
@@ -2277,7 +2277,7 @@ class App {
     let falhouExecutando = false;
     try {
       if (rotina.alcance === "leitura") {
-        resultado = await this.delegar(pedido, parar.signal);
+        resultado = await this.delegar(pedido, parar.signal, detalhe => curso.leiturasSemConfirmacao.push(detalhe));
         this.adicionar({ tipo: "agente", texto: resultado });
       } else {
         this.motor ??= this.criarMotor();
@@ -2295,6 +2295,9 @@ class App {
       this.rotinaEmCurso = null;
       this.tetoDaRotina = null;
     }
+    const leitura = resumoRotinaComLeituras(resultado, curso.leiturasSemConfirmacao);
+    ok = ok && leitura.ok;
+    resultado = leitura.resumo;
     const gasto = this.uso.custo - antes;
     if (gasto > 0) await somarGastoDoDia(emReais(gasto));
     if (estourouTeto(rotina, gasto, this.cambio?.valor ?? 5.5)) {
@@ -2414,7 +2417,7 @@ class App {
    * recursão), e poucos passos. A tabela de pseudônimos é a MESMA da conversa
    * principal: [PESSOA_1] precisa ser a mesma pessoa nos dois lados.
    */
-  private async delegar(tarefa: string, sinal: AbortSignal): Promise<string> {
+  private async delegar(tarefa: string, sinal: AbortSignal, registrarLeituraSemConfirmacao?: (detalhe: string) => void): Promise<string> {
     // `ver_imagem` fica de fora: o auxiliar não tem como pedir permissão ao usuário.
     const soLeitura = [...TOOLS_SEI, ...toolsMotor(this.skills)].filter((t) => (t.efeito === "leitura" || t.nome === "skill_ler") && !TOOLS_FORA_DO_AUXILIAR.includes(t.nome));
     let resposta = "";
@@ -2448,7 +2451,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         texto: (d) => (resposta += d),
         fimDaResposta: () => undefined,
         toolIniciada: (_id, _nome, rotulo) => this.mostrarProgressoAuxiliar(rotulo),
-        toolTerminada: () => undefined,
+        toolTerminada: (_id, ok, detalhe) => { if (!ok) registrarLeituraSemConfirmacao?.(detalhe || "Leitura sem confirmação."); },
         // Um auxiliar que pergunta ou pede aprovação travaria a conversa: aqui
         // as respostas são "não" e a tarefa volta com o que faltou.
         aprovarPlano: async () => ({ aprovado: false, motivo: "O auxiliar n\u00E3o escreve no SEI." }),
@@ -3302,6 +3305,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       toolTerminada: (id, ok, resumo) => {
         const t = this.toolsEl.get(id);
         if (!t) return;
+        if (!ok && (t.item.nome === "documentos_pesquisar_variantes" || t.item.nome === "blocos_acompanhar")) {
+          this.rotinaEmCurso?.leiturasSemConfirmacao.push(resumo || "Leitura sem confirmação.");
+        }
         Object.assign(t.item, { estado: ok ? "ok" : "falha", detalhe: resumo || undefined });
         t.el.replaceWith(this.desenharItem(t.item));
         this.toolsEl.delete(id);
