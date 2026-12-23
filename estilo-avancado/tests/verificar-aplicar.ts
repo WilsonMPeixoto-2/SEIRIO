@@ -27,6 +27,13 @@ export function verificarAplicar(): void {
   aplicarTema(doc, { ...ligado, modo: "claro" }, true, "");
   checar("modo claro ignora o sistema", doc.documentElement.getAttribute(ATRIBUTO_ESQUEMA) === "claro");
 
+  aplicarTema(doc, { ...ligado, modo: "escuro" }, false, "body{color:var(--spro-texto)}", true);
+  const leitura = doc.querySelector("style")?.textContent ?? "";
+  const impressao = leitura.slice(leitura.lastIndexOf("@media print"));
+  checar("documento: tema todo restrito a tela", leitura.startsWith("@media screen {") && leitura.includes("body{color:var(--spro-texto)}"));
+  checar("documento: impressao clara sem sobrescrever cores nativas", impressao.includes("color-scheme: light !important") && !/\bbody\b|background:|\bcolor:/.test(impressao));
+  checar("documento: acoes de extensao ocultas no print", impressao.includes("div.spro-doc-acoes { display: none !important; }"));
+
   aplicarTema(doc, { ...ligado, ativo: false }, false, "");
   checar("ativo:false remove o <style>", doc.querySelectorAll("style[data-spro-tema-estilo]").length === 0);
   checar("ativo:false: zero rastro no HTML", doc.documentElement.outerHTML === antes, doc.documentElement.outerHTML);

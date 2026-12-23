@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.21', '1.5.9 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.22', '1.5.10 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -261,6 +261,11 @@ class TestAssembly(unittest.TestCase):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_melhorias_v398.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(ATUALIZADO, 'Proteção de sessão municipal')
+    def test_protecao_sessao(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_protecao_sessao.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_agent_original_entrypoints_preserved(self):
         s=(ROOT/'js/init_agente.js').read_text()
         self.assertIn('tipo:"abrirAgente"',s)
@@ -306,6 +311,55 @@ class TestBrowser(unittest.TestCase):
         else:
             self.add_library('jquery-3.4.1.min.js')
 
+    @unittest.skipUnless(ATUALIZADO, 'Proteção de sessão e navegação por teclado')
+    def test_session_warning_confirmation_and_keyboard(self):
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8',
+            body='<html><body><button id="underlying">Texto não salvo</button></body></html>'))
+        self.page.goto(url)
+        self.page.evaluate("""() => {
+            localStorage.setItem('seipro_sessaoInicio', String(performance.timeOrigin + 60000));
+            localStorage.setItem('configBasePro', JSON.stringify([{configGeral:[{name:'protegersessao',value:true}]}]));
+        }""")
+        self.page.add_script_tag(path=ROOT / 'js/protecao-sessao.js')
+        dialog = self.page.locator('[role=alertdialog]')
+        self.assertTrue(dialog.is_visible())
+        first = dialog.locator('button[data-acao=abrir]')
+        ver = dialog.locator('button[data-acao=ver]')
+        mostrar = dialog.locator('button[data-acao=mostrar]')
+        voltar = dialog.locator('button[data-acao=voltar]')
+        self.assertTrue(first.evaluate('e => e === document.activeElement'))
+        self.assertFalse(mostrar.is_visible())
+        self.page.keyboard.press('Shift+Tab')
+        self.assertTrue(ver.evaluate('e => e === document.activeElement'))
+        self.page.keyboard.press('Tab')
+        self.assertTrue(first.evaluate('e => e === document.activeElement'))
+        # Primeiro confirma; voltar reabre o fluxo sem liberar a página.
+        ver.click()
+        self.assertTrue(mostrar.evaluate('e => e === document.activeElement'))
+        voltar.focus()
+        self.page.keyboard.press('Tab')
+        self.assertTrue(first.evaluate('e => e === document.activeElement'))
+        self.page.keyboard.press('Shift+Tab')
+        self.assertTrue(voltar.evaluate('e => e === document.activeElement'))
+        self.page.keyboard.press('Enter')
+        self.assertFalse(mostrar.is_visible())
+        self.assertTrue(ver.evaluate('e => e === document.activeElement'))
+        self.page.keyboard.press('Enter')
+        self.assertTrue(mostrar.evaluate('e => e === document.activeElement'))
+        self.page.keyboard.press('Enter')
+        self.assertEqual(dialog.count(), 0)
+        self.assertEqual(self.page.locator('html').get_attribute('data-seipro-sessao-antiga'), '1')
+        self.page.evaluate("""() => {
+            const key = 'seipro_sessaoInicio';
+            const newValue = String(performance.timeOrigin + 120000);
+            localStorage.setItem(key, newValue);
+            window.dispatchEvent(new StorageEvent('storage', {key, newValue}));
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.assertEqual(dialog.count(), 0)
+        self.assertTrue(self.page.locator('#underlying').is_visible())
+
     @unittest.skipUnless(ATUALIZADO, 'Impressão fiel do documento com tema municipal')
     def test_document_print_preserves_native_style(self):
         url = 'https://fixture.invalid/sei/controlador.php?acao=documento_visualizar'
@@ -314,6 +368,7 @@ class TestBrowser(unittest.TestCase):
           .card { background: #eee; color: #123456; }
           </style></head><body>
           <p class="card" id="native">Texto com estilo de origem</p>
+          <div class="spro-doc-acoes"><button>Ação da extensão</button></div>
           <table><tr><td id="cell" style="background-color:#cccccc;color:#cc0000">Célula colorida</td></tr></table>
           </body></html>"""
         self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
@@ -355,10 +410,32 @@ class TestBrowser(unittest.TestCase):
             self.assertEqual(self.page.evaluate(snapshot), baseline)
             self.assertEqual(self.page.evaluate("getComputedStyle(document.documentElement).colorScheme"), 'light')
             self.assertFalse(toggle.is_visible())
+            self.assertFalse(self.page.locator('div.spro-doc-acoes').is_visible())
             self.page.emulate_media(media='screen')
             self.assertTrue(toggle.is_visible())
         toggle.click()
         self.assertEqual(self.page.evaluate(snapshot), screen)
+
+    @unittest.skipUnless(ATUALIZADO, 'Ações da extensão fora do documento impresso')
+    def test_document_outer_actions_hidden_in_print(self):
+        url = 'https://fixture.invalid/sei/controlador.php?acao=procedimento_controlar'
+        self.context.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8',
+            body='<html><body><div class="spro-doc-acoes"><button>Ação da extensão</button></div></body></html>'))
+        self.page.goto(url)
+        self.page.evaluate("""() => {
+            window.chrome = {storage:{
+                sync:{get:async()=>({spro_tema:{versao:1,ativo:true,modo:'escuro'}})},
+                onChanged:{addListener:()=>{},removeListener:()=>{}}
+            }};
+        }""")
+        self.page.add_script_tag(path=ROOT / 'js/init_estilo.js')
+        self.page.wait_for_function("document.documentElement.hasAttribute('data-spro-tema-ativo')")
+        actions = self.page.locator('div.spro-doc-acoes')
+        self.assertEqual(actions.evaluate('e => getComputedStyle(e).display'), 'flex')
+        self.page.emulate_media(media='print')
+        self.assertEqual(actions.evaluate('e => getComputedStyle(e).display'), 'none')
+        self.page.emulate_media(media='screen')
+        self.assertEqual(actions.evaluate('e => getComputedStyle(e).display'), 'flex')
 
     @unittest.skipUnless(ATUALIZADO, 'Rótulos completos do menu SEI 5')
     def test_menu_labels_wrap_between_words(self):
@@ -591,6 +668,15 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(self.page.locator('#assunto').input_value(), '2')
         code_input = self.page.locator('#codigo')
         code_input.click()
+        # Masked Input 1.4.1 inicializa o buffer e o cursor em um timer de
+        # 10 ms no focus.mask. Espere o campo estar pronto, como na digitação
+        # humana, em vez de permitir que o timer reposicione o cursor no meio
+        # das teclas enviadas imediatamente pelo Playwright.
+        self.page.wait_for_function("""() => {
+            const e = document.querySelector('#codigo');
+            return document.activeElement === e && e.value === '___-___' &&
+                   e.selectionStart === 0 && e.selectionEnd === 0;
+        }""")
         code_input.press_sequentially('123456')
         self.page.locator('#fora').click()
         self.assertEqual(code_input.input_value(), '123-456')

@@ -285,21 +285,26 @@
   background: transparent;
 }
 
-/* ---------- O documento como papel (só nas telas de leitura) ---------- */
-:root[data-spro-tema-ativo][data-spro-papel] {
-  background-color: var(--spro-pagina);
+/* ---------- O documento como papel (só nas telas de leitura, e só na tela: a impressão segue a do SEI) ---------- */
+@media screen {
+  :root[data-spro-tema-ativo][data-spro-papel] {
+    background-color: var(--spro-pagina);
+  }
+  :root[data-spro-tema-ativo][data-spro-papel] body {
+    box-sizing: border-box;
+    max-width: 940px;
+    margin: 52px auto 28px;
+    padding: 40px 56px;
+    background-color: var(--spro-fundo);
+    border: 1px solid var(--spro-borda);
+    border-radius: var(--spro-raio-g);
+    box-shadow: var(--spro-sombra-2);
+  }
+  :root[data-spro-tema-ativo][data-spro-papel][data-spro-papel-largo] body {
+    max-width: none;
+    margin: 52px 16px 16px;
+  }
 }
-:root[data-spro-tema-ativo][data-spro-papel] body {
-  box-sizing: border-box;
-  max-width: 940px;
-  margin: 52px auto 28px;
-  padding: 40px 56px;
-  background-color: var(--spro-fundo);
-  border: 1px solid var(--spro-borda);
-  border-radius: var(--spro-raio-g);
-  box-shadow: var(--spro-sombra-2);
-}
-
 /* ---------- Visualização do documento: uma caixa só (o papel), e a largura escolhida ---------- */
 /* A tela de fora (arvore_visualizar) tinha um cartão branco com sombra em volta do iframe, e o papel de dentro
    outro: ficam só o papel (estreito) ou o documento em toda a largura. */
@@ -311,10 +316,6 @@
 }
 :root[data-spro-tema-ativo] #divArvoreConteudoIfr iframe.ifrVisualizacao {
   background-color: transparent;
-}
-:root[data-spro-tema-ativo][data-spro-papel][data-spro-papel-largo] body {
-  max-width: none;
-  margin: 52px 16px 16px;
 }
 /* Grupo de botões no canto do documento: o de largura e os do SEI Pro, no mesmo estilo (aba presa ao papel) */
 :root[data-spro-tema-ativo] div.spro-doc-acoes {
@@ -427,4 +428,12 @@
 :root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo i,
 :root[data-spro-tema-ativo] .newSEI .tabelaControle .infraTrClara.infraTrMarcada .addControlePrazo span {
   color: var(--spro-texto);
+}
+
+/* Impressão: ocultar as ações da tela externa de visualização.
+   Em documentos de leitura, aplicar.ts limita toda a folha à tela e preserva as cores originais. */
+@media print {
+  :root[data-spro-tema-ativo] div.spro-doc-acoes {
+    display: none;
+  }
 }
