@@ -6,6 +6,13 @@ from pathlib import Path
 import argparse, hashlib, json, re, shutil, stat, zipfile
 from urllib.parse import quote
 
+if __package__:
+    from .barra_documento_municipal import aplicar_nova_aba_documento
+    from .personalizados_municipais import aplicar_personalizados
+else:
+    from barra_documento_municipal import aplicar_nova_aba_documento
+    from personalizados_municipais import aplicar_personalizados
+
 BASE_SHA='e68d0a72c7753cffdbd446cbcce834383e97bb50fae13807be6f2507708db358'
 LEGACY_SHA='402072928b11c6840815286aecec5bf40c0f3eb790ec24ba6aa227870fd12e25'
 HOST='https://prefeitura.sei.rio'
@@ -2610,6 +2617,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         corrigir_locale_moment(out)
         aplicar_melhorias_v398(out)
         proteger_integracoes_editor(out)
+        aplicar_personalizados(out, patch)
+        aplicar_nova_aba_documento(out, patch)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'
@@ -2618,8 +2627,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.20'
-        m['version_name'] = '1.5.8 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.21'
+        m['version_name'] = '1.5.9 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2649,12 +2658,12 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.8 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.9 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7/3.9.8 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.8\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.9\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
                 'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'
