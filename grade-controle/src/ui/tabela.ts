@@ -192,6 +192,30 @@ export function criarTabela(inicial: PropsTabela, opcoes: { area?: Area | null }
   let ultimaChave = '';
   let focarEdicao = false;
   let focoNaEdicao = false;
+  let ancoraIntervalo: string | null = null;
+  const linhasDeProcesso = (linhas: LinhaLista[]) =>
+    linhas.filter((l): l is Extract<LinhaLista, { tipo: 'processo' }> => l.tipo === 'processo');
+  const mesmaPagina = (a: Processo, b: Processo) =>
+    a.grupo === b.grupo && a.pagina === b.pagina && a.naPaginaAtual === b.naPaginaAtual;
+
+  function marcarLinha(id: string, marcado: boolean, estender: boolean) {
+    const anterior = ancoraIntervalo;
+    ancoraIntervalo = id;
+    if (estender && anterior !== null) {
+      const linhas = linhasDeProcesso(p.linhas);
+      const inicio = linhas.findIndex((l) => l.processo.id === anterior);
+      const fim = linhas.findIndex((l) => l.processo.id === id);
+      if (inicio >= 0 && fim >= 0 && inicio !== fim) {
+        const faixa = linhas.slice(Math.min(inicio, fim), Math.max(inicio, fim) + 1);
+        const alvo = linhas[fim]!;
+        if (faixa.every((l) => l.grupo === alvo.grupo && mesmaPagina(l.processo, alvo.processo))) {
+          p.aoMarcarGrupo(faixa.map((l) => l.processo.id), marcado);
+          return;
+        }
+      }
+    }
+    p.aoSelecionar(id, marcado);
+  }
 
   const modelo = () => `36px ${p.colunas.map((c) => LARGURA[c]).join(' ')}`;
 
@@ -221,9 +245,15 @@ export function criarTabela(inicial: PropsTabela, opcoes: { area?: Area | null }
 
   function linhaProcesso(proc: Processo, grupo: string): HTMLElement {
     const sel = p.selecionados.has(proc.id);
-    const cb = h('input', { type: 'checkbox', class: 'spro-cb', 'aria-label': `Marcar ${proc.protocolo}`, title: proc.naPaginaAtual ? undefined : `Está na página ${proc.pagina + 1} do SEI: as ações do SEI aceitam processos de uma página por vez` });
+    const cb = h('input', { type: 'checkbox', class: 'spro-cb', 'aria-label': `Marcar ${proc.protocolo}`, title: proc.naPaginaAtual ? 'Shift + clique para marcar um intervalo na mesma página' : `Está na página ${proc.pagina + 1} do SEI: as ações do SEI aceitam processos de uma página por vez` });
     cb.checked = sel;
-    cb.addEventListener('change', () => p.aoSelecionar(proc.id, cb.checked));
+    let estender = false;
+    cb.addEventListener('click', (ev) => { estender = ev.shiftKey; });
+    cb.addEventListener('change', () => {
+      const comShift = estender;
+      estender = false;
+      marcarLinha(proc.id, cb.checked, comShift);
+    });
     const tr = h('div', { class: `spro-linha${sel ? ' spro-sel' : ''}${p.foco === proc.id ? ' spro-foco' : ''}${proc.urgente ? ' spro-linha-urgente' : ''}`, role: 'row', 'data-id': proc.id, 'data-grupo': grupo });
     tr.style.gridTemplateColumns = modelo();
     tr.style.height = `${ALTURA[p.densidade]}px`;
@@ -274,6 +304,14 @@ export function criarTabela(inicial: PropsTabela, opcoes: { area?: Area | null }
   });
 
   function atualizar(novo: PropsTabela) {
+    if (ancoraIntervalo !== null) {
+      const antes = linhasDeProcesso(p.linhas);
+      const depois = linhasDeProcesso(novo.linhas);
+      if (!novo.selecionados.size || antes.length !== depois.length || antes.some((a, i) => {
+        const b = depois[i]!;
+        return a.processo.id !== b.processo.id || a.grupo !== b.grupo || !mesmaPagina(a.processo, b.processo);
+      })) ancoraIntervalo = null;
+    }
     const mudouEstrutura = novo.colunas.join() !== p.colunas.join() || novo.ordem !== p.ordem || novo.selecionados !== p.selecionados;
     if (novo.editando && novo.editando !== p.editando) focarEdicao = true;
     focoNaEdicao = !!novo.editando;
@@ -303,5 +341,5 @@ export function criarTabela(inicial: PropsTabela, opcoes: { area?: Area | null }
   }
 
   atualizar(inicial);
-  return { el: raiz, atualizar, mostrar, rolagem, altura };
+  return { el: raiz, atualizar, zerarIntervalo: () => { ancoraIntervalo = null; }, mostrar, rolagem, altura };
 }
