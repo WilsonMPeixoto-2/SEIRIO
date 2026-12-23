@@ -7,7 +7,7 @@ Esta branch mantém a edição independente de acesso legível, sem permissões 
 <!-- SEIRIO-RELEASES:BEGIN -->
 | Edição | Versão publicada | Downloads e evidências |
 | --- | --- | --- |
-| **SEIRIO Plus** | **1.5.8** (manifesto `3.9.5.20`) | [Instalador](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.8/SEI_RIO_ESSENCIAL_1_5_8.zip) · [Fontes](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.8/SEI_RIO_ESSENCIAL_1_5_8_FONTE_TESTES.zip) · [Release e hashes](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [Validação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51213375016) |
+| **SEIRIO Plus** | **1.5.9** (manifesto `3.9.5.21`) | [Instalador](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.9/SEI_RIO_ESSENCIAL_1_5_9.zip) · [Fontes](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.9/SEI_RIO_ESSENCIAL_1_5_9_FONTE_TESTES.zip) · [Release e hashes](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [Validação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063) |
 | **SEIRIO Login** | **1.3.3** (manifesto `1.3.3`) | [Instalador](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/acesso-legivel-v1.3.3/SEI_RIO_ACESSO_LEGIVEL_1_3_3.zip) · [Fontes](https://github.com/WilsonMPeixoto-2/SEIRIO/archive/refs/tags/acesso-legivel-v1.3.3.zip) · [Release e hashes](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/acesso-legivel-v1.3.3) · [Validação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/47714488485) |
 <!-- SEIRIO-RELEASES:END -->
 
