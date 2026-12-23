@@ -8,6 +8,7 @@ Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trab
 
 | Edição | Alterações municipais e data de publicação em Brasília | Versão e fontes gratuitas |
 | --- | --- | --- |
+| **Plus 1.5.10** | Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. Publicada em **23/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.10/SEI_RIO_ESSENCIAL_1_5_10_FONTE_TESTES.zip) |
 | **Plus 1.5.9** | Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. Publicada em **22/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.9/SEI_RIO_ESSENCIAL_1_5_9_FONTE_TESTES.zip) |
 | **Plus 1.5.8** | Manutenção dos 28 módulos e correções do Assistente para confirmar operações em bloco e sinalizar leituras parciais. Publicada em **22/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.8/SEI_RIO_ESSENCIAL_1_5_8_FONTE_TESTES.zip) |
 | **Plus 1.5.7** | Evolução seletiva do upstream SEI Pro `v3.9.8` (eliminação de 7 a 9 recargas ocultas na abertura de processos, correção de "Marcar como não visualizado" na unidade da sessão e anti-desvio de unidade em `sei-nucleo`, Hipótese Legal opcional `fail-closed` quando o SEI não exige, certidão em instalação limpa e recarga automática da árvore), configuração rápida opcional do Google Gemini preservando 100% o modo multiprovedor (`OpenRouter`, `Ollama` local, catálogo `/models`) e higiene de tooling/CI (PRs #35 e #36). Publicada em **14/12/2026**. | [Instalador e notas](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.7) · [ZIP de fontes e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.7/SEI_RIO_ESSENCIAL_1_5_7_FONTE_TESTES.zip) · [Árvore da tag](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.7) |
@@ -40,6 +41,13 @@ No **Login 1.3.3**, a tag `acesso-legivel-v1.3.3` inclui `acesso-legivel/assembl
 
 - Instalador: SHA-256 `2c313ce158944234c556a7abf44809fa9aa8f84732d253fd361a99439820f571`.
 - ZIP de fontes e testes: SHA-256 `bdd3434f2d902df25803f65e39c31d45a43f48dd1925421a56dc2e6d24d8af83`.
+
+## Evidência Plus 1.5.10 (23/12/2026)
+
+[Build de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207), commit `4fa8af0647e70008933fefa2e72d33b1f6972f1d`. [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54). Suítes dos 28 módulos, regressões e instalação no Chromium aprovadas. Homologação institucional por cenário pendente.
+
+- Instalador: SHA-256 `6a8184cd07e38050fbe8f22db82ebef7f899b8f93837c866237ad087d6b3f0ac`.
+- ZIP de fontes e testes: SHA-256 `c1ee445a3ee7e67ba2de3807a672795fa6339351459dc6a3d322ece3f1ff72a6`.
 
 ## Evidência Plus 1.5.9 (22/12/2026)
 
