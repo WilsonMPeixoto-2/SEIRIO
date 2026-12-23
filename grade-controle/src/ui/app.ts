@@ -414,6 +414,7 @@ export function criarApp(d: DepsApp) {
   function renderConteudo() {
     const lista = ordenados();
     if (visao.modo === 'quadro') {
+      tabela.zerarIntervalo();
       conteudo.replaceChildren(desenharQuadro({
         processos: lista,
         cfg: visao.quadro,

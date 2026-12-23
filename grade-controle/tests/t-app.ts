@@ -144,6 +144,47 @@ await teste('app: marcar uma linha clica o checkbox nativo e mostra a barra de l
   assert.equal(marcadas(doc), 0);
   app.fechar();
 });
+await teste('app: Shift marca o intervalo exibido sem executar ação nativa', async () => {
+  const { app, doc } = await montar();
+  app.definirVisao({ agrupar: 'nenhum' });
+  const ids = linhas(app).map((row) => row.dataset.id!);
+  const dados = app.estado().todos;
+  const chave = (id: string) => {
+    const p = dados.find((r) => r.id === id)!;
+    return p.grupo + ':' + p.pagina;
+  };
+  const pos = ids.findIndex((id, i) => i + 2 < ids.length &&
+    chave(id) === chave(ids[i + 1]!) && chave(id) === chave(ids[i + 2]!));
+  assert.ok(pos >= 0, 'a fixture tem três linhas consecutivas da mesma página');
+  const Ev = (doc.defaultView as any).Event;
+  let acionadas = 0;
+  acoesDaBarra(doc)[0]!.elemento.addEventListener('click', () => acionadas++);
+  const marcar = (id: string, shift: boolean, marcado = true) => {
+    const cb = q<HTMLInputElement>(app, `[data-id="${id}"] .spro-cb`);
+    cb.dispatchEvent(Object.assign(new Ev('click', { bubbles: true }), { shiftKey: shift }));
+    cb.checked = marcado;
+    cb.dispatchEvent(new Ev('change', { bubbles: true }));
+  };
+  marcar(ids[pos]!, false);
+  marcar(ids[pos + 2]!, true);
+  assert.deepEqual([...app.estado().selecionados], ids.slice(pos, pos + 3));
+  marcar(ids[pos]!, true, false);
+  assert.equal(app.estado().selecionados.size, 0, 'desmarca o intervalo inverso');
+  marcar(ids[pos]!, false);
+  app.definirVisao({ ordem: [{ campo: 'protocolo', decrescente: true }] });
+  marcar(ids[pos + 2]!, true);
+  assert.deepEqual([...app.estado().selecionados], [ids[pos], ids[pos + 2]], 'ordenar invalida a âncora');
+  marcar(ids[pos + 2]!, false, false);
+  app.definirVisao({ ordem: [] });
+  marcar(ids[pos]!, false);
+  const outraPagina = ids.find((id) => chave(id) !== chave(ids[pos]!));
+  assert.ok(outraPagina, 'a fixture contém uma linha de outro grupo nativo');
+  marcar(outraPagina, true);
+  assert.deepEqual([...app.estado().selecionados], [ids[pos], outraPagina], 'não seleciona linhas intermediárias de outra página');
+  assert.equal(acionadas, 0);
+  app.fechar();
+});
+
 await teste('app: o botão de ação do lote repassa o clique ao link nativo', async () => {
   const { app, doc } = await montar();
   let cliques = 0;
