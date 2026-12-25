@@ -4,7 +4,7 @@
  * `fetch` é substituído por um que grava o que recebeu.
  */
 
-import { Acumulador, aceitaImagem, ehErroDeImagem, ErroProvedor, traduzirErroDeVisao, comCache, atalhoDeEndereco, criarProvedor, enderecoDoServico, ENDERECO_OUTRO, escolherModeloGeminiRapido, lerSSE, limparAssinaturasDeOutro, listarModelos, MODELO_GEMINI_PREFERIDO, ordenarModelosParaSeletor, parametroRecusado, serveParaConversar, SERVICOS, TEMPERATURA_PADRAO, campoModeloEhSelect, enderecoLocal, esperaDaTentativa, mensagemDeErro, valeRepetir, valorSelectEndereco, type ModeloDisponivel } from "../src/motor/provedor";
+import { Acumulador, aceitaImagem, ehErroDeImagem, ErroProvedor, traduzirErroDeVisao, comCache, atalhoDeEndereco, criarProvedor, enderecoDoServico, ENDERECO_OUTRO, escolherModeloGeminiRapido, lerSSE, limparAssinaturasDeOutro, limparEsquemaParaGemini, listarModelos, normalizarToolsParaProvedor, MODELO_GEMINI_PREFERIDO, ordenarModelosParaSeletor, parametroRecusado, serveParaConversar, SERVICOS, TEMPERATURA_PADRAO, campoModeloEhSelect, enderecoLocal, esperaDaTentativa, mensagemDeErro, valeRepetir, valorSelectEndereco, type ModeloDisponivel } from "../src/motor/provedor";
 import { promptSistema } from "../src/motor/prompt";
 import type { ChamadaTool, PedidoLLM } from "../src/motor/tipos";
 import { checar, secao, lanca } from "./util";
@@ -684,5 +684,53 @@ export async function verificarGeminiRapidoProvedor(): Promise<void> {
       }),
     );
     checar("listarModelos propaga cancelamento sem virar erro de timeout", (errCancel as Error | null)?.name === "AbortError", errCancel);
+  }
+
+  secao("provedor: higienizacao de schemas das tools para Gemini");
+  {
+    const toolsCompostas: PedidoLLM["tools"] = [
+      {
+        type: "function",
+        function: {
+          name: "plano_propor",
+          description: "Propoe plano",
+          parameters: {
+            type: "object",
+            properties: {
+              objetivo: { type: "string", description: "Resumo" },
+              passos: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    tool: { type: "string" },
+                    args: { type: "object", additionalProperties: true, description: "Livre" },
+                  },
+                  required: ["tool", "args"],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ["objetivo", "passos"],
+            additionalProperties: false,
+          },
+        },
+      },
+    ];
+
+    const paraGemini = normalizarToolsParaProvedor(toolsCompostas, "gemini");
+    const jsonGemini = JSON.stringify(paraGemini);
+    checar("gemini remove additionalProperties em todos os niveis", !jsonGemini.includes("additionalProperties"), jsonGemini);
+    checar("gemini preserva required e description", jsonGemini.includes('"required":["objetivo","passos"]') && jsonGemini.includes('"description":"Livre"'));
+    checar("outros provedores recebem tools intactas", normalizarToolsParaProvedor(toolsCompostas, "openrouter") === toolsCompostas);
+    checar("limparEsquemaParaGemini remove required vazio", !("required" in (limparEsquemaParaGemini({ type: "object", properties: {}, required: [], additionalProperties: false }) as Record<string, unknown>)));
+
+    const gemSchema = espiao([]);
+    await criarProvedor({ servico: "gemini", chave: "AIza-teste", modelo: "gemini-4-hydrogen", fetch: gemSchema.f }).conversar(
+      { mensagens: [{ role: "user", content: "oi" }], tools: toolsCompostas },
+      new AbortController().signal,
+      () => {},
+    );
+    checar("payload real para Gemini vai sem additionalProperties", !JSON.stringify(gemSchema.chamadas[0].corpo.tools).includes("additionalProperties"));
   }
 }
