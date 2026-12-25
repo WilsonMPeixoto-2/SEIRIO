@@ -50,7 +50,7 @@ class TestAssembly(unittest.TestCase):
             self.assertIn('.fad {', fa_css)
             # Bibliotecas 3.9.7 + atualizações 1.5.1 + remoção de arquivos mortos.
             self.assertIn('2.31.0', (ROOT / 'js/lib/moment.min.js').read_text(encoding='utf-8'))
-            self.assertIn('Papa Parse\nv5.7.1', (ROOT / 'js/lib/papaparse.js').read_text(encoding='utf-8'))
+            self.assertIn('Papa Parse\nv5.7.2', (ROOT / 'js/lib/papaparse.js').read_text(encoding='utf-8'))
             self.assertIn('Leaflet 1.9.4', (ROOT / 'js/lib/leaflet.js').read_text(encoding='utf-8'))
             lf_css = (ROOT / 'css/leaflet.css').read_text(encoding='utf-8')
             self.assertIn('.leaflet-control-geocoder {', lf_css)
@@ -580,7 +580,7 @@ class TestBrowser(unittest.TestCase):
         self.add_jquery()
         self.add_library('purify.min.js')
         self.page.add_script_tag(path=ROOT / 'js' / 'sei-functions-pro.js')
-        self.assertEqual(self.page.evaluate('DOMPurify.version'), '3.5.1' if MODERNIZED else '3.2.5')
+        self.assertEqual(self.page.evaluate('DOMPurify.version'), '3.5.2' if MODERNIZED else '3.2.5')
         self.page.evaluate('''() => {
             const table = document.createElement('table');
             table.append(fragmentoLimpoPro('<tr><td><a href="/sei/" target="_blank" accesskey="d">Documento</a></td></tr>'));
@@ -591,6 +591,36 @@ class TestBrowser(unittest.TestCase):
         self.assertEqual(link.get_attribute('accesskey'), 'd')
         self.assertEqual(link.get_attribute('href'), '/sei/')
         self.assertEqual(self.page.locator('tr > td').count(), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'Bibliotecas candidatas do pacote atualizado')
+    def test_updated_vendors_csv_docx_and_sanitization(self):
+        import io, xml.etree.ElementTree as ET, zipfile
+        self.page.set_content('<main></main>')
+        self.add_library('purify.min.js')
+        self.add_library('papaparse.js')
+        self.add_library('buffer.min.js')
+        self.add_library('html-to-docx.browser.js')
+        sanitized = self.page.evaluate("""() => DOMPurify.sanitize('<p>Documento</p><img src=x onerror=alert(1)><a href=javascript:alert(1)>x</a>')""")
+        self.assertIn('<p>Documento</p>', sanitized)
+        self.assertNotIn('onerror', sanitized)
+        self.assertNotIn('javascript:', sanitized)
+        parsed = self.page.evaluate("""() => Papa.parse('Nome;Descrição\\nAna;"A;B"', {delimiter:';',header:true})""")
+        self.assertEqual(parsed['errors'], [])
+        self.assertEqual(parsed['data'], [{'Nome': 'Ana', 'Descrição': 'A;B'}])
+        payload = self.page.evaluate("""async () => {
+            const html = '<!DOCTYPE html><html><body><p>Prestação de contas</p><table><tr><td>Valor</td><td>R$ 10,00</td></tr></table></body></html>';
+            const output = await HTMLToDOCX(html, null, {font:'Arial',orientation:'portrait'});
+            const blob = output instanceof Blob ? output : new Blob([output]);
+            return Array.from(new Uint8Array(await blob.arrayBuffer()));
+        }""")
+        with zipfile.ZipFile(io.BytesIO(bytes(payload))) as archive:
+            self.assertIsNone(archive.testzip())
+            document = ET.fromstring(archive.read('word/document.xml'))
+            ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+            text = ''.join(n.text or '' for n in document.findall('.//w:t', ns))
+            self.assertIn('Prestação de contas', text)
+            self.assertIn('R$ 10,00', text)
+            self.assertEqual(len(document.findall('.//w:tbl', ns)), 1)
 
     def test_jquery_keeps_legacy_widgets_working(self):
         self.page.set_content('''

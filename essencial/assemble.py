@@ -25,7 +25,7 @@ OVERLAY_FILES = ('login.js', 'login.css', 'editor.js', 'editor.css', 'tree.js', 
 UPDATED_LIBRARIES = {
     'purify.min.js': (
         'js/lib/purify.min.js',
-        'a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64',
+        '4393b00a2550753ce7ea2b54034f88d9a0759242af9d28c4315823ee52aaf4f9',
     ),
     'jquery.min.js': (
         'js/lib/jquery-3.4.1.min.js',
@@ -135,9 +135,9 @@ ATUALIZADAS_1_5_1 = {
         'js/lib/moment.min.js',
         'c111ad2e4447c253765e679bb4a40ba91a3e23d80b4b69d603a0fd25164cb9de',
     ),
-    'papaparse-5.7.1.min.js': (
+    'papaparse-5.7.2.min.js': (
         'js/lib/papaparse.js',
-        'e032656b2c709e9a756d5be817da9885d58b2313c43d432c414eb8534a752685',
+        'd2009fd09efaec312e3174c4b6c91ea9b6bf7896cab171de79794d535cb1910a',
     ),
     'leaflet-1.9.4.js': (
         'js/lib/leaflet.js',
@@ -147,9 +147,9 @@ ATUALIZADAS_1_5_1 = {
         'js/lib/mammoth.browser.min.js',
         '766d130ab1feed41391ca340ac880f04452688d435d696859b9e2f5c8bbbc10e',
     ),
-    'html-to-docx-1.24.0.browser.js': (
+    'html-to-docx-1.25.0.browser.js': (
         'js/lib/html-to-docx.browser.js',
-        'f3937db011b050ba7b4ffcb44efaf8dc000f6eb045ffe03ebc9eb847d16e0add',
+        'd8099557dee306777a170666bf4b208e729f6af8649aea45de695ceebe05c8d9',
     ),
 }
 LEAFLET_1_9_4_CSS = (
@@ -2671,7 +2671,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')
         source_note = source_note.replace('/tree/sei-rio-essencial-1-4', '')
-        source_note += 'Bibliotecas atualizadas: DOMPurify 3.5.1, jQuery 3.8.0 e JSZip 3.10.2. Licenças em licenses/essencial.\n'
+        source_note += 'Bibliotecas atualizadas: DOMPurify 3.5.2, jQuery 3.8.0 e JSZip 3.10.2. Licenças em licenses/essencial.\n'
     write(out/'FONTE-E-LICENCA.txt', source_note)
     if license_path: shutil.copyfile(license_path,out/'LICENSE.txt')
     if inventory is not None:
