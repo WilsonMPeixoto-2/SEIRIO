@@ -576,6 +576,51 @@ export function limparAssinaturasDeOutro(mensagens: PedidoLLM["mensagens"], mode
   return mexeu ? saida : mensagens;
 }
 
+/**
+ * Higieniza o JSON Schema de uma tool para a camada OpenAI-compatible do Google Gemini.
+ *
+ * O endpoint `/v1beta/openai/chat/completions` do Gemini frequentemente recusa (HTTP 400)
+ * ou degrada function calling quando encontra `additionalProperties` em objetos aninhados
+ * ou objetos livres (`s.livre()`) sem `properties`. Removemos apenas o que o Gemini rejeita,
+ * preservando `type`, `description`, `enum`, `properties`, `required`, `items` e limites.
+ */
+export function limparEsquemaParaGemini(esquema: unknown): unknown {
+  if (!esquema || typeof esquema !== "object" || Array.isArray(esquema)) return esquema;
+  const orig = esquema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(orig)) {
+    if (k === "additionalProperties") continue;
+    if (k === "required" && Array.isArray(v) && v.length === 0) continue;
+    if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
+      const props: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        props[pk] = limparEsquemaParaGemini(pv);
+      }
+      out.properties = props;
+    } else if (k === "items") {
+      out.items = limparEsquemaParaGemini(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Normaliza as definições de tools conforme o provedor de destino.
+ * Apenas `gemini` exige limpeza de `additionalProperties`; demais serviços recebem intacto.
+ */
+export function normalizarToolsParaProvedor(tools: PedidoLLM["tools"], servico: Servico): PedidoLLM["tools"] {
+  if (servico !== "gemini" || !tools.length) return tools;
+  return tools.map((t) => ({
+    ...t,
+    function: {
+      ...t.function,
+      parameters: limparEsquemaParaGemini(t.function.parameters) as PedidoLLM["tools"][number]["function"]["parameters"],
+    },
+  }));
+}
+
 export function criarProvedor(o: OpcoesProvedor): Provedor {
   const fazer = o.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const servico = o.servico ?? "openrouter";
@@ -596,7 +641,7 @@ export function criarProvedor(o: OpcoesProvedor): Provedor {
         JSON.stringify({
           model: modelo,
           messages: limparAssinaturasDeOutro(o.cache === false ? pedido.mensagens : comCache(pedido.mensagens, modelo, servico), modelo, servico),
-          tools: pedido.tools.length ? pedido.tools : undefined,
+          tools: pedido.tools.length ? normalizarToolsParaProvedor(pedido.tools, servico) : undefined,
           stream: true,
           ...Object.fromEntries(Object.entries(parametros).filter(([k]) => !recusados.has(k))),
           // Campos só do OpenRouter: um servidor compatível pode recusar o que não conhece.
