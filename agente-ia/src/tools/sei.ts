@@ -27,10 +27,10 @@ import { TOOL_BUSCA_DOCUMENTAL, TOOL_MONITOR_BLOCOS } from "./pesquisa-blocos";
 
 type Args = Record<string, unknown>;
 
-const PROCESSO = s.texto({ descricao: "N\u00FAmero do processo (protocolo), ex.: 50300.018905/2018-67." });
-const PROCESSOS = s.lista(PROCESSO, { min: 1, max: 500, descricao: "Um ou mais processos." });
-const DOCUMENTOS = s.lista(s.texto({ descricao: "N\u00BA SEI do documento, ex.: 0103947." }), { min: 1, max: 500 });
-const NIVEL = s.texto({ enum: ["publico", "restrito"], descricao: "N\u00EDvel de acesso. Sigiloso n\u00E3o \u00E9 permitido ao agente." });
+const PROCESSO = s.texto({ descricao: "Protocolo do processo." });
+const PROCESSOS = s.lista(PROCESSO, { min: 1, max: 500 });
+const DOCUMENTOS = s.lista(s.texto({ descricao: "N\u00BA SEI do documento." }), { min: 1, max: 500 });
+const NIVEL = s.texto({ enum: ["publico", "restrito"], descricao: "Sigiloso vedado." });
 
 interface ResultadoEscrita {
   alvo: string;
@@ -115,7 +115,7 @@ export const TOOLS_SEI: DefTool[] = [
   TOOL_MONITOR_BLOCOS,
   definirTool({
     nome: "bloco_conferir_candidatos",
-    descricao: "Confere quais documentos encontrados na pesquisa podem entrar num bloco de assinatura da unidade. Abre as árvores e as telas nativas sem gravar. Retorna elegibilidade por número, processo dos elegíveis e motivo das exclusões.",
+    descricao: "Confere se documentos podem entrar em bloco de assinatura sem gravar. Retorna elegíveis, processo e motivo das exclusões.",
     parametros: s.objeto({ documentos: DOCUMENTOS }),
     efeito: "leitura",
     rotulo: () => "Conferir documentos elegíveis para o bloco",
@@ -129,7 +129,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "contexto_tela",
     descricao:
-      "O que o usu\u00E1rio est\u00E1 vendo agora no SEI: unidade, usu\u00E1rio, vers\u00E3o do SEI, processo aberto (protocolo, tipo, n\u00EDvel), documento em visualiza\u00E7\u00E3o e processos marcados na caixa. Use quando o pedido se refere a 'este processo', 'este documento' ou 'os processos selecionados'.",
+      "L\u00EA a tela atual do SEI (unidade, processo aberto, documento e selecionados). Use se precisar atualizar o contexto de 'este processo'.",
     parametros: s.objeto({}),
     efeito: "leitura",
     rotulo: () => "Ler a tela do SEI",
@@ -139,11 +139,11 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "sei_opcoes",
     descricao:
-      "Lista op\u00E7\u00F5es v\u00E1lidas do SEI para preencher outras ferramentas: tipos de processo, tipos de documento, hip\u00F3teses legais, usu\u00E1rios da unidade (para atribuir), marcadores da unidade e grupos de acompanhamento especial. Precisa de um processo aberto na unidade como refer\u00EAncia. Use antes de escrever quando n\u00E3o souber o nome exato de um tipo, hip\u00F3tese, marcador ou usu\u00E1rio.",
+      "Lista op\u00E7\u00F5es v\u00E1lidas do SEI (tipos, hip\u00F3teses legais, usu\u00E1rios, marcadores e grupos). Exige um processo de refer\u00EAncia; use antes de escrever.",
     parametros: s.objeto({
       lista: s.texto({ enum: ["tipos_processo", "tipos_documento", "hipoteses_legais", "usuarios", "marcadores", "grupos_acompanhamento"] }),
       processo: PROCESSO,
-      "filtro?": s.texto({ descricao: "Parte do nome, sem acento ou caixa." }),
+      "filtro?": s.texto({ descricao: "Parte do nome." }),
     }),
     efeito: "leitura",
     rotulo: (a) => `Consultar ${String(a.lista).replace(/_/g, " ")}`,
@@ -153,11 +153,11 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "blocos_listar",
     descricao:
-      "Blocos da unidade: de ASSINATURA (documentos juntados para assinar de uma vez ou enviados a outra unidade para assinar) e INTERNOS (processos que a unidade agrupou para trabalhar). Traz n\u00FAmero, estado (Gerado, Disponibilizado, Retornado, Conclu\u00EDdo), unidade geradora, a quem foi disponibilizado, grupo e descri\u00E7\u00E3o. Use para 'quais blocos tenho', 'o que est\u00E1 esperando assinatura', 'blocos disponibilizados para a minha unidade'.",
+      "Lista blocos de assinatura ou internos da unidade (n\u00FAmero, estado, geradora, destino, grupo e descri\u00E7\u00E3o).",
     parametros: s.objeto({
       "tipo?": s.texto({ enum: ["assinatura", "interno"], descricao: "Padr\u00E3o: assinatura." }),
-      "filtro?": s.texto({ descricao: "Texto em n\u00FAmero, descri\u00E7\u00E3o, estado ou grupo (sem acento/caixa)." }),
-      "concluidos?": s.booleano({ descricao: "Inclui os blocos conclu\u00EDdos, que o filtro do SEI esconde por padr\u00E3o." }),
+      "filtro?": s.texto({ descricao: "Filtra por n\u00FAmero, descri\u00E7\u00E3o, estado ou grupo." }),
+      "concluidos?": s.booleano({ descricao: "Inclui conclu\u00EDdos." }),
     }),
     efeito: "leitura",
     rotulo: (a) => `Listar blocos de ${a.tipo === "interno" ? "processos" : "assinatura"}`,
@@ -167,9 +167,9 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "bloco_conteudo",
     descricao:
-      "O que h\u00E1 dentro de um bloco, pelo n\u00FAmero. Em bloco de ASSINATURA cada item \u00E9 um documento (processo, n\u00BA SEI, tipo, quem j\u00E1 assinou); em bloco INTERNO cada item \u00E9 um processo (sem documento e sem assinaturas). Use para saber o que falta assinar num bloco ou quais processos ele re\u00FAne. N\u00E3o assina nem altera nada.",
+      "Lista itens de um bloco (documentos e signat\u00E1rios em assinatura; processos em interno). Somente leitura.",
     parametros: s.objeto({
-      bloco: s.texto({ descricao: "N\u00FAmero do bloco, como aparece na listagem." }),
+      bloco: s.texto({ descricao: "N\u00FAmero do bloco." }),
       "tipo?": s.texto({ enum: ["assinatura", "interno"] }),
     }),
     efeito: "leitura",
@@ -179,11 +179,11 @@ export const TOOLS_SEI: DefTool[] = [
 
   definirTool({
     nome: "bloco_incluir",
-    descricao: "Inclui documentos de vários processos em um bloco. Ignora duplicados e confere o conteúdo. Com disponibilizar=true, envia uma única vez às unidades cadastradas após a conferência.",
+    descricao: "Inclui documentos em bloco de assinatura (ignora duplicados). Com disponibilizar=true, envia às unidades cadastradas.",
     parametros: s.objeto({
       bloco: s.texto({ descricao: "N\u00FAmero do bloco de assinatura." }),
       documentos: DOCUMENTOS,
-      "disponibilizar?": s.booleano({ descricao: "Incluir e disponibilizar o bloco (padr\u00E3o: s\u00F3 incluir)." }),
+      "disponibilizar?": s.booleano({ descricao: "Disponibilizar ap\u00F3s incluir." }),
     }),
     efeito: "escrita",
     rotulo: (a) => `Incluir ${qtd((a.documentos as string[]).length, "documento", "documentos")} no bloco ${a.bloco}`,
@@ -208,13 +208,13 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "bloco_criar",
     descricao:
-      "Cria um bloco de assinatura (para assinar v\u00E1rios documentos de uma vez) ou um bloco interno (para organizar processos na unidade). As unidades s\u00E3o para disponibiliza\u00E7\u00E3o e s\u00F3 valem no bloco de assinatura.",
+      "Cria bloco de assinatura ou interno na unidade. Unidades de destino valem s\u00F3 para bloco de assinatura.",
     parametros: s.objeto({
       "exigir_descricao_livre?": s.booleano(),
       descricao: s.texto({ descricao: "Descri\u00E7\u00E3o do bloco." }),
-      "tipo?": s.texto({ enum: ["assinatura", "interno"], descricao: "Tipo do bloco. Padr\u00E3o: assinatura." }),
-      "unidades?": s.lista(s.texto(), { descricao: "Siglas das unidades para disponibiliza\u00E7\u00E3o (bloco de assinatura)." }),
-      "grupo?": s.texto({ descricao: "Grupo de blocos da unidade, se houver." }),
+      "tipo?": s.texto({ enum: ["assinatura", "interno"] }),
+      "unidades?": s.lista(s.texto(), { descricao: "Siglas de destino." }),
+      "grupo?": s.texto(),
     }),
     efeito: "escrita",
     rotulo: (a) => `Criar bloco ${a.tipo === "interno" ? "interno" : "de assinatura"}: ${a.descricao}`,
@@ -225,7 +225,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "bloco_disponibilizar",
     descricao:
-      "Disponibiliza um bloco de assinatura para as unidades cadastradas nele (o bloco precisa estar gerado e ter unidades). Use bloco_concluir para fechar o bloco depois.",
+      "Disponibiliza bloco de assinatura gerado para suas unidades cadastradas. Use bloco_concluir para fechar depois.",
     parametros: s.objeto({ "documentos_previstos?": DOCUMENTOS, "unidades_previstas?": s.lista(s.texto(), { min: 1 }), bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Disponibilizar o bloco ${a.bloco}`,
@@ -266,7 +266,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "bloco_reabrir",
     descricao:
-      "Reabre um bloco conclu\u00EDdo, devolvendo-o ao estado gerado: ele volta para a lista de blocos da unidade e aceita de novo inclus\u00E3o, assinatura e disponibiliza\u00E7\u00E3o.",
+      "Reabre bloco conclu\u00EDdo para o estado gerado, permitindo novamente inclus\u00E3o, assinatura e disponibiliza\u00E7\u00E3o.",
     parametros: s.objeto({ bloco: s.texto({ descricao: "N\u00FAmero do bloco." }) }),
     efeito: "escrita",
     rotulo: (a) => `Reabrir o bloco ${a.bloco}`,
@@ -277,10 +277,10 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "bloco_assinar",
     descricao:
-      "Assina de uma vez os documentos de um bloco de assinatura \u2014 o que a tela faz com o bot\u00E3o Assinar depois de marcar as caixas. Sem `documentos`, assina todos os do bloco que ainda faltam a sua assinatura. Quem voc\u00EA j\u00E1 assinou fica de fora. Cargo e senha do SEI s\u00E3o pedidos ao usu\u00E1rio no cart\u00E3o de aprova\u00E7\u00E3o: NUNCA invente nem pe\u00E7a senha no chat.",
+      "Assina documentos pendentes de um bloco de assinatura (vazio = todos). Cargo e senha s\u00E3o pedidos no cart\u00E3o; nunca pe\u00E7a senha no chat.",
     parametros: s.objeto({
       bloco: s.texto({ descricao: "N\u00FAmero do bloco de assinatura." }),
-      "documentos?": s.lista(s.texto(), { descricao: "N\u00BA SEI dos documentos a assinar. Vazio = todos os pendentes do bloco." }),
+      "documentos?": s.lista(s.texto(), { descricao: "N\u00BA SEI (vazio = todos pendentes)." }),
     }),
     efeito: "assinatura",
     rotulo: (a) => `Assinar o bloco ${a.bloco}`,
@@ -291,16 +291,16 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "processos_listar",
     descricao:
-      "Processos abertos na unidade (caixa do Controle de Processos), com tipo, especifica\u00E7\u00E3o, atribui\u00E7\u00E3o, marcadores e anota\u00E7\u00F5es. Filtra, agrupa e conta sem abrir cada processo. Use para 'quantos processos', 'quais est\u00E3o atribu\u00EDdos a X', 'processos do tipo Y', 'com marcador Z'. Sigilosos aparecem s\u00F3 pelo n\u00FAmero.",
+      "Lista, filtra, agrupa e conta processos abertos na caixa da unidade (tipo, especifica\u00E7\u00E3o, atribui\u00E7\u00E3o, marcadores, anota\u00E7\u00F5es). Sigilosos s\u00F3 pelo n\u00FAmero.",
     parametros: s.objeto({
-      "filtro?": s.texto({ descricao: "Texto em tipo, especifica\u00E7\u00E3o, marcador ou anota\u00E7\u00E3o (sem acento/caixa)." }),
+      "filtro?": s.texto({ descricao: "Texto em tipo, especifica\u00E7\u00E3o, marcador ou anota\u00E7\u00E3o." }),
       "grupo?": s.texto({ enum: ["recebidos", "gerados"] }),
-      "atribuido_a?": s.texto({ descricao: "Sigla do usu\u00E1rio; use '-' para n\u00E3o atribu\u00EDdos." }),
-      "apenas_novos?": s.booleano({ descricao: "S\u00F3 os ainda n\u00E3o visualizados na unidade." }),
-      "agrupar_por?": s.texto({ enum: ["tipo", "atribuido", "marcador", "grupo"], descricao: "Devolve contagens por grupo em vez da lista." }),
-      "limite?": s.inteiro({ min: 1, max: 500, descricao: "Itens por p\u00E1gina (padr\u00E3o 100)." }),
+      "atribuido_a?": s.texto({ descricao: "Sigla; '-' = sem atribui\u00E7\u00E3o." }),
+      "apenas_novos?": s.booleano(),
+      "agrupar_por?": s.texto({ enum: ["tipo", "atribuido", "marcador", "grupo"], descricao: "Retorna contagens." }),
+      "limite?": s.inteiro({ min: 1, max: 500 }),
       "pagina?": s.inteiro({ min: 1 }),
-      "atualizar?": s.booleano({ descricao: "Ignorar o cache de 2 minutos." }),
+      "atualizar?": s.booleano(),
     }),
     efeito: "leitura",
     rotulo: () => "Listar processos da unidade",
@@ -337,9 +337,9 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "processos_pesquisar",
     descricao:
-      "Pesquisa do SEI em todo o \u00F3rg\u00E3o (n\u00E3o s\u00F3 a caixa da unidade), com as permiss\u00F5es do usu\u00E1rio: palavras-chave no conte\u00FAdo, especifica\u00E7\u00E3o, tipo de processo, tipo de documento, n\u00FAmero, per\u00EDodo (dd/mm/aaaa). Devolve protocolo, tipo, n\u00BA SEI do documento (se em=documentos), unidade, usu\u00E1rio e data. O trecho do conte\u00FAdo s\u00F3 vem com com_trecho=true (pede autoriza\u00E7\u00E3o para conte\u00FAdo restrito).",
+      "Pesquisa no SEI em todo o \u00F3rg\u00E3o por palavras-chave, tipo, n\u00FAmero ou per\u00EDodo (dd/mm/aaaa). Use com_trecho=true para trechos (pede consentimento se restrito).",
     parametros: s.objeto({
-      "texto?": s.texto({ descricao: "Palavras-chave (aceita e, ou, n\u00E3o, aspas)." }),
+      "texto?": s.texto({ descricao: "Palavras-chave (e, ou, n\u00E3o, aspas)." }),
       "em?": s.texto({ enum: ["processos", "documentos"] }),
       "especificacao?": s.texto(),
       "tipo_processo?": s.texto(),
@@ -347,8 +347,8 @@ export const TOOLS_SEI: DefTool[] = [
       "numero_documento?": s.texto(),
       "data_inicio?": s.texto(),
       "data_fim?": s.texto(),
-      "limite?": s.inteiro({ min: 1, max: 200, descricao: "Padr\u00E3o 50." }),
-      "inicio?": s.inteiro({ min: 0, descricao: "Posição inicial, use proximo_inicio para continuar." }),
+      "limite?": s.inteiro({ min: 1, max: 200 }),
+      "inicio?": s.inteiro({ min: 0 }),
       "tramitado_na_unidade?": s.booleano(),
       "com_trecho?": s.booleano(),
     }),
@@ -365,7 +365,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "processo_consultar",
     descricao:
-      "Metadados de um processo: tipo, especifica\u00E7\u00E3o, assuntos, interessados, observa\u00E7\u00F5es da unidade, n\u00EDvel de acesso, marcadores, se est\u00E1 aberto na unidade (editavel) e quantos documentos tem.",
+      "Consulta metadados do processo (tipo, especifica\u00E7\u00E3o, assuntos, interessados, n\u00EDvel, marcadores e editavel).",
     parametros: s.objeto({ processo: PROCESSO }),
     efeito: "leitura",
     rotulo: (a) => `Consultar ${a.processo}`,
@@ -384,12 +384,12 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "processo_historico",
     descricao:
-      "Andamentos (hist\u00F3rico) do processo, do mais recente para o mais antigo: data, unidade, usu\u00E1rio e descri\u00E7\u00E3o. 'resumido' \u00E9 o padr\u00E3o do SEI; 'completo' inclui tudo da unidade; 'total' inclui todas as unidades.",
+      "Lista andamentos do processo (mais recentes primeiro): resumido (padr\u00E3o), completo (unidade) ou total (todas as unidades).",
     parametros: s.objeto({
       processo: PROCESSO,
       "tipo?": s.texto({ enum: ["resumido", "completo", "total"] }),
       "limite?": s.inteiro({ min: 1, max: 1000 }),
-      "filtro?": s.texto({ descricao: "S\u00F3 andamentos cuja descri\u00E7\u00E3o contenha este texto." }),
+      "filtro?": s.texto({ descricao: "Texto na descri\u00E7\u00E3o." }),
     }),
     efeito: "leitura",
     rotulo: (a) => `Hist\u00F3rico de ${a.processo}`,
@@ -404,10 +404,10 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "documentos_listar",
     descricao:
-      "Documentos do processo (\u00E1rvore completa, todas as pastas): n\u00BA SEI, t\u00EDtulo, formato (interno, pdf...), externo, n\u00EDvel de acesso, assinado e por quem. Use antes de ler ou alterar documentos para obter os n\u00FAmeros.",
+      "Lista a \u00E1rvore completa de documentos do processo (n\u00BA SEI, t\u00EDtulo, formato, n\u00EDvel e assinaturas). Use antes de ler ou alterar.",
     parametros: s.objeto({
       processo: PROCESSO,
-      "filtro?": s.texto({ descricao: "Parte do t\u00EDtulo (sem acento/caixa)." }),
+      "filtro?": s.texto({ descricao: "Parte do t\u00EDtulo." }),
       "nivel?": s.texto({ enum: ["publico", "restrito"] }),
       "assinado?": s.booleano(),
     }),
@@ -427,11 +427,11 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "documento_ler",
     descricao:
-      "Conte\u00FAdo de documentos em texto (documento do editor do SEI, PDF com texto, arquivos de texto). Documento restrito pede consentimento ao usu\u00E1rio uma vez por conversa. PDF digitalizado sem camada de texto volta sem texto. Use 'inicio' para continuar um texto longo.",
+      "L\u00EA texto de documentos internos ou PDF com texto (restrito pede consentimento; PDF digitalizado volta marcado). Use inicio para continuar.",
     parametros: s.objeto({
-      documentos: s.lista(s.texto(), { min: 1, max: 20, descricao: "N\u00BA SEI dos documentos." }),
-      "inicio?": s.inteiro({ min: 0, descricao: "Posi\u00E7\u00E3o (em caracteres) para continuar a leitura." }),
-      "tamanho?": s.inteiro({ min: 500, max: 60000, descricao: "Caracteres por documento (padr\u00E3o 12000)." }),
+      documentos: s.lista(s.texto(), { min: 1, max: 20, descricao: "N\u00BA SEI." }),
+      "inicio?": s.inteiro({ min: 0 }),
+      "tamanho?": s.inteiro({ min: 500, max: 60000 }),
     }),
     efeito: "leitura",
     rotulo: (a) => `Ler ${qtd((a.documentos as string[]).length, "documento", "documentos")}`,
@@ -480,8 +480,8 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "editor_ler",
     descricao:
-      "L\u00EA o documento que o usu\u00E1rio est\u00E1 editando AGORA na janela do editor do SEI (inclusive o que ainda n\u00E3o foi salvo) e o texto selecionado. Use quando ele disser 'este texto', 'o que estou escrevendo', 'o trecho selecionado'.",
-    parametros: s.objeto({ "numero?": s.texto({ descricao: "N\u00BA SEI do documento aberto; opcional se houver um editor s\u00F3." }), "secao?": s.texto() }),
+      "L\u00EA o texto atual e a sele\u00E7\u00E3o da janela do editor do SEI aberta agora (inclusive n\u00E3o salvo).",
+    parametros: s.objeto({ "numero?": s.texto({ descricao: "N\u00BA SEI (opcional com 1 editor)." }), "secao?": s.texto() }),
     efeito: "leitura",
     rotulo: () => "Ler o editor aberto",
     executar: async (a, ctx) => {
@@ -509,7 +509,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "editor_escrever",
     descricao:
-      "Escreve no documento aberto na janela do editor do SEI, SEM salvar: o usu\u00E1rio v\u00EA, pode desfazer (Ctrl+Z) e salva quando quiser. modo: 'cursor' (onde est\u00E1 o cursor), 'fim' (fim da se\u00E7\u00E3o) ou 'substituir' (troca a se\u00E7\u00E3o inteira). HTML com as classes de estilo do SEI (skill redacao-oficial).",
+      "Insere HTML (com estilos do SEI) no editor aberto sem salvar: modo cursor, fim ou substituir.",
     parametros: s.objeto({
       html: s.texto({ min: 1 }),
       "modo?": s.texto({ enum: ["cursor", "fim", "substituir"] }),
@@ -539,13 +539,13 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "processo_alterar",
     descricao:
-      "Altera metadados de um ou mais processos abertos na unidade: especifica\u00E7\u00E3o, tipo, n\u00EDvel de acesso (publico/restrito, restrito exige hip\u00F3tese legal), observa\u00E7\u00F5es da unidade. S\u00F3 os campos informados mudam. Requer aprova\u00E7\u00E3o do usu\u00E1rio (plano).",
+      "Altera metadados de processos abertos (especifica\u00E7\u00E3o, tipo, n\u00EDvel e observa\u00E7\u00F5es). Restrito exige hip\u00F3tese legal.",
     parametros: s.objeto({
       processos: PROCESSOS,
       "especificacao?": s.texto({ max: 100 }),
-      "tipo?": s.texto({ descricao: "Nome do tipo de processo (ver sei_opcoes)." }),
+      "tipo?": s.texto({ descricao: "Ver sei_opcoes." }),
       "nivel?": NIVEL,
-      "hipotese?": s.texto({ descricao: "Nome da hip\u00F3tese legal (ver sei_opcoes)." }),
+      "hipotese?": s.texto({ descricao: "Obrigat\u00F3ria se restrito (ver sei_opcoes)." }),
       "observacoes?": s.texto(),
     }),
     op: "processo.alterar",
@@ -560,7 +560,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "processo_marcador",
     descricao:
-      "Adiciona (ou atualiza o texto de) um marcador da unidade em processos, ou remove com remover=true. Para prazo, escreva no texto 'At\u00E9 DD/MM/AAAA'. O marcador precisa existir na unidade (ver sei_opcoes lista=marcadores).",
+      "Aplica, atualiza ou remove (remover=true) marcador da unidade (ver sei_opcoes lista=marcadores). Prazo: 'At\u00E9 DD/MM/AAAA'.",
     parametros: s.objeto({ processos: PROCESSOS, marcador: s.texto(), "texto?": s.texto({ max: 250 }), "remover?": s.booleano() }),
     op: "processo.marcador",
     alvos: (a) => a.processos as string[],
@@ -611,7 +611,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "processo_concluir",
     descricao:
-      "Conclui processos na unidade (somem da caixa). Opcional: reabertura programada em 'reabrir_em' (data dd/mm/aaaa ou n\u00FAmero de dias). Revers\u00EDvel com processo_reabrir.",
+      "Conclui processos na unidade (revers\u00EDvel com processo_reabrir). Opcional: reabrir_em (dd/mm/aaaa ou dias).",
     parametros: s.objeto({ processos: PROCESSOS, "reabrir_em?": s.texto({ descricao: "dd/mm/aaaa ou n\u00FAmero de dias." }) }),
     op: "processo.concluir",
     alvos: (a) => a.processos as string[],
@@ -632,7 +632,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "processo_enviar",
     descricao:
-      "Envia (tramita) processos para uma ou mais unidades, pela sigla exata (ex.: 'SEGES/DIAP'). Sigla amb\u00EDgua ou inexistente volta como erro com as candidatas: pergunte ao usu\u00E1rio, nunca escolha por conta pr\u00F3pria. Op\u00E7\u00F5es: manter aberto na unidade, remover anota\u00E7\u00E3o, e-mail de notifica\u00E7\u00E3o, retorno programado (data dd/mm/aaaa ou dias). Irrevers\u00EDvel para a unidade: o usu\u00E1rio confirma no cart\u00E3o.",
+      "Tramita processos para siglas exatas de destino (se amb\u00EDgua, pergunte ao usu\u00E1rio). Irrevers\u00EDvel para a unidade.",
     parametros: s.objeto({
       processos: PROCESSOS,
       unidades: s.lista(s.texto({ descricao: "Sigla da unidade de destino." }), { min: 1, max: 20 }),
@@ -651,7 +651,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "documento_assinar",
     descricao:
-      "Assina documentos como o usu\u00E1rio. Cargo e SENHA s\u00E3o pedidos pelo pr\u00F3prio cart\u00E3o de aprova\u00E7\u00E3o, fora da conversa: NUNCA pe\u00E7a a senha ao usu\u00E1rio nem a coloque em argumentos. Documento j\u00E1 assinado pelo usu\u00E1rio \u00E9 ignorado.",
+      "Assina documentos (ignora j\u00E1 assinados). Cargo e senha s\u00E3o pedidos no cart\u00E3o de aprova\u00E7\u00E3o; nunca pe\u00E7a senha na conversa.",
     parametros: s.objeto({ documentos: DOCUMENTOS }),
     op: "documento.assinar",
     efeito: "assinatura",
@@ -663,7 +663,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "documento_excluir",
     descricao:
-      "Exclui documentos que o SEI ainda deixa excluir (em geral: gerados na unidade e processo ainda n\u00E3o tramitado depois deles). Se o SEI s\u00F3 oferecer 'Cancelar Documento', use documento_cancelar. Irrevers\u00EDvel.",
+      "Exclui documentos ainda exclu\u00EDveis no SEI (se j\u00E1 tramitado, use documento_cancelar). Irrevers\u00EDvel.",
     parametros: s.objeto({ documentos: DOCUMENTOS }),
     op: "documento.excluir",
     efeito: "irreversivel",
@@ -675,7 +675,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "documento_cancelar",
     descricao:
-      "Cancela documentos com motivo (o documento fica na \u00E1rvore marcado como cancelado). \u00C9 o que o SEI oferece no lugar de excluir depois que o processo tramitou. Irrevers\u00EDvel.",
+      "Cancela documentos com motivo quando o SEI n\u00E3o permite mais excluir. Irrevers\u00EDvel.",
     parametros: s.objeto({ documentos: DOCUMENTOS, motivo: s.texto({ min: 3, max: 500 }) }),
     op: "documento.cancelar",
     efeito: "irreversivel",
@@ -687,7 +687,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "documento_cancelar_assinatura",
     descricao:
-      "Cancela as assinaturas de documentos internos que o usu\u00E1rio ainda pode editar (o documento volta a precisar de assinatura). Use antes de documento_editar em documento assinado. Irrevers\u00EDvel.",
+      "Cancela assinaturas de documentos internos edit\u00E1veis (use antes de documento_editar em assinado). Irrevers\u00EDvel.",
     parametros: s.objeto({ documentos: DOCUMENTOS }),
     op: "documento.cancelarAssinatura",
     efeito: "irreversivel",
@@ -723,7 +723,7 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "documento_estilos",
     descricao:
-      "Catálogo dos estilos de parágrafo que o editor oferece NESTE documento, seção a seção, NESTE órgão. Use ANTES de escrever conteúdo com documento_editar: o conjunto de estilos é configurado por órgão e por seção, e o SEI IGNORA EM SILÊNCIO a classe que não existe — o documento sai sem formatação e ninguém vê erro. Escreva só com as classes que esta ferramenta devolver. (documento_criar já devolve o catálogo do documento que acabou de criar: nesse caso não precisa chamar de novo.) Abre o editor do documento para ler a configuração.",
+      "Lista as classes de estilo válidas do editor neste documento/órgão. Use antes de documento_editar (documento_criar já devolve `estilos`).",
     parametros: s.objeto({ numero: s.texto({ descricao: "Nº SEI do documento." }) }),
     efeito: "leitura",
     rotulo: (a) => `Estilos disponíveis em ${String(a.numero)}`,
@@ -733,12 +733,12 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "documentos_similares",
     descricao:
-      "Procura documentos do MESMO TIPO já existentes no órgão, para o agente aprender a estrutura e a linguagem antes de escrever. Prioriza os do mesmo tipo de processo e os gerados pelo próprio usuário. Devolve só a lista; para ver o texto, leia um ou dois com documento_ler. PERGUNTE AO USUÁRIO (ferramenta perguntar) antes de usar: a busca varre o órgão e abre documentos de outras unidades.",
+      "Busca documentos do mesmo tipo no órgão para referência de estrutura (retorna lista; leia com documento_ler). Pergunte ao usuário antes de usar.",
     parametros: s.objeto({
-      tipo_documento: s.texto({ descricao: "Nome do tipo (Despacho, Ofício, Nota Técnica...)." }),
-      "tipo_processo?": s.texto({ descricao: "Tipo do processo em que o documento vai entrar; prioriza os semelhantes." }),
-      "excluir_processo?": s.texto({ descricao: "Protocolo do processo em que você vai escrever, para não se citar." }),
-      "limite?": s.inteiro({ min: 1, max: 20, descricao: "Padrão 6." }),
+      tipo_documento: s.texto({ descricao: "Tipo do documento." }),
+      "tipo_processo?": s.texto(),
+      "excluir_processo?": s.texto(),
+      "limite?": s.inteiro({ min: 1, max: 20 }),
     }),
     efeito: "leitura",
     rotulo: (a) => `Procurar ${String(a.tipo_documento)} parecidos`,
@@ -748,20 +748,20 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "documento_criar",
     descricao:
-      "Cria documentos internos (Despacho, Of\u00EDcio, Nota T\u00E9cnica...) em processos abertos na unidade, j\u00E1 com o conte\u00FAdo do corpo em HTML do SEI (ver skill 'redacao-oficial'). Aceita v\u00E1rios itens: \u00E9 o 'documentos em lote'. Devolve o n\u00BA SEI de cada documento criado E o cat\u00E1logo de estilos do editor daquele documento (campo `estilos`), que \u00E9 o que voc\u00EA deve usar ao escrever o conte\u00FAdo com documento_editar. Nunca assina.",
+      "Cria um ou mais documentos internos em processos abertos (nunca assina). Devolve n\u00BA SEI e `estilos` do editor para uso em documento_editar.",
     parametros: s.objeto({
       itens: s.lista(
         s.objeto({
           processo: PROCESSO,
-          tipo: s.texto({ descricao: "Nome do tipo de documento (ver sei_opcoes lista=tipos_documento)." }),
+          tipo: s.texto({ descricao: "Ver sei_opcoes lista=tipos_documento." }),
           "descricao?": s.texto({ max: 250 }),
-          "numero?": s.texto({ descricao: "N\u00FAmero, para tipos numerados pelo usu\u00E1rio." }),
+          "numero?": s.texto(),
           "nome_arvore?": s.texto({ max: 50 }),
           "nivel?": NIVEL,
           "hipotese?": s.texto(),
-          "conteudo_html?": s.texto({ descricao: "Corpo do documento em par\u00E1grafos HTML. Use s\u00F3 as classes que documento_estilos devolver para este \u00F3rg\u00E3o; se ainda n\u00E3o as consultou, deixe em branco e escreva depois com documento_editar." }),
-          "documento_modelo?": s.texto({ descricao: "N\u00BA SEI de um documento para usar como texto inicial." }),
-          "texto_padrao?": s.texto({ descricao: "Nome de um texto padr\u00E3o da unidade." }),
+          "conteudo_html?": s.texto({ descricao: "HTML com classes de documento_estilos; se ainda n\u00E3o consultou, deixe vazio e use documento_editar." }),
+          "documento_modelo?": s.texto({ descricao: "N\u00BA SEI modelo." }),
+          "texto_padrao?": s.texto(),
         }),
         { min: 1, max: 300 },
       ),
@@ -805,7 +805,7 @@ export const TOOLS_SEI: DefTool[] = [
   escritaEmLote({
     nome: "documento_editar",
     descricao:
-      "Substitui (ou acrescenta ao fim) o conte\u00FAdo do corpo de documentos internos N\u00C3O assinados, em HTML do SEI. Documento assinado \u00E9 recusado (editar cancelaria a assinatura). Conte\u00FAdo em branco (`<p>&nbsp;</p>`, s\u00F3 espa\u00E7o) \u00E9 RECUSADO: substituir apaga a se\u00E7\u00E3o, e o SEI aceita isso calado. Escreva o texto inteiro do documento.",
+      "Substitui ou acrescenta HTML em documentos internos n\u00E3o assinados (recusa assinados e conte\u00FAdo em branco). Envie o texto inteiro com classes de documento_estilos.",
     parametros: s.objeto({
       documentos: DOCUMENTOS,
       conteudo_html: s.texto({ min: 1 }),
