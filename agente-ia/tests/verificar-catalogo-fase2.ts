@@ -61,7 +61,7 @@ export async function verificarCatalogoFase2(): Promise<void> {
       catalogoCompleto.todas().filter((t) => t.descricao.length <= 60).map((t) => `${t.nome}:${t.descricao.length}`));
 
     const semContextoExtra = catalogoCompleto.paraProvedor((t) =>
-      toolAtivaNoContexto(t, { unidade: "GESP", editores: [] }, { temConectoresAtivos: false }),
+      toolAtivaNoContexto(t, { editores: [] }, { temConectoresAtivos: false }),
     );
     const jsonComum = JSON.stringify(semContextoExtra);
     const jsonGemini = JSON.stringify(normalizarToolsParaProvedor(semContextoExtra, "gemini"));
