@@ -18,6 +18,11 @@
     "esbuild": "0.28.2",
     "linkedom": "^0.18.13",
     "tsx": "4.23.16",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "11.0.0"
+    }
   }
 }
