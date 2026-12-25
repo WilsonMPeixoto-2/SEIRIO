@@ -10,13 +10,13 @@ const normalizar = (s: string) => s.trim().normalize("NFD").replace(/\p{M}/gu, "
 
 export const TOOL_BUSCA_DOCUMENTAL = definirTool({
   nome: "documentos_pesquisar_variantes",
-  descricao: "Pesquisa documentos por expressões alternativas formuladas a partir do pedido. Combina tipo, período, tramitação na unidade e filtro local de sigla da unidade produtora. Reúne números SEI distintos e prioriza os encontrados por mais expressões. Retorna cobertura e continuação por consulta, incluindo falhas individuais. Se a unidade produtora não vier no resultado, conserva o candidato com unidade_confirmada=false: confirme antes de atribuí-lo à unidade. Cada página de candidatos repete a janela de buscas e pode refletir alterações no SEI. Para decidir mérito ou assinatura, confira os candidatos na árvore e no documento.",
+  descricao: "Pesquisa documentos por expressões alternativas, deduplicando e ranqueando nº SEI com cobertura por consulta. Se unidade_confirmada=false, confirme na árvore/documento antes de atribuir ou montar bloco.",
   parametros: s.objeto({
     consultas: s.lista(s.objeto({ texto: s.texto({ min: 1 }), "inicio?": s.inteiro({ min: 0 }) }), { min: 1, max: 6 }),
     "tipo_documento?": s.texto(), "tipo_processo?": s.texto(),
     "data_inicio?": s.texto(), "data_fim?": s.texto(),
     "tramitado_na_unidade?": s.booleano(), "sigla_produtora?": s.texto(),
-    "pagina_candidatos?": s.inteiro({ min: 1, descricao: "Página dos candidatos deduplicados na mesma janela de consultas." }),
+    "pagina_candidatos?": s.inteiro({ min: 1 }),
     "por_consulta?": s.inteiro({ min: 1, max: 25 }),
   }),
   efeito: "leitura",
@@ -88,7 +88,7 @@ export const TOOL_BUSCA_DOCUMENTAL = definirTool({
 
 export const TOOL_MONITOR_BLOCOS = definirTool({
   nome: "blocos_acompanhar",
-  descricao: "Consulta o estado atual de vários blocos de assinatura, devolução observada e documentos com e sem assinatura visível. Para signatários e detalhes use bloco_conteudo. Um erro de leitura não confirma devolução.",
+  descricao: "Acompanha estado, devoluções e assinaturas pendentes de blocos de assinatura. Para signatários detalhados use bloco_conteudo.",
   parametros: s.objeto({ "comparar?": s.booleano({ descricao: "Comparar com a leitura anterior da mesma unidade e usuário nesta sessão do navegador." }), blocos: s.lista(s.texto({ min: 1 }), { min: 1, max: 30 }) }),
   efeito: "leitura",
   rotulo: () => "Acompanhar assinaturas e devoluções",

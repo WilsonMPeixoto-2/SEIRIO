@@ -131,8 +131,8 @@ export function toolsBaixar(o: OpcoesBaixar): DefTool[] {
   const baixar = definirTool({
     nome: "documento_baixar",
     descricao:
-      "Baixa um documento do SEI para a pasta Downloads do usuário e devolve o caminho do arquivo. Use quando um conector precisar do arquivo em disco. Só documento externo (PDF e outros anexos); documento escrito no editor do SEI ainda não. O usuário aprova cada download. Passe o 'caminho' devolvido ao conector exatamente como veio: se o conector roda em outro computador, o SEI Pro envia o conteúdo do arquivo por conta própria, depois de nova aprovação.",
-    parametros: s.objeto({ documento: s.texto({ descricao: "Nº SEI do documento." }), "nome_arquivo?": s.texto({ min: 1, max: 200, descricao: "Nome legível definido pelo agente com base no documento lido, sem caminho. A extensão original e o número SEI serão preservados. Ex.: Contrato de Cessão de Uso 002-2026 - Porto de Itaqui.pdf." }) }),
+      "Baixa um documento do SEI para a pasta Downloads do usuário e devolve o caminho do arquivo. Use quando um conector precisar do arquivo em disco. Só documento externo (PDF/anexos), com aprovação; passe o caminho exato ao conector.",
+    parametros: s.objeto({ documento: s.texto({ descricao: "Nº SEI." }), "nome_arquivo?": s.texto({ min: 1, max: 200, descricao: "Nome legível sem caminho (preserva nº SEI e extensão)." }) }),
     efeito: "escrita",
     rotulo: (a) => `Baixar o documento ${String(a.documento)} para o computador`,
     previsualizar: async (a, ctx: ContextoTool): Promise<PreviaItem[]> => {

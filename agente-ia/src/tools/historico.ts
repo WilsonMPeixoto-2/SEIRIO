@@ -47,14 +47,14 @@ const LIMITE_MAX = 200;
 export const TOOL_HISTORICO: DefTool = definirTool({
   nome: "historico_listar",
   descricao:
-    "Lista os processos que o usuário VISITOU no SEI (histórico do SEI Pro): número, tipo, especificação, interessados, assuntos, quando abriu pela última vez, quantas vezes e em qual unidade. Use para 'que processos eu vi ontem', 'retome o processo de licitação que abri semana passada', 'quais processos mais consultei'. Somente leitura; não abre nada no SEI. Processos sigilosos ficam de fora.",
+    "Lista processos visitados recentemente no SEI Pro (número, tipo, especificação, última visita, contagem e unidade). Somente leitura; omite sigilosos.",
   parametros: s.objeto({
-    "busca?": s.texto({ descricao: "Parte do número, tipo, especificação, interessado, assunto ou unidade (sem acento/caixa)." }),
-    "periodo?": s.texto({ enum: ["hoje", "ontem", "7dias", "30dias", "todos"], descricao: "Padrão: todos." }),
-    "tipo?": s.texto({ descricao: "Parte do tipo do processo (sem acento/caixa)." }),
-    "unidade?": s.texto({ descricao: "Sigla da unidade (sem diferenciar caixa)." }),
-    "ordem?": s.texto({ enum: ["recentes", "visitados"], descricao: "recentes = última visita primeiro; visitados = mais abertos primeiro. Padrão: recentes." }),
-    "limite?": s.inteiro({ descricao: `Quantos devolver. Padrão ${LIMITE_PADRAO}, máximo ${LIMITE_MAX}.` }),
+    "busca?": s.texto({ descricao: "Texto livre para filtrar." }),
+    "periodo?": s.texto({ enum: ["hoje", "ontem", "7dias", "30dias", "todos"] }),
+    "tipo?": s.texto(),
+    "unidade?": s.texto(),
+    "ordem?": s.texto({ enum: ["recentes", "visitados"] }),
+    "limite?": s.inteiro({ min: 1, max: LIMITE_MAX }),
   }),
   efeito: "leitura",
   rotulo: () => "Ler o histórico de processos",

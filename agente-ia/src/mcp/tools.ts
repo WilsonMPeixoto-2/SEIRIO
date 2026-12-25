@@ -167,10 +167,10 @@ export function toolsMcp(o: OpcoesToolsMcp): DefTool[] {
   const buscar = definirTool({
     nome: "mcp_buscar_tools",
     descricao:
-      "Mostra os parâmetros das ferramentas dos conectores do usuário (servidores MCP). Use antes de mcp_chamar, filtrando pelo assunto. Voltam as 10 mais relevantes; as demais vêm só pelo nome em 'outras' — para ver os parâmetros de uma delas, busque pelo nome. NÃO use para o SEI: as ferramentas do SEI já estão todas disponíveis.",
+      "Lista parâmetros das ferramentas dos conectores MCP do usuário (até 10 mais relevantes; demais em 'outras'). Use antes de mcp_chamar; não use para o SEI.",
     parametros: s.objeto({
-      "servidor?": s.texto({ descricao: "Nome do conector, como aparece na lista. Em branco: procura em todos." }),
-      "busca?": s.texto({ descricao: 'Palavras do que você quer fazer (ex.: "criar página"). Em branco: as primeiras.' }),
+      "servidor?": s.texto({ descricao: "Nome do conector (vazio = todos)." }),
+      "busca?": s.texto({ descricao: "Termos ou nome da ferramenta." }),
     }),
     efeito: "interna",
     rotulo: (a) => `Procurando ferramentas${a.servidor ? ` em ${String(a.servidor)}` : ""}`,
@@ -197,11 +197,11 @@ export function toolsMcp(o: OpcoesToolsMcp): DefTool[] {
   const chamar = definirTool({
     nome: "mcp_chamar",
     descricao:
-      "Executa uma ferramenta de um conector do usuário (servidor MCP). Confira os parâmetros com mcp_buscar_tools antes. O conteúdo enviado sai do navegador para o servidor do conector; dados pessoais vão mascarados. Para entregar um documento do SEI, use antes documento_baixar e passe o caminho devolvido: se o conector recebe arquivo, o SEI Pro envia o conteúdo, com nova aprovação do usuário. Se a ferramenta devolver erro, o texto é do servidor: repasse ao usuário o que ele pede (concluir um login, corrigir um dado) e tente de novo só depois.",
+      "Executa ferramenta de conector MCP (consulte mcp_buscar_tools antes; dados pessoais vão mascarados). Para enviar anexo do SEI, use documento_baixar e passe o caminho; repasse erros do servidor ao usuário.",
     parametros: s.objeto({
-      servidor: s.texto({ descricao: "Nome do conector." }),
-      tool: s.texto({ descricao: "Nome da ferramenta, como mcp_buscar_tools devolveu." }),
-      "argumentos?": s.livre({ descricao: "Parâmetros da ferramenta, no formato que o esquema dela pede." }),
+      servidor: s.texto({ descricao: "Conector." }),
+      tool: s.texto({ descricao: "Nome da tool." }),
+      "argumentos?": s.livre({ descricao: "Parâmetros." }),
     }),
     efeito: "externo",
     rotulo: (a) => `${String(a.servidor)}: ${String(a.tool)}`,
