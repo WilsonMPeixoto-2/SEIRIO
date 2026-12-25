@@ -6,6 +6,9 @@ export const TAREFAS_GUIADAS = {
   pesquisa: { titulo: "Pesquisar documentos", ajuda: "Encontrar documentos por assunto, período ou unidade." },
   blocos: { titulo: "Preparar blocos de assinatura", ajuda: "Reunir documentos e escolher quem receberá cada bloco." },
   assinaturas: { titulo: "Acompanhar assinaturas", ajuda: "Ver assinaturas, pendências e devoluções dos blocos." },
+  redacao: { titulo: "Redigir documento oficial", ajuda: "Criar despacho, ofício ou nota técnica com os estilos do órgão." },
+  tramitacao: { titulo: "Tramitar processo", ajuda: "Enviar processo(s) conferindo a sigla exata da unidade de destino." },
+  analise: { titulo: "Analisar processo", ajuda: "Ler árvore e documentos citando nº SEI, valores, prazos e pendências." },
 };
 
 export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaAtual | null, abrir: AbrirModal, usar: (pedido: string) => void): void {
@@ -46,11 +49,52 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
       destino.value.trim() && "Unidades de destino: " + destino.value.trim() + ".",
       enviar.checked ? "Inclua a disponibilização no plano para minha aprovação." : "Prepare apenas a criação e a inclusão dos documentos. Mantenha os blocos na unidade.",
     ].filter(Boolean).join(" ");
-  } else {
+  } else if (tarefa === "assinaturas") {
     const numeros = campo("Números dos blocos (opcional)", "Separe os números por vírgula");
     pedido = () => numeros.value.trim()
       ? "Consulte os blocos de assinatura " + numeros.value.trim() + ". Compare com a leitura anterior desta sessão e mostre as assinaturas visíveis, o que falta assinar e as devoluções."
       : "Liste os blocos de assinatura da unidade para eu escolher quais acompanhar.";
+  } else if (tarefa === "redacao") {
+    const tipo = campo("Tipo de documento", "Ex.: Despacho, Ofício, Nota Técnica");
+    tipo.required = true;
+    const processo = campo("Processo", "Número do processo", tela?.sigiloso ? "" : tela?.processo?.protocolo);
+    processo.required = true;
+    const assunto = campo("Assunto ou orientação", "O que o documento deve tratar ou decidir");
+    assunto.required = true;
+    const similares = h("input", { type: "checkbox" });
+    campos.push(h("label", { class: "linha-switch" }, similares, "Buscar documentos parecidos antes de redigir"));
+    pedido = () => [
+      "Redija um documento do tipo “" + tipo.value.trim() + "” no processo " + processo.value.trim() + ".",
+      "Assunto ou orientação: " + assunto.value.trim() + ".",
+      similares.checked
+        ? "Leia a skill redacao-oficial, busque documentos parecidos com documentos_similares e leia um ou dois exemplos antes de redigir."
+        : "Leia a skill redacao-oficial e dispense a busca por documentos similares.",
+      "Consulte os estilos do editor (documento_estilos ou retorno de documento_criar), escreva apenas com classes válidas e apresente para minha aprovação antes de gravar.",
+    ].join(" ");
+  } else if (tarefa === "tramitacao") {
+    const padrao = tela?.sigiloso ? "" : (tela?.selecionados?.length ? tela.selecionados.join(", ") : tela?.processo?.protocolo);
+    const processos = campo("Processo(s)", "Protocolo(s) separados por vírgula", padrao);
+    processos.required = true;
+    const destino = campo("Unidade(s) de destino", "Siglas exatas, ex.: SME-AJ");
+    destino.required = true;
+    const retorno = campo("Retorno programado (opcional)", "Data dd/mm/aaaa ou nº de dias");
+    const manter = h("input", { type: "checkbox" });
+    campos.push(h("label", { class: "linha-switch" }, manter, "Manter aberto na unidade atual"));
+    pedido = () => [
+      "Tramite o(s) processo(s) " + processos.value.trim() + " para a(s) unidade(s) " + destino.value.trim() + ".",
+      manter.checked && "Mantenha o(s) processo(s) aberto(s) na unidade atual.",
+      retorno.value.trim() && "Defina retorno programado: " + retorno.value.trim() + ".",
+      "Confirme a sigla exata antes de enviar (pergunte se houver ambiguidade) e apresente o cartão de aprovação.",
+    ].filter(Boolean).join(" ");
+  } else {
+    const processo = campo("Processo", "Número do processo", tela?.sigiloso ? "" : tela?.processo?.protocolo);
+    processo.required = true;
+    const foco = campo("Foco da análise (opcional)", "Ex.: valores, prazos, assinaturas pendentes");
+    pedido = () => [
+      "Analise o processo " + processo.value.trim() + ".",
+      foco.value.trim() && "Priorize este foco: " + foco.value.trim() + ".",
+      "Liste a árvore de documentos, leia as peças principais, cite os números SEI relevantes e indique claramente se alguma página digitalizada ou imagem não pôde ser considerada.",
+    ].filter(Boolean).join(" ");
   }
   const formulario = h("form", { id: "tarefa-guiada", class: "tarefa-guiada" }, ...campos);
   const dialogo = abrir({
