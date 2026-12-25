@@ -4,7 +4,7 @@ import { definirTool } from "../motor/tools";
 const siglas = s.lista(s.texto({ min: 1 }), { max: 30 });
 export const TOOL_LOTE_BLOCOS = definirTool({
   nome: "blocos_criar_lote",
-  descricao: "Cria um ou vários blocos de assinatura com documentos já identificados. Preenche descrição, grupo e destinatários de cada bloco, divide pelo tamanho pedido e pode disponibilizar após conferência. Use siglas exatas. O cartão mostra os passos que serão executados. Em falha parcial, consulte os blocos criados e retome pelo número.",
+  descricao: "Monta plano para criar um ou mais blocos de assinatura (divide por tamanho_bloco e opcionalmente disponibiliza com siglas exatas). Em falha parcial, consulte os blocos criados antes de retomar.",
   parametros: s.objeto({
     assunto: s.texto({ min: 1 }),
     "unidades?": siglas,

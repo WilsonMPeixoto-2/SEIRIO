@@ -33,11 +33,11 @@ type Lido = Meta & { conteudo?: { forma: string; tipo?: string; base64?: string 
 export const TOOL_VER_IMAGEM = definirTool({
   nome: "ver_imagem",
   descricao:
-    "Olha uma figura de documento que o texto do documento_ler marcou ([figura p3-1 \u2026], [figura img-2 \u2026], [p\u00E1gina 7 digitalizada \u2026], [arquivo de imagem \u2026], [poss\u00EDvel figura desenhada \u2026]) e devolve a descri\u00E7\u00E3o dela. Chame quando a resposta depender da figura (gr\u00E1fico, mapa, tabela em imagem, foto, planta). N\u00C3O chame para bras\u00E3o, logotipo ou assinatura. Uma figura por chamada; o usu\u00E1rio v\u00EA a miniatura e decide se ela vai ao modelo. 'pN' mostra a p\u00E1gina N inteira de um PDF.",
+    "Descreve figura ou p\u00E1gina digitalizada marcada por documento_ler (gr\u00E1fico, mapa, tabela, foto; pN = p\u00E1gina inteira). N\u00C3O chame para bras\u00E3o, logotipo ou assinatura. Uma por chamada, com aprova\u00E7\u00E3o da miniatura.",
   parametros: s.objeto({
     documento: s.texto({ descricao: "N\u00BA SEI do documento." }),
-    figura: s.texto({ descricao: "Id da marca: p3-1 (figura do PDF), p3 (p\u00E1gina inteira), img-2 (imagem do editor do SEI) ou arquivo (documento que \u00E9 imagem)." }),
-    "pergunta?": s.texto({ max: 500, descricao: "O que procurar na figura (ex.: o valor de 2024 no gr\u00E1fico)." }),
+    figura: s.texto({ descricao: "Id: p3-1, p3 (p\u00E1gina), img-2 ou arquivo." }),
+    "pergunta?": s.texto({ max: 500, descricao: "O que procurar." }),
   }),
   efeito: "leitura",
   rotulo: (a) => `Ver a figura ${String(a.figura)} do documento ${String(a.documento)}`,

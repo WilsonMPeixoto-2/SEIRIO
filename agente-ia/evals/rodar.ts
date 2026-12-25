@@ -15,13 +15,10 @@ import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor } from "../src/motor/motor";
 import { criarProvedor, MODELO_GEMINI_PREFERIDO, MODELO_PADRAO, type Servico } from "../src/motor/provedor";
 import { promptSistema } from "../src/motor/prompt";
-import { RegistroTools } from "../src/motor/tools";
+import { RegistroTools, toolAtivaNoContexto } from "../src/motor/tools";
 import type { InterfaceMotor, PlanoPrevisto, Uso } from "../src/motor/tipos";
 import { TOOLS_SEI } from "../src/tools/sei";
 import { toolsMotor } from "../src/tools/motor";
-import { TOOL_BUSCA_DOCUMENTAL, TOOL_MONITOR_BLOCOS } from "../src/tools/pesquisa-blocos";
-import { TOOL_LOTE_BLOCOS } from "../src/tools/lote-blocos";
-import { TOOL_VER_IMAGEM } from "../src/tools/imagem";
 import { CASOS, CASOS_FLUXO, TELA_BASE, type Caso, type CasoFluxo } from "./casos";
 import { inferirFluxo } from "../src/fluxos/inferir";
 import { normalizar } from "../src/fluxos/modelo";
@@ -72,17 +69,12 @@ function interfaceDeTeste(r: Registro): InterfaceMotor {
 async function rodarCaso(caso: Caso): Promise<{ ok: boolean; falhas: string[]; reg: Registro }> {
   const reg: Registro = { tools: [], planos: [], perguntas: [], texto: "", uso: { entrada: 0, saida: 0, custo: 0 } };
   const privacidade = new Pseudonimos({ nomes: true, cnpj: false });
-  const catalogo = new RegistroTools([
-    ...TOOLS_SEI,
-    ...toolsMotor(),
-    TOOL_BUSCA_DOCUMENTAL,
-    TOOL_MONITOR_BLOCOS,
-    TOOL_LOTE_BLOCOS,
-    TOOL_VER_IMAGEM,
-  ]);
+  // TOOLS_SEI ja inclui pesquisa-blocos, lote-blocos, imagem e favoritos.
+  const catalogo = new RegistroTools([...TOOLS_SEI, ...toolsMotor()]);
   const motor = new Motor({
     provedor: criarProvedor({ servico, chave, modelo }),
     tools: catalogo,
+    filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
     privacidade,
     ui: interfaceDeTeste(reg),
     limitePassos: 10,

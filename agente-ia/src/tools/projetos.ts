@@ -576,13 +576,13 @@ const tamanho = (x: unknown): number => JSON.stringify(x).length + 1;
 export const TOOL_PROJETOS: DefTool = definirTool({
   nome: "projetos_listar",
   descricao:
-    "Lista os PROJETOS do usuário no SEI Pro (o gestor de projetos com Gantt) da unidade da tela, dos dois tipos: 'Toda a unidade' (compartilhados) e 'Só eu'. Traz os contadores (atrasadas, vencem nesta semana) e, de cada projeto, o progresso, o término e as etapas (nome, fase, situação, início, término, responsável, progresso, observações e checklist). Use para 'o que está atrasado nos meus projetos', 'o que vence esta semana', 'em que pé está o projeto X'. Somente leitura; não abre nada no SEI. Não traz número de processo nem de documento (no texto aparecem como [nº de processo] e [nº de documento]); projetos e etapas de processo sigiloso ficam de fora (só contados). Resposta grande sai cortada (etapasCortadas, projetosCortados): use o filtro ou o nome do projeto.",
+    "Lista projetos (Gantt) da unidade e pessoais no SEI Pro: contadores, progresso, término e etapas (sem números de processo/documento nem sigilosos). Use filtro/projeto para listas grandes.",
   parametros: s.objeto({
     "filtro?": s.texto({
       enum: ["atrasadas", "semana", "todos"],
-      descricao: "atrasadas = etapas com término vencido; semana = vencem até a sexta desta semana; todos = todas as etapas. Padrão: todos.",
+      descricao: "Padrão: todos.",
     }),
-    "projeto?": s.texto({ descricao: "Parte do nome do projeto (sem acento/caixa)." }),
+    "projeto?": s.texto({ descricao: "Parte do nome." }),
   }),
   efeito: "leitura",
   rotulo: () => "Ler os projetos",

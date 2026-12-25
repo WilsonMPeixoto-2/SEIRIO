@@ -28,10 +28,10 @@ export function toolsMotor(extras: SkillExtra[] = []): DefTool[] {
   definirTool({
     nome: "plano_propor",
     descricao:
-      "Prop\u00F5e ao usu\u00E1rio um plano com V\u00C1RIAS escritas no SEI, que ele aprova de uma vez. Use quando uma escrita depende de outra (refer\u00EAncias \"$1.caminho\" ao resultado do passo 1, ou \"{$1.caminho}\" dentro de texto) ou para agrupar opera\u00E7\u00F5es diferentes. Para uma escrita s\u00F3, chame a ferramenta de escrita diretamente: ela j\u00E1 pede aprova\u00E7\u00E3o. Os passos executam em ordem, sem voltar a voc\u00EA; um passo que falha interrompe os seguintes.",
+      "Prop\u00F5e plano com v\u00E1rias escritas encadeadas (refer\u00EAncias \"$1.campo\" ou \"{$1.campo}\") para aprova\u00E7\u00E3o \u00FAnica. Para 1 escrita, chame a tool direto.",
     parametros: s.objeto({
-      objetivo: s.texto({ descricao: "Uma frase: o que o plano faz." }),
-      passos: s.lista(s.objeto({ tool: s.texto({ descricao: "Nome de uma ferramenta de escrita." }), args: s.livre({ descricao: "Argumentos da ferramenta." }) }), { min: 1, max: 30 }),
+      objetivo: s.texto({ descricao: "Resumo do plano." }),
+      passos: s.lista(s.objeto({ tool: s.texto({ descricao: "Tool de escrita." }), args: s.livre({ descricao: "Argumentos." }) }), { min: 1, max: 30 }),
     }),
     efeito: "interna",
     rotulo: (a) => String(a.objetivo),
@@ -41,7 +41,7 @@ export function toolsMotor(extras: SkillExtra[] = []): DefTool[] {
   definirTool({
     nome: "tarefas",
     descricao:
-      "Mostra ao usu\u00E1rio a lista de tarefas do pedido e o andamento. Use em pedidos com 3 ou mais etapas; atualize marcando 'fazendo' e 'feita'. Envie sempre a lista inteira.",
+      "Atualiza a lista completa de etapas (pendente/fazendo/feita) para pedidos com 3 ou mais passos.",
     parametros: s.objeto({
       itens: s.lista(s.objeto({ titulo: s.texto(), estado: s.texto({ enum: ["pendente", "fazendo", "feita"] }) }), { min: 1, max: 20 }),
     }),
@@ -56,7 +56,7 @@ export function toolsMotor(extras: SkillExtra[] = []): DefTool[] {
   definirTool({
     nome: "perguntar",
     descricao:
-      "Pergunta algo ao usu\u00E1rio quando o pedido \u00E9 amb\u00EDguo e a resposta muda o que fazer (qual processo, qual tipo, qual hip\u00F3tese). Ofere\u00E7a op\u00E7\u00F5es quando houver. N\u00E3o use para pedir aprova\u00E7\u00E3o de escrita: as ferramentas de escrita j\u00E1 pedem.",
+      "Pede esclarecimento ao usu\u00E1rio quando o pedido \u00E9 amb\u00EDguo (ofere\u00E7a op\u00E7\u00F5es). N\u00E3o use para aprovar escritas.",
     parametros: s.objeto({ pergunta: s.texto(), "opcoes?": s.lista(s.texto(), { max: 6 }) }),
     efeito: "interna",
     rotulo: () => "Perguntar ao usu\u00E1rio",
@@ -66,8 +66,8 @@ export function toolsMotor(extras: SkillExtra[] = []): DefTool[] {
   definirTool({
     nome: "memoria_anotar",
     descricao:
-      "Guarda, para as PR\u00D3XIMAS conversas, algo est\u00E1vel sobre como esta unidade trabalha: prefer\u00EAncia de estilo, para onde certos documentos v\u00E3o, qual marcador a unidade usa para o qu\u00EA, jarg\u00E3o local. S\u00F3 anote o que o usu\u00E1rio DISSE ou corrigiu, e que valer\u00E1 de novo. NUNCA anote dado de processo, conte\u00FAdo de documento, nome de pessoa ou n\u00FAmero: isso se l\u00EA no SEI. Uma frase por anota\u00E7\u00E3o.",
-    parametros: s.objeto({ fato: s.texto({ max: 240, descricao: "A regra ou prefer\u00EAncia, em uma frase." }) }),
+      "Salva regra/prefer\u00EAncia est\u00E1vel da unidade dita pelo usu\u00E1rio (1 frase). NUNCA salve n\u00FAmero, nome de pessoa ou dado de processo.",
+    parametros: s.objeto({ fato: s.texto({ max: 240, descricao: "Regra em 1 frase." }) }),
     efeito: "interna",
     rotulo: (a) => `Anotar na mem\u00F3ria: ${String(a.fato).slice(0, 60)}`,
     executar: async (a, ctx) => {
@@ -79,9 +79,9 @@ export function toolsMotor(extras: SkillExtra[] = []): DefTool[] {
   definirTool({
     nome: "delegar",
     descricao:
-      "Entrega uma tarefa de LEITURA a um agente auxiliar, que trabalha com contexto pr\u00F3prio e devolve s\u00F3 o resultado. Use quando a tarefa exigir ler MUITO (dezenas de documentos, v\u00E1rios processos da caixa) e s\u00F3 o resumo importar para a conversa. O auxiliar N\u00C3O escreve no SEI, n\u00E3o v\u00EA esta conversa e n\u00E3o pode delegar de novo: escreva a tarefa inteira em uma frase, com os n\u00FAmeros e o que exatamente devolver. At\u00E9 3 tarefas por vez.",
+      "Delega at\u00E9 3 tarefas de LEITURA extensas a um auxiliar isolado (n\u00E3o escreve no SEI). Descreva cada tarefa completa com n\u00FAmeros e formato de retorno.",
     parametros: s.objeto({
-      tarefas: s.lista(s.texto({ descricao: "Tarefa completa e independente, com os n\u00FAmeros e o formato do que devolver." }), { min: 1, max: 3 }),
+      tarefas: s.lista(s.texto({ descricao: "Tarefa completa com n\u00FAmeros e retorno esperado." }), { min: 1, max: 3 }),
     }),
     efeito: "interna",
     rotulo: (a) => {

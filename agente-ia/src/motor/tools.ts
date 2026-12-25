@@ -136,8 +136,26 @@ export class RegistroTools {
     return [...this.mapa.values()];
   }
 
-  /** Formato `tools` do chat completions. */
-  paraProvedor(): Array<{ type: "function"; function: { name: string; description: string; parameters: Esquema } }> {
-    return this.todas().map((t) => ({ type: "function", function: { name: t.nome, description: t.descricao, parameters: t.parametros } }));
+  /** Formato `tools` do chat completions, com filtro contextual opcional. */
+  paraProvedor(filtro?: (t: DefTool) => boolean): Array<{ type: "function"; function: { name: string; description: string; parameters: Esquema } }> {
+    const lista = filtro ? this.todas().filter(filtro) : this.todas();
+    return lista.map((t) => ({ type: "function", function: { name: t.nome, description: t.descricao, parameters: t.parametros } }));
   }
+}
+
+const TOOLS_EDITOR = new Set(["editor_ler", "editor_escrever"]);
+const TOOLS_CONECTOR = new Set(["mcp_buscar_tools", "mcp_chamar", "documento_baixar"]);
+
+/**
+ * Filtra tools que nao podem atuar no contexto atual, reduzindo tokens por turno
+ * sem remove-las do registro interno (voltam automaticamente quando o contexto muda).
+ */
+export function toolAtivaNoContexto(
+  tool: Pick<DefTool, "nome">,
+  tela: { editores?: string[] } | null,
+  opcoes?: { temConectoresAtivos?: boolean },
+): boolean {
+  if (opcoes?.temConectoresAtivos === false && TOOLS_CONECTOR.has(tool.nome)) return false;
+  if (tela !== null && !tela.editores?.length && TOOLS_EDITOR.has(tool.nome)) return false;
+  return true;
 }
