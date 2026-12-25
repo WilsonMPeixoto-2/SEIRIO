@@ -16,7 +16,7 @@ import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor, type TelaAtual } from "../motor/motor";
 import { promptSistema } from "../motor/prompt";
 import { aceitaImagem, COMPATIVEIS, ehErroDeImagem, ENDERECO_OUTRO, ErroProvedor, traduzirErroDeVisao, atalhoDeEndereco, campoModeloEhSelect, conferirChave, criarProvedor, DOC_CHAVES, enderecoDoServico, listarModelos, MODELO_GEMINI_PREFERIDO, MODELO_OUTRO, MODELO_PADRAO, normalizarUrl, ordenarModelosParaSeletor, SERVICOS, TEMPERATURA_PADRAO, type Ajustes, type ModeloDisponivel, type Servico } from "../motor/provedor";
-import { RegistroTools, type ServicoDeImagens } from "../motor/tools";
+import { RegistroTools, toolAtivaNoContexto, type ServicoDeImagens } from "../motor/tools";
 import type { DecisaoPlano, ImagemPronta, InterfaceMotor, Mensagem, PlanoPrevisto, Tarefa, Uso } from "../motor/tipos";
 import { PontePainel } from "../ponte/cliente";
 import { toolsMotor } from "../tools/motor";
@@ -2983,6 +2983,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         const v = avaliarRegras(this.regras, passos);
         return { bloqueios: v.bloqueios, avisos: v.avisos.map((a) => `${a.regra.mensagem} (regra "${a.regra.nome}")`), recado: recadoDoBloqueio(v) };
       },
+      filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: this.conectores.some((c) => c.ativo) }),
       tela: async (sinal) => ({ ...((await this.ponte.executar("tela", {}, sinal)) as TelaAtual), editores: this.ponte.editores() }),
     });
   }

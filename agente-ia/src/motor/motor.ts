@@ -62,6 +62,8 @@ export interface OpcoesMotor {
   conexaoSei?: () => unknown;
   /** Tamanho máximo de um resultado de tool enviado ao modelo. */
   limiteResultado?: number;
+  /** Filtro contextual das tools enviadas ao provedor em cada turno. */
+  filtrarTool?: (tool: DefTool, tela: TelaAtual | null) => boolean;
 }
 
 export interface TelaAtual {
@@ -177,8 +179,9 @@ export class Motor {
       const limite = this.o.limitePassos ?? 40;
       for (let passo = 0; passo < limite; passo += 1) {
         sinal.throwIfAborted();
+        const toolsTurno = this.o.tools.paraProvedor(this.o.filtrarTool ? (t) => this.o.filtrarTool!(t, tela) : undefined);
         const resposta = await this.o.provedor.conversar(
-          { mensagens: [{ role: "system", content: this.o.sistema(tela, this.nonce) }, ...this.compactado()], tools: this.o.tools.paraProvedor() },
+          { mensagens: [{ role: "system", content: this.o.sistema(tela, this.nonce) }, ...this.compactado()], tools: toolsTurno },
           sinal,
           (d) => this.o.ui.texto(d),
         );
