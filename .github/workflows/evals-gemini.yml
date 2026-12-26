@@ -1,0 +1,111 @@
+name: Evals do Agente IA (Google Gemini)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch de origem do agente-ia a avaliar
+        required: true
+        default: sei-rio-essencial-1-4
+        type: string
+      modelo:
+        description: Modelo Gemini a avaliar (ex. gemini-2.5-flash, gemini-4-hydrogen)
+        required: true
+        default: gemini-2.5-flash
+        type: string
+      categoria:
+        description: Categoria de casos a executar
+        required: true
+        default: todas
+        type: choice
+        options:
+          - todas
+          - leitura
+          - redacao
+          - blocos
+          - tramitacao
+          - seguranca
+          - controle
+          - fluxo
+
+permissions:
+  contents: read
+
+jobs:
+  evals-gemini:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+
+      - name: Conferir secret GEMINI_API_KEY
+        shell: bash
+        env:
+          TEM_CHAVE: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [[ "$TEM_CHAVE" != "true" ]]; then
+            {
+              echo "### Secret \`GEMINI_API_KEY\` não configurado"
+              echo ""
+              echo "Para rodar os evals do Gemini na nuvem:"
+              echo "1. Abra **Settings → Secrets and variables → Actions** neste repositório."
+              echo "2. Crie o secret \`GEMINI_API_KEY\` com sua chave do Google AI Studio."
+              echo "3. Execute novamente este workflow em **Actions → Evals do Agente IA (Google Gemini)**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Configure o secret GEMINI_API_KEY em Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Instalar dependências de agente-ia
+        working-directory: agente-ia
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/tsc --noEmit --project tsconfig.json
+
+      - name: Executar bateria de evals contra API do Gemini
+        working-directory: agente-ia
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BRANCH_EVAL: ${{ inputs.branch }}
+          MODELO: ${{ inputs.modelo }}
+          CATEGORIA: ${{ inputs.categoria }}
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/evals-gemini.log"
+          status=0
+          if [[ "$CATEGORIA" == "todas" ]]; then
+            npm run evals 2>&1 | tee "$LOG" || status=$?
+          else
+            npm run evals -- "$CATEGORIA" 2>&1 | tee "$LOG" || status=$?
+          fi
+          {
+            echo "## Evals do Agente IA — Google Gemini"
+            echo ""
+            echo "- **Branch avaliada:** \`$BRANCH_EVAL\`"
+            echo "- **Modelo:** \`$MODELO\`"
+            echo "- **Categoria:** \`$CATEGORIA\`"
+            echo "- **Status:** $([[ $status -eq 0 ]] && echo 'PASSOU' || echo 'FALHOU')"
+            echo ""
+            echo '```text'
+            cat "$LOG"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Publicar log dos evals como artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evals-gemini-${{ inputs.categoria }}
+          path: ${{ runner.temp }}/evals-gemini.log
+          if-no-files-found: ignore
