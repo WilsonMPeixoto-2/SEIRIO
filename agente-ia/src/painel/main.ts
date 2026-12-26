@@ -2435,6 +2435,7 @@ class App {
         cache: this.config.cache,
       }),
       tools: new RegistroTools(soLeitura),
+      filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
       privacidade: this.privacidade,
       sei: (op, args, s2) => this.ponte.executar(op, args, s2),
       limitePassos: 14,

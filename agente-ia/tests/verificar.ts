@@ -48,6 +48,7 @@ import { verificarAdaptadorAgente, verificarArquivoAgente, verificarCamposDaConf
 import { verificarAnexo } from "./verificar-anexo";
 import { verificarAnexoUi } from "./verificar-anexo-ui";
 import { verificarCatalogoFase2 } from "./verificar-catalogo-fase2";
+import { verificarEvalsFase3 } from "./verificar-evals-fase3";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -132,4 +133,5 @@ verificarCamposDaConfig();
 verificarAnexo();
 verificarAnexoUi();
 await verificarCatalogoFase2();
+await verificarEvalsFase3();
 resumo();

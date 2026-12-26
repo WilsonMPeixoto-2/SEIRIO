@@ -94,8 +94,6 @@ const qtd = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : va
 
 // ---------------------------------------------------------------- leitura
 
-let cacheCaixa: { quando: number; dados: { total: number; processos: Array<Record<string, unknown>> } } | null = null;
-
 /** Editor alvo: o informado, ou o único aberto. Confere sigilo pelo núcleo (tela do SEI). */
 async function editorAlvo(a: Args, ctx: ContextoTool): Promise<{ numero: string; nivel: string; titulo: string }> {
   const abertos = await ctx.sei<string[]>("editores");
@@ -305,11 +303,13 @@ export const TOOLS_SEI: DefTool[] = [
     efeito: "leitura",
     rotulo: () => "Listar processos da unidade",
     executar: async (a, ctx) => {
-      if (!cacheCaixa || a.atualizar === true || Date.now() - cacheCaixa.quando > 120_000) {
-        cacheCaixa = { quando: Date.now(), dados: await ctx.sei("caixa.listar", {}) };
+      let cache = ctx.estado?.cacheCaixa ?? null;
+      if (!cache || a.atualizar === true || Date.now() - cache.quando > 120_000) {
+        cache = { quando: Date.now(), dados: await ctx.sei("caixa.listar", {}) };
+        if (ctx.estado) ctx.estado.cacheCaixa = cache;
       }
       const norm = (x: unknown) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036F]/g, "").toLowerCase();
-      let lista = cacheCaixa.dados.processos;
+      let lista = cache.dados.processos;
       if (a.grupo) lista = lista.filter((p) => p.grupo === a.grupo);
       if (a.apenas_novos) lista = lista.filter((p) => p.novo);
       if (a.atribuido_a) lista = lista.filter((p) => (a.atribuido_a === "-" ? !p.atribuido : norm(p.atribuido) === norm(a.atribuido_a)));

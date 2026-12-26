@@ -126,6 +126,7 @@ export class Motor {
     this.restritoPendente = null;
     this.estado.anexos = [];
     this.estado.consentimentoImagens = false;
+    this.estado.cacheCaixa = null;
   }
 
   /**
@@ -186,7 +187,11 @@ export class Motor {
           (d) => this.o.ui.texto(d),
         );
         if (resposta.uso) this.somarUso(resposta.uso);
-        this.historico.push({ role: "assistant", content: resposta.texto || null, ...(resposta.chamadas.length ? { tool_calls: resposta.chamadas } : {}) });
+        this.historico.push({
+          role: "assistant",
+          content: resposta.chamadas.length ? (resposta.texto || null) : resposta.texto,
+          ...(resposta.chamadas.length ? { tool_calls: resposta.chamadas } : {}),
+        });
         if (!resposta.chamadas.length) {
           if (resposta.fim === "length") this.o.ui.aviso("A resposta foi cortada pelo limite do modelo.");
           if (resposta.interrompida) {
