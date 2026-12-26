@@ -1,16 +1,14 @@
 # Estado atual e desenvolvimento futuro do SEIRIO
 
-Atualizado em 26/12/2026 (candidata 1.5.11; distribuição vigente 1.5.10). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
+Atualizado em 26/12/2026 (publicação do SEIRIO Plus 1.5.11). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 
-**Distribuição vigente:** Plus 1.5.10 (`3.9.5.22`), publicada em 23/12/2026. Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207). SHA-256 do instalador: `6a8184cd07e38050fbe8f22db82ebef7f899b8f93837c866237ad087d6b3f0ac`; fontes: `c1ee445a3ee7e67ba2de3807a672795fa6339351459dc6a3d322ece3f1ff72a6`. Homologação institucional por cenário pendente.
-
-**Candidata 1.5.11** (`3.9.5.23`): Manutenção de dependências do instalador: DOMPurify 3.5.2, Papa Parse 5.7.2 e @turbodocx/html-to-docx 1.25.0; 28 módulos com lockfiles atualizados e ferramentas de compilação/teste alinhadas. Sem novas permissões, alteração de tratamento de dados ou mudança no módulo de Login. [Notas](NOTAS_PLUS_1_5_11.md) · [Manutenção PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62). Publicação condicionada à CI de pacote e sincronização obrigatória; homologação institucional continua pendente.
+**Distribuição vigente:** Plus 1.5.11 (`3.9.5.23`), publicada em 26/12/2026. Manutenção das bibliotecas locais de sanitização HTML (DOMPurify 3.5.2), leitura CSV (Papa Parse 5.7.2) e conversão DOCX (html-to-docx 1.25.0), com dependências e ferramentas de testes dos 28 módulos atualizadas. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804). SHA-256 do instalador: `a9144b56dd4085db1bb127c1157d661081d52956cfe83276d2fec8e0a5b303c3`; fontes: `1893c02e3497ffa048351ae9a2addb80ec5d457e906ebfe0f5f937cf30a6d324`. Homologação institucional por cenário pendente.
 
 ## Versões disponíveis
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
-| **SEIRIO Plus (Essencial) 1.5.11** | Candidata de manutenção (`3.9.5.23`), sem novas permissões ou mudança no Login. | [Notas](NOTAS_PLUS_1_5_11.md) · [PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62) · CI da candidata pendente. |
+| **SEIRIO Plus (Essencial) 1.5.11** | Release estável publicada (`3.9.5.23`). Manutenção das bibliotecas locais de sanitização HTML (DOMPurify 3.5.2), leitura CSV (Papa Parse 5.7.2) e conversão DOCX (html-to-docx 1.25.0), com dependências e ferramentas de testes dos 28 módulos atualizadas. | [PR #63](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/63) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804) · [Notas](NOTAS_PLUS_1_5_11.md) |
 | **SEIRIO Plus (Essencial) 1.5.10** | Release estável publicada (`3.9.5.22`). Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. | [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207) · [Notas](NOTAS_PLUS_1_5_10.md) |
 | **SEIRIO Plus (Essencial) 1.5.9** | Release estável publicada (`3.9.5.21`). Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063) |
 | **SEIRIO Plus (Essencial) 1.5.8** | Release anterior publicada (`3.9.5.20`): manutenção e confiabilidade do Assistente. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51213375016) |
@@ -41,7 +39,7 @@ Use a versão identificada no registro e anote tema, Chrome, passos, resultado o
 
 ## Roteiro de desenvolvimento
 
-O próximo marco é completar a homologação autorizada das jornadas reais da **1.5.10** (`3.9.5.22`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
+O próximo marco é completar a homologação autorizada das jornadas reais da **1.5.11** (`3.9.5.23`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
 
 | Ordem proposta | Funcionalidade | Ganho prático | Como avaliar |
 | --- | --- | --- | --- |
@@ -67,6 +65,14 @@ Para incorporar uma melhoria do SEI Pro, primeiro reproduza o problema ou o ganh
 ## Publicação e verificação
 
 A página principal do GitHub apresenta as duas edições. A central de downloads é mantida em `site/index.html`, `site/privacidade.html` e `site/vercel.json`, na branch `publicacao-sei-rio`, e servida no projeto Vercel `sei-rio-extensoes`. [Código da central](https://github.com/WilsonMPeixoto-2/SEIRIO/tree/publicacao-sei-rio/site) · [Página pública](https://sei-rio-extensoes.vercel.app/)
+
+### Publicação Plus 1.5.11 e Portal atualizado (26/12/2026)
+
+- **Release:** [PR #63](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/63), commit `1c330fcf3c9f8cf394417aa3b6e989a4a9505071`, [CI de publicação 51892229804](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804). Instalador 9169416 bytes, SHA-256 `a9144b56dd4085db1bb127c1157d661081d52956cfe83276d2fec8e0a5b303c3`; fontes e testes 32418414 bytes, SHA-256 `1893c02e3497ffa048351ae9a2addb80ec5d457e906ebfe0f5f937cf30a6d324`. Testes dos 28 módulos, regressões e MV3 Chromium aprovados.
+- **Portal:** [PR #65](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/65), commit `e1edf9123c29395f9f03945a1efb4766d1112669`, Vercel `dpl_Fsg2uDzEXTZ5QpBqyU4goHxzmtSb`, production READY; HTTP 200 e paridade integral dos dois HTMLs e seis cabeçalhos verificados. SHA-256: index `e746524869d9018f3c083579b5146bf5f76c3a0defb9049d84df3b8fa2c3b5da`; privacidade `afb9cc6bbe5fa30f7c1a3e21d67328a0b0e1d85bbee6dfe9dc4e52e76a4a89e7`.
+- **Login:** 1.3.3 mantida, instalador byte a byte e CI pós-merge 13/13; [PR #61](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/61), [CI 51853557123](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51853557123).
+- **Sincronização documental:** PRs [Login #66](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/66), [master #64](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/64), e registro desta linha Plus. O verificador global em master comprova fechamento após integração de todas as superfícies.
+- Homologação institucional por cenário permanece pendente.
 
 ### Publicação Plus 1.5.10 e Portal atualizado (23/12/2026)
 

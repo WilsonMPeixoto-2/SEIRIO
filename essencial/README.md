@@ -1,12 +1,12 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.11 (candidata)
+# SEIRIO Plus — SEI.RIO Essencial 1.5.11
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-## Candidata 1.5.11 (manifesto `3.9.5.23`)
+## Novidades da 1.5.11 (manifesto `3.9.5.23`)
 
 Manutenção de dependências do instalador: DOMPurify 3.5.2, Papa Parse 5.7.2 e @turbodocx/html-to-docx 1.25.0; 28 módulos com lockfiles atualizados e ferramentas de compilação/teste alinhadas. Sem novas permissões, alteração de tratamento de dados ou mudança no módulo de Login.
 
-[Notas da candidata](../docs/continuity/NOTAS_PLUS_1_5_11.md) · [Manutenção validada no PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62). A distribuição vigente permanece 1.5.10 até a publicação e sincronização verificadas.
+[Notas da versão](../docs/continuity/NOTAS_PLUS_1_5_11.md) · [Manutenção validada no PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62) · [Release publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11). Homologação institucional por cenário pendente.
 
 ## Histórico da 1.5.10 (manifesto `3.9.5.22`)
 
@@ -191,6 +191,8 @@ A instalação manual em outro caminho pode gerar um ID diferente no Chrome. A s
 Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador. Para consultar miniaturas, reordenar ou girar páginas localmente, abra **Ferramentas de PDF** e escolha **Organizar PDF**, depois **Aplicar alterações** e **Baixar**.
 
 ## Fonte, licença e validação
+
+**Release 1.5.11**, manifesto `3.9.5.23`, publicada em 26/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.11/SEI_RIO_ESSENCIAL_1_5_11.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.11/SEI_RIO_ESSENCIAL_1_5_11_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804). SHA-256 do instalador: `a9144b56dd4085db1bb127c1157d661081d52956cfe83276d2fec8e0a5b303c3`; das fontes: `1893c02e3497ffa048351ae9a2addb80ec5d457e906ebfe0f5f937cf30a6d324`. Homologação institucional por cenário pendente.
 
 **Release 1.5.10**, manifesto `3.9.5.22`, publicada em 23/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.10/SEI_RIO_ESSENCIAL_1_5_10.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.10/SEI_RIO_ESSENCIAL_1_5_10_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207). SHA-256 do instalador: `6a8184cd07e38050fbe8f22db82ebef7f899b8f93837c866237ad087d6b3f0ac`; das fontes: `c1ee445a3ee7e67ba2de3807a672795fa6339351459dc6a3d322ece3f1ff72a6`. Homologação institucional por cenário pendente.
 
