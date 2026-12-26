@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.22', '1.5.10 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.23', '1.5.11 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
