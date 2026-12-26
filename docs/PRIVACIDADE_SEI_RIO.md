@@ -1,7 +1,7 @@
 # Privacidade e permissões do SEIRIO
 
-**Última atualização:** 23/12/2026 (Brasília)
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.10** (`3.9.5.22`) e **SEIRIO Login (Acesso Legível) 1.3.3**
+**Última atualização:** 26/12/2026 (Brasília)
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.11** (`3.9.5.23`) e **SEIRIO Login (Acesso Legível) 1.3.3**
 **Página pública da política:** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.10)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.11)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
