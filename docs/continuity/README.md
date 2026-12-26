@@ -1,13 +1,16 @@
 # Estado atual e desenvolvimento futuro do SEIRIO
 
-Atualizado em 23/12/2026 (publicação do SEIRIO Plus 1.5.10). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
+Atualizado em 26/12/2026 (candidata 1.5.11; distribuição vigente 1.5.10). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 
 **Distribuição vigente:** Plus 1.5.10 (`3.9.5.22`), publicada em 23/12/2026. Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207). SHA-256 do instalador: `6a8184cd07e38050fbe8f22db82ebef7f899b8f93837c866237ad087d6b3f0ac`; fontes: `c1ee445a3ee7e67ba2de3807a672795fa6339351459dc6a3d322ece3f1ff72a6`. Homologação institucional por cenário pendente.
+
+**Candidata 1.5.11** (`3.9.5.23`): Manutenção de dependências do instalador: DOMPurify 3.5.2, Papa Parse 5.7.2 e @turbodocx/html-to-docx 1.25.0; 28 módulos com lockfiles atualizados e ferramentas de compilação/teste alinhadas. Sem novas permissões, alteração de tratamento de dados ou mudança no módulo de Login. [Notas](NOTAS_PLUS_1_5_11.md) · [Manutenção PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62). Publicação condicionada à CI de pacote e sincronização obrigatória; homologação institucional continua pendente.
 
 ## Versões disponíveis
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
+| **SEIRIO Plus (Essencial) 1.5.11** | Candidata de manutenção (`3.9.5.23`), sem novas permissões ou mudança no Login. | [Notas](NOTAS_PLUS_1_5_11.md) · [PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62) · CI da candidata pendente. |
 | **SEIRIO Plus (Essencial) 1.5.10** | Release estável publicada (`3.9.5.22`). Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. | [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207) · [Notas](NOTAS_PLUS_1_5_10.md) |
 | **SEIRIO Plus (Essencial) 1.5.9** | Release estável publicada (`3.9.5.21`). Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063) |
 | **SEIRIO Plus (Essencial) 1.5.8** | Release anterior publicada (`3.9.5.20`): manutenção e confiabilidade do Assistente. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.8) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51213375016) |

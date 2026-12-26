@@ -1,14 +1,20 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.10
+# SEIRIO Plus — SEI.RIO Essencial 1.5.11 (candidata)
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
-## Novidades da 1.5.10 (manifesto `3.9.5.22`)
+## Candidata 1.5.11 (manifesto `3.9.5.23`)
+
+Manutenção de dependências do instalador: DOMPurify 3.5.2, Papa Parse 5.7.2 e @turbodocx/html-to-docx 1.25.0; 28 módulos com lockfiles atualizados e ferramentas de compilação/teste alinhadas. Sem novas permissões, alteração de tratamento de dados ou mudança no módulo de Login.
+
+[Notas da candidata](../docs/continuity/NOTAS_PLUS_1_5_11.md) · [Manutenção validada no PR #62](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/62). A distribuição vigente permanece 1.5.10 até a publicação e sincronização verificadas.
+
+## Histórico da 1.5.10 (manifesto `3.9.5.22`)
 
 - Proteção de sessão: após confirmação explícita, o aviso de aba antiga não reaparece ao voltar ou ao ocorrer um novo login em outra aba; o aviso continua indicando o risco de navegar e limita a navegação por teclado ao diálogo.
 - Downloads: nomes literais com porcentagem são preservados; decodificação somente de `filename*` UTF-8, com tratamento de valor inválido.
 - Documentos: efeitos de papel e adaptação cromática ficam na tela; impressão preserva o estilo original, sem os controles da extensão.
 
-A versão está publicada no GitHub. Consulte as [notas da versão](../docs/continuity/NOTAS_PLUS_1_5_10.md). Sem novas permissões nem alterações na edição Login.
+A versão 1.5.10 está publicada no GitHub. Consulte as [notas da versão](../docs/continuity/NOTAS_PLUS_1_5_10.md). Sem novas permissões nem alterações na edição Login.
 
 ## Histórico da 1.5.9 (manifesto `3.9.5.21`)
 
@@ -211,7 +217,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_10.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_11.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado
