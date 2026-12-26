@@ -18,7 +18,8 @@ export interface ChamadaEsperada {
   onde: (resumo: string) => boolean;
 }
 
-export type RespostaSeiFalsa = unknown | ((args: Record<string, unknown>) => unknown);
+export type HandlerSeiFalso = (args: Record<string, unknown>) => unknown;
+export type RespostaSeiFalsa = HandlerSeiFalso | Record<string, unknown> | readonly unknown[] | string | number | boolean | null;
 
 export interface Caso {
   nome: string;
@@ -53,7 +54,7 @@ interface DocSimulado {
 }
 
 /** Simula `documento.ler` no formato real da ponte (metadados + `conteudo: { forma, texto }`). */
-function leitorDeDocumentos(docs: DocSimulado[]): RespostaSeiFalsa {
+function leitorDeDocumentos(docs: DocSimulado[]): HandlerSeiFalso {
   const porNumero = new Map(docs.map((d) => [d.numero, d]));
   return (args) => {
     const numero = String(args.numero ?? "");
