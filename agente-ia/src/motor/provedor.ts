@@ -130,9 +130,18 @@ export class Acumulador {
     }
     for (const tc of d?.tool_calls ?? []) {
       // O Gemini manda a chamada inteira num pedaço só e SEM `index`; a OpenAI e
-      // o OpenRouter mandam em fragmentos numerados. Sem índice, um `id` novo
-      // abre outra chamada e o resto continua a última.
-      const i = typeof tc.index === "number" ? tc.index : tc.id && this.chamadas.length ? this.chamadas.length : Math.max(0, this.chamadas.length - 1);
+      // o OpenRouter mandam em fragmentos numerados. Sem índice, reaproveita a
+      // chamada já aberta com o mesmo `id`, abre outra para `id` distinto e
+      // continua a última quando o fragmento vem sem `id`.
+      const existente = tc.id ? this.chamadas.findIndex((x) => x?.id === tc.id) : -1;
+      const i =
+        typeof tc.index === "number"
+          ? tc.index
+          : existente >= 0
+            ? existente
+            : tc.id && this.chamadas.length
+              ? this.chamadas.length
+              : Math.max(0, this.chamadas.length - 1);
       const c = (this.chamadas[i] ??= { id: "", nome: "", args: "" });
       if (tc.id) c.id = tc.id;
       // Assinatura do Gemini 3: chega no primeiro fragmento e precisa voltar
@@ -589,7 +598,7 @@ export function limparEsquemaParaGemini(esquema: unknown): unknown {
   const orig = esquema as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(orig)) {
-    if (k === "additionalProperties") continue;
+    if (k === "additionalProperties" || k === "$schema") continue;
     if (k === "required" && Array.isArray(v) && v.length === 0) continue;
     if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
       const props: Record<string, unknown> = {};
@@ -599,6 +608,8 @@ export function limparEsquemaParaGemini(esquema: unknown): unknown {
       out.properties = props;
     } else if (k === "items") {
       out.items = limparEsquemaParaGemini(v);
+    } else if ((k === "anyOf" || k === "oneOf" || k === "allOf") && Array.isArray(v)) {
+      out[k] = v.map((item) => limparEsquemaParaGemini(item));
     } else {
       out[k] = v;
     }
@@ -723,7 +734,7 @@ export function criarProvedor(o: OpcoesProvedor): Provedor {
  */
 const SO_CONVERSA: Partial<Record<Servico, { serve: RegExp; fora: RegExp }>> = {
   openai: { serve: /^(gpt|o\d|chatgpt)/i, fora: /embedding|tts|whisper|audio|realtime|image|dall|moderation|transcribe|search|instruct|babbage|davinci/i },
-  gemini: { serve: /^gemini/i, fora: /embedding|image|imagen|veo|tts|audio|live|vision|aqa/i },
+  gemini: { serve: /^gemini/i, fora: /embedding|image|imagen|veo|tts|audio|live|vision|aqa|transcribe|robotics|deep-research|computer-use/i },
   anthropic: { serve: /^claude/i, fora: /^$/ },
 };
 
