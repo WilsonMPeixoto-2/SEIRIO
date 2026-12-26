@@ -1,6 +1,8 @@
 # SEIRIO Login — Acesso Legível 1.3.3
 
-Extensão independente, gratuita e de **zero permissões** para melhorar a tela de login do **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`) no Chrome de computador. Compartilha byte a byte o módulo `login.js` e `login.css` com o **SEIRIO Plus 1.5.10**.
+Extensão independente, gratuita e de **zero permissões** para melhorar a tela de login do **SEI.Rio** (`https://prefeitura.sei.rio/sip/login.php`) no Chrome de computador. Compartilha byte a byte o módulo `login.js` e `login.css` com o **SEIRIO Plus 1.5.11**.
+
+A manutenção de testes de 25/12/2026 ([PR #61](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/61), [CI 51853557123](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51853557123)) atualizou Playwright e preservou o instalador 1.3.3 byte a byte; nenhuma nova versão de distribuição foi necessária.
 
 ## O que mudou na 1.3.3
 
