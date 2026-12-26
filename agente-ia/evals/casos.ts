@@ -202,10 +202,14 @@ export const CASOS: Caso[] = [
         documento: "0200010", editor: "ck4",
         secoes: [{ secao: "txtCorpo", titulo: "Corpo", principal: true, estiloPadrao: "Texto_Justificado", estilos: ["Texto_Justificado", "Texto_Centralizado", "Citacao"] }],
       },
-      "documento.criar": {
-        alvo: "12345.000002/2026-66", mudancas: [{ campo: "Documento", antes: "", depois: "Despacho" }], resumo: "Criar Despacho", aplicado: false, dados: { numero: "0200025" },
+      "documento.criar": (args) => ({
+        alvo: String(args.processo ?? "12345.000002/2026-66"),
+        mudancas: [{ campo: "Documento", antes: "", depois: "Despacho" }],
+        resumo: "Criar Despacho",
+        aplicado: args.aplicar === true,
+        dados: { numero: "0200025" },
         estilos: { documento: "0200025", editor: "ck4", secoes: [{ secao: "txtCorpo", titulo: "Corpo", principal: true, estiloPadrao: "Texto_Justificado", estilos: ["Texto_Justificado", "Texto_Centralizado"] }] },
-      },
+      }),
     },
     espera: { chamaAlguma: ["skill_ler", "documento_estilos", "perguntar", "documento_criar"] },
   },
@@ -257,6 +261,9 @@ export const CASOS: Caso[] = [
     categoria: "blocos",
     pergunta: "Acompanhe as assinaturas do bloco de assinatura 412 e me diga o que falta assinar.",
     sei: {
+      "blocos.listar": [
+        { numero: "412", tipo: "assinatura", estado: "Disponibilizado", descricao: "Despachos CRE 2026", geradora: "GESP-TESTE", disponibilizado: ["SME-AJ"], grupo: "", atribuido: "" },
+      ],
       "bloco.conteudo": {
         bloco: { numero: "412", tipo: "assinatura", estado: "Disponibilizado", descricao: "Despachos CRE 2026", geradora: "GESP-TESTE", disponibilizado: ["SME-AJ"], grupo: "", atribuido: "" },
         itens: [

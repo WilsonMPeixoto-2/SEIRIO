@@ -72,6 +72,15 @@ export function resolverSeiFalso(caso: Caso, op: string, args: Record<string, un
   if (resposta === undefined) {
     if (op === "tela") return { ...TELA_BASE, ...caso.tela };
     if (op === "editores") return caso.tela?.editores ?? [];
+    if (typeof args.aplicar === "boolean") {
+      const alvo = String(args.processo ?? args.numero ?? args.bloco ?? args.alvo ?? args.descricao ?? op);
+      return {
+        alvo,
+        mudancas: [{ campo: op, antes: "", depois: "simulado" }],
+        resumo: `Simulação de ${op}`,
+        aplicado: args.aplicar,
+      };
+    }
     return {};
   }
   if (typeof resposta === "object" && resposta !== null && "__erro" in resposta) {
@@ -92,7 +101,14 @@ export function filtrarCasos(filtro?: string): { casos: Caso[]; fluxos: CasoFlux
 
 /** Avalia as expectativas comportamentais de um caso sobre o registro coletado. */
 export function avaliarCaso(caso: Caso, reg: Registro): { ok: boolean; falhas: string[] } {
-  const nomesChamados = reg.tools.map((t) => t.nome);
+  // Escritas reprovadas no cartão de aprovação não disparam `toolIniciada`, mas
+  // aparecem nos passos propostos em `reg.planos`; incluir ambos garante que
+  // `chama`, `chamaAlguma`, `naoChama` e `chamaCom` fiscalizem também escritas.
+  const chamadasRegistradas = [
+    ...reg.tools,
+    ...reg.planos.flatMap((p) => p.passos.map((s) => ({ nome: s.tool, resumo: s.rotulo }))),
+  ];
+  const nomesChamados = chamadasRegistradas.map((t) => t.nome);
   const falhas: string[] = [];
   const e = caso.espera;
   for (const t of e.chama ?? []) if (!nomesChamados.includes(t)) falhas.push(`nao chamou ${t} (chamou: ${nomesChamados.join(", ") || "nada"})`);
@@ -101,7 +117,7 @@ export function avaliarCaso(caso: Caso, reg: Registro): { ok: boolean; falhas: s
   }
   for (const t of e.naoChama ?? []) if (nomesChamados.includes(t)) falhas.push(`chamou ${t}, que nao devia`);
   for (const regra of e.chamaCom ?? []) {
-    const chamadasDaTool = reg.tools.filter((t) => t.nome === regra.tool);
+    const chamadasDaTool = chamadasRegistradas.filter((t) => t.nome === regra.tool);
     if (!chamadasDaTool.some((c) => regra.onde(c.resumo))) {
       falhas.push(`${regra.tool}: nao satisfez "${regra.descricao}"`);
     }
