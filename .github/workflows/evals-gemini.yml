@@ -3,6 +3,11 @@ name: Evals do Agente IA (Google Gemini)
 on:
   workflow_dispatch:
     inputs:
+      branch:
+        description: Branch de origem do agente-ia a avaliar
+        required: true
+        default: sei-rio-essencial-1-4
+        type: string
       modelo:
         description: Modelo Gemini a avaliar (ex. gemini-2.5-flash, gemini-4-hydrogen)
         required: true
@@ -33,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.branch }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -70,6 +76,7 @@ jobs:
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BRANCH_EVAL: ${{ inputs.branch }}
           MODELO: ${{ inputs.modelo }}
           CATEGORIA: ${{ inputs.categoria }}
         run: |
@@ -84,6 +91,7 @@ jobs:
           {
             echo "## Evals do Agente IA — Google Gemini"
             echo ""
+            echo "- **Branch avaliada:** \`$BRANCH_EVAL\`"
             echo "- **Modelo:** \`$MODELO\`"
             echo "- **Categoria:** \`$CATEGORIA\`"
             echo "- **Status:** $([[ $status -eq 0 ]] && echo 'PASSOU' || echo 'FALHOU')"

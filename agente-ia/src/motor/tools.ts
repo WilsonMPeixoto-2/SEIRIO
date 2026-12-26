@@ -94,6 +94,8 @@ export interface EstadoConversa {
   anexos: Array<{ nome: string; tipo: string; texto?: string }>;
   /** O usuário escolheu "Enviar as imagens desta conversa" (não vale para documento restrito). */
   consentimentoImagens: boolean;
+  /** Cache curto de `caixa.listar` isolado por conversa (evita vazar entre conversas/evals/unidades). */
+  cacheCaixa?: { quando: number; dados: { total: number; processos: Array<Record<string, unknown>> } } | null;
 }
 
 export interface DefTool<A extends Record<string, unknown> = Record<string, unknown>> {

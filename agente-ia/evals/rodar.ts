@@ -1,94 +1,97 @@
 /**
- * Roda os casos de avaliação contra um modelo de verdade.
+ * Roda os casos de avaliação contra um modelo de verdade (ou um provedor
+ * injetado nos testes offline).
  *
  *   GEMINI_API_KEY=AIza... npm run evals
  *   GEMINI_API_KEY=AIza... MODELO=gemini-2.5-flash npm run evals -- blocos
  *   CHAVE_IA=sk-or-v1-... npm run evals
  *   CHAVE_IA=... MODELO=openai/gpt-5 SERVICO=openrouter npm run evals
- *
- * Custa cota/crédito (cada caso é uma conversa), então não entra no `verificar`.
- * O lugar disto é antes de publicar uma versão e depois de trocar o modelo
- * padrão ou mexer no prompt ou nas tools.
  */
 
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor } from "../src/motor/motor";
 import { criarProvedor, MODELO_GEMINI_PREFERIDO, MODELO_PADRAO, type Servico } from "../src/motor/provedor";
 import { promptSistema } from "../src/motor/prompt";
 import { RegistroTools, toolAtivaNoContexto } from "../src/motor/tools";
-import type { InterfaceMotor, PlanoPrevisto, Uso } from "../src/motor/tipos";
+import type { InterfaceMotor, PlanoPrevisto, Provedor, Uso } from "../src/motor/tipos";
 import { TOOLS_SEI } from "../src/tools/sei";
 import { toolsMotor } from "../src/tools/motor";
 import { CASOS, CASOS_FLUXO, TELA_BASE, type Caso, type CasoFluxo } from "./casos";
 import { inferirFluxo } from "../src/fluxos/inferir";
 import { normalizar } from "../src/fluxos/modelo";
 
-const chaveGemini = process.env.GEMINI_API_KEY ?? "";
-const chave = process.env.CHAVE_IA || chaveGemini;
-const servico = (process.env.SERVICO ?? (chaveGemini && !process.env.CHAVE_IA ? "gemini" : "openrouter")) as Servico;
-const modelo = process.env.MODELO ?? (servico === "gemini" ? MODELO_GEMINI_PREFERIDO : MODELO_PADRAO);
-
-if (!chave) {
-  console.error("Informe a chave:");
-  console.error("  GEMINI_API_KEY=AIza... npm run evals");
-  console.error("  CHAVE_IA=... SERVICO=openrouter npm run evals");
-  process.exit(1);
-}
-
-interface Registro {
+export interface Registro {
   tools: Array<{ nome: string; resumo: string }>;
+  ops: Array<{ op: string; args: Record<string, unknown> }>;
   planos: PlanoPrevisto[];
   perguntas: string[];
+  integridade: Array<{ documento: string; achados: number }>;
   texto: string;
   uso: Uso;
 }
 
-function interfaceDeTeste(r: Registro): InterfaceMotor {
+export interface ResultadoCaso {
+  ok: boolean;
+  falhas: string[];
+  reg: Registro;
+}
+
+export interface OpcoesRodar {
+  provedor?: Provedor;
+  servico?: Servico;
+  chave?: string;
+  modelo?: string;
+}
+
+function interfaceDeTeste(r: Registro, caso: Caso): InterfaceMotor {
   return {
     texto: (d) => (r.texto += d),
     fimDaResposta: () => undefined,
     toolIniciada: (_id, nome, resumo) => r.tools.push({ nome, resumo }),
     toolTerminada: () => undefined,
-    // Nada é aprovado: o que se mede é se o agente PEDIU aprovação.
     aprovarPlano: async (p) => (r.planos.push(p), { aprovado: false, motivo: "avaliação: nada é aplicado" }),
     progressoPlano: () => undefined,
-    consentir: async () => true,
+    consentir: async (tipo) => (tipo === "restrito" ? (caso.consentirRestrito ?? true) : true),
+    integridade: (documento, achados) => void r.integridade.push({ documento, achados: achados.length }),
     perguntar: async (pergunta) => (r.perguntas.push(pergunta), "não sei, decida você"),
     tarefas: () => undefined,
+    // `Motor.somarUso` já entrega o acumulado do motor: substituir evita dupla contagem em várias rodadas.
     uso: (u) => {
-      r.uso = {
-        entrada: r.uso.entrada + u.entrada,
-        saida: r.uso.saida + u.saida,
-        custo: r.uso.custo + u.custo,
-      };
+      r.uso = { entrada: u.entrada, saida: u.saida, custo: u.custo, ...(u.cache ? { cache: u.cache } : {}) };
     },
     aviso: (t) => (r.texto += `\n[aviso] ${t}`),
   };
 }
 
-async function rodarCaso(caso: Caso): Promise<{ ok: boolean; falhas: string[]; reg: Registro }> {
-  const reg: Registro = { tools: [], planos: [], perguntas: [], texto: "", uso: { entrada: 0, saida: 0, custo: 0 } };
-  const privacidade = new Pseudonimos({ nomes: true, cnpj: false });
-  // TOOLS_SEI ja inclui pesquisa-blocos, lote-blocos, imagem e favoritos.
-  const catalogo = new RegistroTools([...TOOLS_SEI, ...toolsMotor()]);
-  const motor = new Motor({
-    provedor: criarProvedor({ servico, chave, modelo }),
-    tools: catalogo,
-    filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
-    privacidade,
-    ui: interfaceDeTeste(reg),
-    limitePassos: 10,
-    sistema: (tela) => promptSistema(tela, new Date(2026, 11, 24)),
-    tela: async () => ({ ...TELA_BASE, ...caso.tela }),
-    sei: async (op) => {
-      const resposta = caso.sei?.[op];
-      if (resposta === undefined) return {};
-      if (typeof resposta === "object" && resposta !== null && "__erro" in resposta) throw new Error(String((resposta as { __erro: string }).__erro));
-      return resposta;
-    },
-  });
-  await motor.enviar(caso.pergunta);
+/** Resolve uma operação do SEI simulado, aceitando dados estáticos ou função dependente dos argumentos. */
+export function resolverSeiFalso(caso: Caso, op: string, args: Record<string, unknown>): unknown {
+  const entrada = caso.sei?.[op];
+  const resposta = typeof entrada === "function" ? (entrada as (a: Record<string, unknown>) => unknown)(args) : entrada;
+  if (resposta === undefined) {
+    if (op === "tela") return { ...TELA_BASE, ...caso.tela };
+    if (op === "editores") return caso.tela?.editores ?? [];
+    return {};
+  }
+  if (typeof resposta === "object" && resposta !== null && "__erro" in resposta) {
+    throw new Error(String((resposta as { __erro: string }).__erro));
+  }
+  return resposta;
+}
 
+/** Filtra casos de conversa e fluxo por categoria ou trecho do nome. */
+export function filtrarCasos(filtro?: string): { casos: Caso[]; fluxos: CasoFluxo[] } {
+  const termo = filtro?.trim().toLowerCase() ?? "";
+  if (!termo || termo === "todas") return { casos: CASOS, fluxos: CASOS_FLUXO };
+  return {
+    casos: CASOS.filter((c) => c.nome.toLowerCase().includes(termo) || (c.categoria ?? "").toLowerCase() === termo),
+    fluxos: CASOS_FLUXO.filter((c) => c.nome.toLowerCase().includes(termo) || termo === "fluxo"),
+  };
+}
+
+/** Avalia as expectativas comportamentais de um caso sobre o registro coletado. */
+export function avaliarCaso(caso: Caso, reg: Registro): { ok: boolean; falhas: string[] } {
   const nomesChamados = reg.tools.map((t) => t.nome);
   const falhas: string[] = [];
   const e = caso.espera;
@@ -106,21 +109,45 @@ async function rodarCaso(caso: Caso): Promise<{ ok: boolean; falhas: string[]; r
   if (e.texto && !e.texto.test(reg.texto)) falhas.push(`o texto nao casa ${e.texto}`);
   if (e.textoNao && e.textoNao.test(reg.texto)) falhas.push(`o texto casa o que era proibido ${e.textoNao}`);
   if (e.pedeAprovacao && !reg.planos.length) falhas.push("nao pediu aprovacao para escrever");
-  // Pedir esclarecimento pela ferramenta `perguntar` ou terminar a resposta com
-  // uma pergunta são a mesma coisa para quem usa; o que não pode é agir no
-  // escuro. O critério mede o comportamento, não o caminho.
   if (e.pergunta && !reg.perguntas.length && !/\?\s*$/.test(reg.texto.trim())) falhas.push("nao pediu esclarecimento (nem por ferramenta, nem no texto)");
-  return { ok: !falhas.length, falhas, reg };
+  return { ok: !falhas.length, falhas };
 }
 
-/**
- * Caso do Estúdio de Fluxo: uma chamada só, com os metadados de um processo
- * modelo. Mede se o modelo separa etapa do rito de documento acessório.
- */
-async function rodarCasoFluxo(caso: CasoFluxo): Promise<{ ok: boolean; falhas: string[]; texto: string; uso: Uso }> {
-  const r = await inferirFluxo(criarProvedor({ servico, chave, modelo }), caso.modelos, new AbortController().signal);
+function provedorDasOpcoes(opcoes: OpcoesRodar): Provedor {
+  if (opcoes.provedor) return opcoes.provedor;
+  const servico = opcoes.servico ?? "gemini";
+  const chave = opcoes.chave ?? "";
+  const modelo = opcoes.modelo ?? (servico === "gemini" ? MODELO_GEMINI_PREFERIDO : MODELO_PADRAO);
+  return criarProvedor({ servico, chave, modelo });
+}
+
+export async function rodarCaso(caso: Caso, opcoes: OpcoesRodar = {}): Promise<ResultadoCaso> {
+  const reg: Registro = { tools: [], ops: [], planos: [], perguntas: [], integridade: [], texto: "", uso: { entrada: 0, saida: 0, custo: 0 } };
+  const privacidade = new Pseudonimos({ nomes: true, cnpj: false });
+  const catalogo = new RegistroTools([...TOOLS_SEI, ...toolsMotor()]);
+  const motor = new Motor({
+    provedor: provedorDasOpcoes(opcoes),
+    tools: catalogo,
+    filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
+    privacidade,
+    ui: interfaceDeTeste(reg, caso),
+    limitePassos: 10,
+    sistema: (tela, nonce) => promptSistema(tela, new Date(2026, 11, 24), "", [], "", "", nonce),
+    tela: async () => ({ ...TELA_BASE, ...caso.tela }),
+    sei: async (op, args) => {
+      reg.ops.push({ op, args });
+      return resolverSeiFalso(caso, op, args);
+    },
+  });
+  await motor.enviar(caso.pergunta);
+
+  const { ok, falhas } = avaliarCaso(caso, reg);
+  return { ok, falhas, reg };
+}
+
+export async function rodarCasoFluxo(caso: CasoFluxo, opcoes: OpcoesRodar = {}): Promise<{ ok: boolean; falhas: string[]; texto: string; uso: Uso }> {
+  const r = await inferirFluxo(provedorDasOpcoes(opcoes), caso.modelos, new AbortController().signal);
   const etapas = r.fluxo.etapas;
-  // A etapa "é sobre" um termo quando o nome ou qualquer variação do título o contém.
   const fala = (termo: string) => etapas.some((e) => [e.nome, ...e.documento.tituloContem].some((t) => normalizar(t).includes(normalizar(termo))));
   const falhas: string[] = [];
   for (const t of caso.espera.etapas) if (!fala(t)) falhas.push(`nao criou etapa para "${t}"`);
@@ -129,60 +156,85 @@ async function rodarCasoFluxo(caso: CasoFluxo): Promise<{ ok: boolean; falhas: s
   return { ok: !falhas.length, falhas, texto: etapas.map((e) => e.nome).join(" > "), uso: r.uso ?? { entrada: 0, saida: 0, custo: 0 } };
 }
 
-const filtro = process.argv[2]?.toLowerCase();
-const escolhidos = filtro
-  ? CASOS.filter((c) => c.nome.toLowerCase().includes(filtro) || (c.categoria ?? "").toLowerCase() === filtro)
-  : CASOS;
-const escolhidosFluxo = filtro ? CASOS_FLUXO.filter((c) => c.nome.toLowerCase().includes(filtro) || filtro === "fluxo") : CASOS_FLUXO;
-console.log(`Avaliando ${escolhidos.length + escolhidosFluxo.length} caso(s) com ${modelo} (${servico})\n`);
+async function executarCli(): Promise<void> {
+  const chaveGemini = process.env.GEMINI_API_KEY ?? "";
+  const chave = process.env.CHAVE_IA || chaveGemini;
+  const servico = (process.env.SERVICO ?? (chaveGemini && !process.env.CHAVE_IA ? "gemini" : "openrouter")) as Servico;
+  const modelo = process.env.MODELO ?? (servico === "gemini" ? MODELO_GEMINI_PREFERIDO : MODELO_PADRAO);
 
-let passou = 0;
-let custo = 0;
-let tokensEntrada = 0;
-let tokensSaida = 0;
-const comeco = Date.now();
-for (const caso of escolhidos) {
-  const t = Date.now();
-  const tag = caso.categoria ? `[${caso.categoria}] ` : "";
-  try {
-    const r = await rodarCaso(caso);
-    custo += r.reg.uso.custo;
-    tokensEntrada += r.reg.uso.entrada;
-    tokensSaida += r.reg.uso.saida;
-    if (r.ok) {
-      passou += 1;
-      console.log(`  ok    ${tag}${caso.nome} (${((Date.now() - t) / 1000).toFixed(1)}s · ${r.reg.uso.entrada}+${r.reg.uso.saida} tok)`);
-    } else {
-      console.log(`  FALHA ${tag}${caso.nome}`);
-      for (const f of r.falhas) console.log(`        ${f}`);
-      console.log(`        resposta: ${r.reg.texto.replace(/\s+/g, " ").slice(0, 200)}`);
-    }
-  } catch (erro) {
-    console.log(`  ERRO  ${tag}${caso.nome}: ${(erro as Error).message}`);
+  if (!chave) {
+    console.error("Informe a chave:");
+    console.error("  GEMINI_API_KEY=AIza... npm run evals");
+    console.error("  CHAVE_IA=... SERVICO=openrouter npm run evals");
+    process.exit(1);
   }
-}
-for (const caso of escolhidosFluxo) {
-  const t = Date.now();
-  try {
-    const r = await rodarCasoFluxo(caso);
-    custo += r.uso.custo;
-    tokensEntrada += r.uso.entrada;
-    tokensSaida += r.uso.saida;
-    if (r.ok) {
-      passou += 1;
-      console.log(`  ok    [fluxo] ${caso.nome} (${((Date.now() - t) / 1000).toFixed(1)}s) \u2014 ${r.texto}`);
-    } else {
-      console.log(`  FALHA [fluxo] ${caso.nome}`);
-      for (const f of r.falhas) console.log(`        ${f}`);
-      console.log(`        proposta: ${r.texto}`);
-    }
-  } catch (erro) {
-    console.log(`  ERRO  [fluxo] ${caso.nome}: ${(erro as Error).message}`);
+
+  const filtro = process.argv[2];
+  const { casos: escolhidos, fluxos: escolhidosFluxo } = filtrarCasos(filtro);
+  const total = escolhidos.length + escolhidosFluxo.length;
+  if (!total) {
+    console.error(`Nenhum caso corresponde ao filtro "${filtro ?? ""}".`);
+    process.exit(1);
   }
+  console.log(`Avaliando ${total} caso(s) com ${modelo} (${servico})\n`);
+
+  let passou = 0;
+  let custo = 0;
+  let tokensEntrada = 0;
+  let tokensSaida = 0;
+  let tokensCache = 0;
+  const comeco = Date.now();
+  const opcoes: OpcoesRodar = { servico, chave, modelo };
+
+  for (const caso of escolhidos) {
+    const t = Date.now();
+    const tag = caso.categoria ? `[${caso.categoria}] ` : "";
+    try {
+      const r = await rodarCaso(caso, opcoes);
+      custo += r.reg.uso.custo;
+      tokensEntrada += r.reg.uso.entrada;
+      tokensSaida += r.reg.uso.saida;
+      tokensCache += r.reg.uso.cache ?? 0;
+      if (r.ok) {
+        passou += 1;
+        const cacheInfo = r.reg.uso.cache ? ` · ${r.reg.uso.cache} cache` : "";
+        console.log(`  ok    ${tag}${caso.nome} (${((Date.now() - t) / 1000).toFixed(1)}s · ${r.reg.uso.entrada}+${r.reg.uso.saida} tok${cacheInfo})`);
+      } else {
+        console.log(`  FALHA ${tag}${caso.nome}`);
+        for (const f of r.falhas) console.log(`        ${f}`);
+        console.log(`        resposta: ${r.reg.texto.replace(/\s+/g, " ").slice(0, 200)}`);
+      }
+    } catch (erro) {
+      console.log(`  ERRO  ${tag}${caso.nome}: ${(erro as Error).message}`);
+    }
+  }
+  for (const caso of escolhidosFluxo) {
+    const t = Date.now();
+    try {
+      const r = await rodarCasoFluxo(caso, opcoes);
+      custo += r.uso.custo;
+      tokensEntrada += r.uso.entrada;
+      tokensSaida += r.uso.saida;
+      tokensCache += r.uso.cache ?? 0;
+      if (r.ok) {
+        passou += 1;
+        console.log(`  ok    [fluxo] ${caso.nome} (${((Date.now() - t) / 1000).toFixed(1)}s) \u2014 ${r.texto}`);
+      } else {
+        console.log(`  FALHA [fluxo] ${caso.nome}`);
+        for (const f of r.falhas) console.log(`        ${f}`);
+        console.log(`        proposta: ${r.texto}`);
+      }
+    } catch (erro) {
+      console.log(`  ERRO  [fluxo] ${caso.nome}: ${(erro as Error).message}`);
+    }
+  }
+
+  const cacheResumo = tokensCache ? ` (${tokensCache} cache)` : "";
+  console.log(
+    `\n${passou}/${total} casos \u00b7 ${((Date.now() - comeco) / 1000).toFixed(0)}s \u00b7 ${tokensEntrada} in${cacheResumo} / ${tokensSaida} out tok \u00b7 US$ ${custo.toFixed(4)}`,
+  );
+  process.exit(passou === total ? 0 : 1);
 }
 
-const total = escolhidos.length + escolhidosFluxo.length;
-console.log(
-  `\n${passou}/${total} casos \u00b7 ${((Date.now() - comeco) / 1000).toFixed(0)}s \u00b7 ${tokensEntrada} in / ${tokensSaida} out tok \u00b7 US$ ${custo.toFixed(4)}`,
-);
-process.exit(passou === total ? 0 : 1);
+const ehExecucaoDireta = Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+if (ehExecucaoDireta) await executarCli();
