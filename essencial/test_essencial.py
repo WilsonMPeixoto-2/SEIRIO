@@ -256,6 +256,11 @@ class TestAssembly(unittest.TestCase):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_barra_documento_municipal.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(ATUALIZADO, 'Exportação DOCX local e fiel')
+    def test_docx_export_municipal(self):
+        result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_docx_municipal.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(ATUALIZADO, 'Melhorias seletivas do upstream v3.9.8')
     def test_melhorias_v398(self):
         result = subprocess.run(['node', str(pathlib.Path(__file__).with_name('test_melhorias_v398.cjs')), str(ROOT)], capture_output=True, text=True, timeout=30)
@@ -621,6 +626,148 @@ class TestBrowser(unittest.TestCase):
             self.assertIn('Prestação de contas', text)
             self.assertIn('R$ 10,00', text)
             self.assertEqual(len(document.findall('.//w:tbl', ns)), 1)
+
+    @unittest.skipUnless(ATUALIZADO, 'Exportação DOCX local e fiel com tabelas, numeração, estilos, imagens e tema escuro')
+    def test_docx_export_local_and_faithful(self):
+        import base64, io, xml.etree.ElementTree as ET, zipfile
+        doc_url = 'https://fixture.invalid/sei/controlador.php?acao=documento_visualizar&id_documento=200'
+        img_url = 'https://fixture.invalid/sei/imagens/brasao.png'
+        png_1x1 = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+        externo_chamado = []
+        html_sei = '''<!DOCTYPE html>
+<html lang="pt-BR" data-spro-tema="escuro" data-spro-tema-ativo="1">
+<head>
+<meta charset="utf-8">
+<title>Despacho 200</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 12pt; color: #000000; background-color: #ffffff; counter-reset: nivel1 0 nivel2 0; }
+  p.Texto_Centralizado { text-align: center; font-weight: bold; text-transform: uppercase; margin-bottom: 12pt; }
+  p.Texto_Justificado { text-align: justify; text-indent: 2.5cm; line-height: 1.5; margin-bottom: 6pt; }
+  p.Texto_Citacao { text-align: justify; margin-left: 4cm; font-size: 10pt; font-style: italic; }
+  p.Paragrafo_Numerado_Nivel1 { counter-increment: nivel1; counter-reset: nivel2; text-align: justify; }
+  p.Paragrafo_Numerado_Nivel1::before { content: counter(nivel1) ". "; font-weight: bold; }
+  p.Paragrafo_Numerado_Nivel2 { counter-increment: nivel2; text-align: justify; margin-left: 1cm; }
+  p.Paragrafo_Numerado_Nivel2::before { content: counter(nivel1) "." counter(nivel2) ". "; }
+  ol.lista-alfabetica { list-style-type: lower-alpha; }
+  table.Tabela_Padrao { width: 100%; border-collapse: collapse; border: 1px solid #333333; }
+  table.Tabela_Padrao th, table.Tabela_Padrao td { border: 1px solid #333333; padding: 4pt 6pt; vertical-align: middle; }
+  table.Tabela_Padrao th { background-color: #d9e1f2; font-weight: bold; }
+</style>
+<style data-spro-tema-doc="1">
+  :root[data-spro-tema="escuro"]:not([data-spro-original]) body { background: #181a1f !important; color: #e6eaf0 !important; }
+  :root[data-spro-tema="escuro"]:not([data-spro-original]) [data-spro-adaptado~="t"] { color: var(--spro-doc-texto) !important; }
+  :root[data-spro-tema="escuro"]:not([data-spro-original]) [data-spro-adaptado~="f"] { background-color: var(--spro-doc-fundo) !important; }
+</style>
+</head>
+<body>
+  <button type="button" data-spro-ver-original="1">Ver original</button>
+  <div style="display:none">CONTEUDO_OCULTO_NAO_EXPORTAR</div>
+  <p class="Texto_Centralizado"><img src="imagens/brasao.png" style="width:32px;height:32px" alt="Brasão"> Despacho de aprovação</p>
+  <img src="https://externo.invalid/pixel.png" alt="Externo">
+  <p class="Texto_Justificado" data-spro-adaptado="t f" style="--spro-doc-texto:#e6eaf0;--spro-doc-fundo:#181a1f">Prestação de Contas nº 12/2026 &mdash;&nbsp;&sect; 1º, com &ldquo;ação&rdquo; do órgão municipal.</p>
+  <p class="Texto_Citacao">Citação recuada conforme padrão oficial.</p>
+  <p class="Paragrafo_Numerado_Nivel1">Aprovação da despesa</p>
+  <p class="Paragrafo_Numerado_Nivel2">Detalhamento orçamentário</p>
+  <p class="Paragrafo_Numerado_Nivel1">Encaminhamento final</p>
+  <ol class="lista-alfabetica" start="2">
+    <li>Conferir notas fiscais</li>
+    <li>Arquivar comprovantes</li>
+  </ol>
+  <table class="Tabela_Padrao">
+    <thead>
+      <tr><th colspan="2">Resumo Financeiro</th></tr>
+    </thead>
+    <tbody>
+      <tr><td rowspan="2">Manutenção</td><td>R$ 48.500,00</td></tr>
+      <tr><td>Exercício 2026</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>'''
+        self.context.route(doc_url, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html_sei))
+        self.context.route(img_url, lambda route: route.fulfill(content_type='image/png', body=png_1x1))
+        self.context.route('https://externo.invalid/**', lambda route: (externo_chamado.append(route.request.url), route.abort()))
+        self.page.goto(doc_url)
+        self.add_library('buffer.min.js')
+        self.add_library('html-to-docx.browser.js')
+        codigo = (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8')
+        ini = codigo.index('function sanitizarNomeArquivoDocxMunicipal(')
+        fim = codigo.index('function setHtmlProtocoloAlterar()', ini)
+        self.page.add_script_tag(content=codigo[ini:fim])
+
+        resultado = self.page.evaluate("""async () => {
+            const prep = await prepararHtmlDocxMunicipal(document, { titulo: 'Despacho nº 12/2026 (SEI 0200015)' });
+            const output = await HTMLToDOCX(prep.html, null, prep.opcoes);
+            const blob = output instanceof Blob ? output : new Blob([output]);
+            return {
+                bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
+                imagensEmbutidas: prep.imagensEmbutidas,
+                imagensIgnoradas: prep.imagensIgnoradas,
+                temaPreservado: document.documentElement.getAttribute('data-spro-tema'),
+                semOriginalVazado: !document.documentElement.hasAttribute('data-spro-original'),
+                botaoPreservado: !!document.querySelector('[data-spro-ver-original]'),
+                htmlPreparado: prep.html,
+            };
+        }""")
+        self.assertEqual(externo_chamado, [], 'imagem de outra origem nunca deve ser buscada com credenciais')
+        self.assertEqual(resultado['imagensEmbutidas'], 1)
+        self.assertEqual(resultado['imagensIgnoradas'], 1)
+        self.assertEqual(resultado['temaPreservado'], 'escuro')
+        self.assertTrue(resultado['semOriginalVazado'])
+        self.assertTrue(resultado['botaoPreservado'])
+        self.assertNotIn('<html lang="pt-BR" data-spro-tema', resultado['htmlPreparado'])
+
+        with zipfile.ZipFile(io.BytesIO(bytes(resultado['bytes']))) as archive:
+            self.assertIsNone(archive.testzip())
+            nomes = archive.namelist()
+            self.assertTrue(any(n.startswith('word/media/') for n in nomes), f'imagem local ausente no DOCX: {nomes}')
+            doc_xml = archive.read('word/document.xml').decode('utf-8')
+            styles_xml = archive.read('word/styles.xml').decode('utf-8')
+            numbering_xml = archive.read('word/numbering.xml').decode('utf-8')
+            document = ET.fromstring(doc_xml)
+            ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+            w_ns = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+            texto = ''.join(n.text or '' for n in document.findall('.//w:t', ns))
+
+            # Acentos, caixa alta por CSS, numeração SEI materializada e ausência de ruído/mojibake.
+            self.assertIn('DESPACHO DE APROVAÇÃO', texto)
+            self.assertIn('Prestação de Contas nº 12/2026', texto)
+            self.assertIn('§ 1º', texto)
+            self.assertIn('“ação”', texto)
+            self.assertIn('1. Aprovação da despesa', texto)
+            self.assertIn('1.1. Detalhamento orçamentário', texto)
+            self.assertIn('2. Encaminhamento final', texto)
+            self.assertIn('R$ 48.500,00', texto)
+            self.assertNotIn('Ver original', texto)
+            self.assertNotIn('CONTEUDO_OCULTO_NAO_EXPORTAR', texto)
+            self.assertNotIn('Â', texto)
+
+            # Página A4, idioma pt-BR e cores originais (sem vazamento do modo escuro).
+            pg_sz = document.find('.//w:pgSz', ns)
+            self.assertIsNotNone(pg_sz)
+            self.assertEqual(pg_sz.attrib.get(w_ns + 'w'), '11906')
+            self.assertEqual(pg_sz.attrib.get(w_ns + 'h'), '16838')
+            self.assertIn('pt-BR', styles_xml)
+            self.assertNotIn('181A1F', doc_xml.upper())
+            self.assertNotIn('E6EAF0', doc_xml.upper())
+
+            # Recuo de primeira linha, recuo de citação, alinhamentos, lista nativa e tabela com mesclagens/bordas/fundo.
+            inds = document.findall('.//w:ind', ns)
+            self.assertTrue(any(int(i.attrib.get(w_ns + 'firstLine', '0')) > 0 for i in inds), 'recuo de primeira linha ausente')
+            self.assertTrue(any(int(i.attrib.get(w_ns + 'left', '0')) > 0 for i in inds), 'recuo esquerdo de citação ausente')
+            jcs = {j.attrib.get(w_ns + 'val') for j in document.findall('.//w:jc', ns)}
+            self.assertTrue({'center', 'both'}.issubset(jcs), f'alinhamentos esperados ausentes: {jcs}')
+            self.assertTrue(len(document.findall('.//w:numPr', ns)) >= 2, 'lista ordenada nativa ausente')
+            self.assertIn('lowerLetter', numbering_xml)
+            self.assertEqual(len(document.findall('.//w:tbl', ns)), 1)
+            self.assertTrue(any(g.attrib.get(w_ns + 'val') == '2' for g in document.findall('.//w:gridSpan', ns)), 'colspan=2 ausente')
+            self.assertTrue(len(document.findall('.//w:vMerge', ns)) >= 2, 'rowspan=2 ausente')
+            self.assertTrue(len(document.findall('.//w:tcBorders', ns)) >= 1, 'bordas das células ausentes')
+            self.assertIn('D9E1F2', doc_xml.upper())
+            self.assertTrue(len(document.findall('.//w:tcMar', ns)) >= 1, 'padding interno de células ausente')
+            self.assertTrue(len(document.findall('.//w:vAlign', ns)) >= 1, 'alinhamento vertical de células ausente')
+            self.assertTrue(len(document.findall('.//w:cantSplit', ns)) >= 1, 'cantSplit de linhas da tabela ausente')
+            self.assertTrue(len(document.findall('.//w:drawing', ns)) >= 1, 'imagem local não referenciada em w:drawing')
 
     def test_jquery_keeps_legacy_widgets_working(self):
         self.page.set_content('''

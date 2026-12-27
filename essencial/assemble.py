@@ -8,9 +8,11 @@ from urllib.parse import quote
 
 if __package__:
     from .barra_documento_municipal import aplicar_nova_aba_documento
+    from .docx_municipal import aplicar_exportacao_docx_fiel
     from .personalizados_municipais import aplicar_personalizados
 else:
     from barra_documento_municipal import aplicar_nova_aba_documento
+    from docx_municipal import aplicar_exportacao_docx_fiel
     from personalizados_municipais import aplicar_personalizados
 
 BASE_SHA='e68d0a72c7753cffdbd446cbcce834383e97bb50fae13807be6f2507708db358'
@@ -2619,6 +2621,7 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         proteger_integracoes_editor(out)
         aplicar_personalizados(out, patch)
         aplicar_nova_aba_documento(out, patch)
+        aplicar_exportacao_docx_fiel(out, patch)
         m['name'] = 'SEIRIO Plus — SEI.RIO Essencial'
         m['short_name'] = 'SEIRIO Plus'
         m['description'] = 'Adapta o SEI.Rio (Prefeitura do Rio) com temas WCAG AA, login legível, grade, árvore, editor, PDF local e assistente opcional.'

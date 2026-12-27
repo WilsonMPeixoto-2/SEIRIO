@@ -56,12 +56,13 @@ const pilhas = {
   nivel2: [{ valor: 3 }],
   sec: [{ valor: 1 }, { valor: 4 }],
 };
+const clonar = (v) => JSON.parse(JSON.stringify(v));
 const rN2 = ctx.avaliarContentBeforeDocxMunicipal('counter(nivel1) "." counter(nivel2) ". "', pilhas);
-assert.deepEqual(rN2, { texto: '2.3. ', temContador: true, usaListItem: false });
+assert.deepEqual(clonar(rN2), { texto: '2.3. ', temContador: true, usaListItem: false });
 const rRom = ctx.avaliarContentBeforeDocxMunicipal('counter(nivel1, upper-roman) " - "', pilhas);
-assert.deepEqual(rRom, { texto: 'II - ', temContador: true, usaListItem: false });
+assert.deepEqual(clonar(rRom), { texto: 'II - ', temContador: true, usaListItem: false });
 const rMulti = ctx.avaliarContentBeforeDocxMunicipal('counters(sec, ".") ") "', pilhas);
-assert.deepEqual(rMulti, { texto: '1.4) ', temContador: true, usaListItem: false });
+assert.deepEqual(clonar(rMulti), { texto: '1.4) ', temContador: true, usaListItem: false });
 assert.equal(ctx.avaliarContentBeforeDocxMunicipal('none', pilhas), null);
 assert.equal(ctx.avaliarContentBeforeDocxMunicipal('"\uF00C"', pilhas), null);
 
@@ -89,7 +90,7 @@ assert.equal(nodoTxt.nodeValue, 'PRESTAÇÃO DE CONTAS — ÓRGÃO PÚBLICO (AÇ
 const op = ctx.opcoesDocxMunicipal(null, 'Ofício 12/2026');
 assert.equal(op.lang, 'pt-BR');
 assert.equal(op.browserLayout, true);
-assert.deepEqual(op.pageSize, { width: 11906, height: 16838 });
+assert.deepEqual(clonar(op.pageSize), { width: 11906, height: 16838 });
 assert.equal(op.table.row.cantSplit, true);
 assert.equal(op.title, 'Ofício 12-2026');
 
