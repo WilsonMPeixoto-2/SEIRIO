@@ -688,6 +688,7 @@ class TestBrowser(unittest.TestCase):
         self.context.route(img_url, lambda route: route.fulfill(content_type='image/png', body=png_1x1))
         self.context.route('https://externo.invalid/**', lambda route: (externo_chamado.append(route.request.url), route.abort()))
         self.page.goto(doc_url)
+        externo_chamado.clear()
         self.add_library('buffer.min.js')
         self.add_library('html-to-docx.browser.js')
         codigo = (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8')

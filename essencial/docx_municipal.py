@@ -494,8 +494,8 @@ async function prepararHtmlDocxMunicipal(origDoc, opcoesEntrada) {
         if (!srcBruto || /^data:/i.test(srcBruto.trim())) { return Promise.resolve(); }
         var urlSegura = urlImagemPermitidaDocxMunicipal(entry.resolvedSrc || srcBruto, origBase, origemPermitida);
         if (!urlSegura) {
-            // Nunca envia credenciais para outra origem nem embute recurso remoto externo.
-            img.removeAttribute('src');
+            // Nunca envia credenciais para outra origem nem deixa placeholder quebrado no DOCX.
+            if (img.parentNode) { img.parentNode.removeChild(img); }
             imagensIgnoradas += 1;
             return Promise.resolve();
         }
