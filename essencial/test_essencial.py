@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.24', '1.5.12 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.25', '1.5.13 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -164,6 +164,112 @@ class TestAssembly(unittest.TestCase):
         for name in ('login.js','login.css','editor.js','editor.css','tree.js','tree.css','ai.css'):
             self.assertTrue(asset(name).exists(),name)
     @unittest.skipUnless(ATUALIZADO, 'Overlays versionados no modo atualizado')
+    @unittest.skipUnless(ATUALIZADO, 'Identidade municipal do Plus')
+    def test_branding_preserves_assets_and_upstream_contract(self):
+        from branding_municipal import BRAND_PNG_SHA
+        import hashlib, struct
+        m = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
+        for tamanho in (16, 32, 48, 128):
+            caminho = m['icons'][str(tamanho)]
+            png = (ROOT / caminho).read_bytes()
+            self.assertEqual(hashlib.sha256(png).hexdigest(), BRAND_PNG_SHA[tamanho], caminho)
+            self.assertEqual(struct.unpack('>II', png[16:24]), (tamanho, tamanho))
+        for tamanho, esperado in BRAND_PNG_SHA.items():
+            for diretorio in ('icons', 'icons/lab'):
+                caminho = ROOT / diretorio / f'icon-{tamanho}.png'
+                if caminho.is_file():
+                    self.assertEqual(hashlib.sha256(caminho.read_bytes()).hexdigest(), esperado, str(caminho))
+        for caminho in (ROOT / 'html').glob('*.html'):
+            html = caminho.read_text(encoding='utf-8')
+            self.assertNotRegex(html, r'<title>[^<]*SEI Pro[^<]*</title>', caminho.name)
+        for nome in ('options', 'agente', 'fluxos', 'ferramentas-pdf'):
+            html = (ROOT / 'html' / f'{nome}.html').read_text(encoding='utf-8')
+            self.assertIn('SEIRIO Plus', html, nome)
+            self.assertIn('../css/seirio-brand.css', html, nome)
+        css = (ROOT / 'css/seirio-brand.css').read_text(encoding='utf-8')
+        for token in ('#0b1220', '#121f32', '#17283d', '#546f8c', '#f3f8ff', '#c5d4e4', '#45d6ef', '#06212d'):
+            self.assertIn(token, css)
+        legado = (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8')
+        self.assertIn("NAMESPACE_SPRO == 'SEI Pro Lab' || NAMESPACE_SPRO == 'SEIRIO Plus'", legado)
+        self.assertIn('IDS_LOJA_SEIPRO', legado)
+        self.assertIn('"label": "SEIRIO Plus"', legado)
+        self.assertNotIn('"label": "SEI Pro Lab"', legado)
+        imagem = (ROOT / 'js/modules/editor/image-editor.js').read_text(encoding='utf-8')
+        self.assertIn("nome: 'seiProFormatarImagem', label: 'Formatar imagem (SEIRIO Plus)', rotuloMenu: 'Formatar Imagem'", imagem)
+        self.assertIn("nome: 'seiProEditarImagem', label: 'Editar imagem (SEIRIO Plus)', rotuloMenu: 'Editar Imagem'", imagem)
+        self.assertIn("executar: function (editor, img) { if (typeof openDialogUploadImgBase64 === 'function') openDialogUploadImgBase64(editor, img); }", imagem)
+        self.assertIn("executar: function (editor, img) { openImageEditorPro(null, img); }", imagem)
+        fundo = (ROOT / 'js/modules/editor/image-background.js').read_text(encoding='utf-8')
+        self.assertIn(r"r\u00F3tulo recuperado pelo SEIRIO Plus)", fundo)
+        self.assertIn('imgBgAncora', fundo)
+        self.assertIn('TITULO_RECUPERADO', fundo)
+        self.assertIn('seipro-imagebg-print', fundo)
+        tabela = (ROOT / 'js/sei-pro-editor.js').read_text(encoding='utf-8')
+        self.assertIn("grupo.className = 'spro-grupo-tabela';", tabela)
+        self.assertIn("grupo.setAttribute('role', 'group');", tabela)
+        self.assertIn("grupo.setAttribute('aria-label', 'Tabela (SEIRIO Plus)');", tabela)
+        self.assertIn('htmlPro($(grupo), htmlTabela);', tabela)
+        self.assertNotIn('Formatar imagem (SEI Pro)', imagem)
+        self.assertNotIn('Editar imagem (SEI Pro)', imagem)
+        self.assertNotIn('Tabela (SEI Pro)', tabela)
+        credito = (ROOT / 'FONTE-E-LICENCA.txt').read_text(encoding='utf-8')
+        self.assertIn('SEI Pro Lab (criado por Pedro Soares e colaboradores)', credito)
+        self.assertIn('https://github.com/SEI-Pro/sei-pro', credito)
+        self.assertIn('AGPL-3.0', credito)
+        self.assertEqual((ROOT / 'essencial/login.js').read_bytes(),
+                         (pathlib.Path(__file__).parent / 'overlay/login.js').read_bytes())
+
+    @unittest.skipUnless(ATUALIZADO, 'Inventário das referências residuais à marca upstream')
+    def test_report_residual_upstream_branding(self):
+        from collections import Counter
+        # Inventário de auditoria, não uma substituição cega. Os contratos,
+        # diagnósticos e créditos devem continuar reconhecíveis. As ocorrências
+        # ambíguas são enviadas para revisão humana no log do ZIP efetivo.
+        marcador = re.compile(r'\bSEI(?:[ -]|\\u0020|&nbsp;)Pro(?: Lab)?\b', re.IGNORECASE)
+        totais = Counter()
+        revisar = []
+        for pasta, sufixos in (('html', {'.html', '.js'}), ('js', {'.js'}), ('css', {'.css'})):
+            for caminho in sorted((ROOT / pasta).rglob('*')):
+                if not caminho.is_file() or caminho.suffix not in sufixos:
+                    continue
+                relativo = caminho.relative_to(ROOT).as_posix()
+                if relativo.startswith('js/lib/'):
+                    continue  # distribuições externas; não são produto municipal
+                texto = caminho.read_text(encoding='utf-8', errors='replace')
+                by_file = Counter()
+                for match in marcador.finditer(texto):
+                    antes = texto[max(0, match.start() - 100):match.start()]
+                    depois = texto[match.end():match.end() + 100]
+                    trecho = antes + match.group() + depois
+                    categoria = 'revisar'
+                    if re.search(r'Downloads[/\\\\]|SEI Pro/|sei-pro-agente\.json', trecho, re.IGNORECASE):
+                        categoria = 'caminho_ou_nome_legado'
+                    elif re.search(r'NAMESPACE_SPRO|IDS_LOJA_SEIPRO|short_name|clientInfo|===|!==|==|!=', trecho):
+                        categoria = 'contrato_compatibilidade'
+                    elif re.search(r'console\.(?:warn|log|error|info|debug)', antes):
+                        categoria = 'diagnostico'
+                    elif re.search(r'github\.com/SEI-Pro/|seipro\.app|AGPL|autoria', trecho, re.IGNORECASE):
+                        categoria = 'documentacao_autoria'
+                    elif re.search(r'Dados internos do SEI Pro|gerada pelo SEI Pro|gerado pelo SEI Pro|regrava este texto|Gerado automaticamente', trecho, re.IGNORECASE):
+                        categoria = 'metadado_sincronizacao'
+                    else:
+                        linha = texto.rfind('\n', 0, match.start()) + 1
+                        prefixo = texto[linha:match.start()].lstrip()
+                        if prefixo.startswith(('//', '*', '/*')):
+                            categoria = 'comentario'
+                    by_file[categoria] += 1
+                    totais[categoria] += 1
+                    if categoria == 'revisar' and len(revisar) < 60:
+                        claro = ' '.join(trecho.split())
+                        revisar.append({'arquivo': relativo, 'trecho': claro[:200]})
+                if by_file:
+                    print('MARCA_RESIDUAL', relativo, json.dumps(dict(by_file), ensure_ascii=False, sort_keys=True))
+        print('MARCA_RESIDUAL_TOTAL', json.dumps(dict(totais), ensure_ascii=False, sort_keys=True))
+        for item in revisar:
+            print('MARCA_RESIDUAL_REVISAR', json.dumps(item, ensure_ascii=False))
+        # O inventário informativo é complementar aos guards estritos de
+        # títulos, ícones, créditos e contrato Lab testados acima.
+
     def test_overlays_use_versioned_files_without_legacy_zip(self):
         from assemble import OVERLAY_FILES, install_current_overlays
         source = pathlib.Path(__file__).parent / 'overlay'

@@ -413,7 +413,7 @@ export async function verificarPosAcaoApp(): Promise<void> {
     const o = montarPainel([itemOk(0)], { opcoes: () => velha("posAcaoOpcoes") });
     await o.abrir();
     checar("listas: mensagem de recarregar", o.texto().includes(MENSAGEM_RECARREGAR), o.texto());
-    igual("texto da mensagem", MENSAGEM_RECARREGAR, "O SEI Pro foi atualizado: recarregue a página do SEI (F5) e tente de novo.");
+    igual("texto da mensagem", MENSAGEM_RECARREGAR, "O SEIRIO Plus foi atualizado: recarregue a página do SEI (F5) e tente de novo.");
   }
 
   secao("Depois de criar: rpc do marcador cai => erro (idempotente: repetir é seguro)");

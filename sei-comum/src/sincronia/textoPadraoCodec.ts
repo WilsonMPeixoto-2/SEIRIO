@@ -42,7 +42,7 @@ export async function gerarConteudoTexto(legivel: string, envelope: unknown): Pr
  */
 export async function lerConteudoTexto(html: string, limite = LIMITE_DESCOMPACTADO): Promise<LeituraTexto> {
   const b64 = deParagrafos(html);
-  if (!b64) return { invalido: "o texto não tem os dados do SEI Pro (foi editado ou está vazio)" };
+  if (!b64) return { invalido: "o texto não tem os dados do SEIRIO Plus (foi editado ou está vazio)" };
   try {
     return { bruto: await decodificar(b64, limite) };
   } catch (e) {

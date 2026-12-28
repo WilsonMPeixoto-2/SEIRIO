@@ -44,7 +44,7 @@ export function deveAgendar(chavesMudadas: string[]): boolean {
 }
 
 export const NOME_DO_BACKUP = "sei-pro-agente.json";
-export const MSG_NAO_E_BACKUP = "Este arquivo não é um backup do Agente do SEI Pro.";
+export const MSG_NAO_E_BACKUP = "Este arquivo não é um backup do Agente do SEIRIO Plus.";
 export const MSG_IMPORTADO = "Backup importado: o que era mais novo no arquivo entrou; nada daqui foi apagado sem uma exclusão mais nova.";
 
 /** O JSON do botão Exportar: o mesmo envelope que a sincronia gravaria. */

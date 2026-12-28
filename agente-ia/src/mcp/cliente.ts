@@ -116,7 +116,7 @@ export class ClienteMcp {
     for (const c of r.content ?? []) {
       if (c.type === "text" && c.text) partes.push(c.text);
       else if (c.type === "resource" && c.resource?.text) partes.push(c.resource.text);
-      else partes.push(`[conteudo do tipo "${c.type}" nao aproveitado pelo SEI Pro]`);
+      else partes.push(`[conteudo do tipo "${c.type}" nao aproveitado pelo SEIRIO Plus]`);
     }
     if (!partes.length && r.structuredContent !== undefined) partes.push(JSON.stringify(r.structuredContent));
     const texto = partes.join("\n\n");
@@ -145,7 +145,7 @@ export class ClienteMcp {
       if (resposta.status === 405 || resposta.status === 404) {
         throw new ErroMcp(
           "protocolo",
-          "O endereço recusou o pedido. Se este servidor usa o transporte SSE antigo, o SEI Pro não fala esse transporte: peça o endereço do transporte HTTP (streamable).",
+          "O endereço recusou o pedido. Se este servidor usa o transporte SSE antigo, o SEIRIO Plus não fala esse transporte: peça o endereço do transporte HTTP (streamable).",
           `HTTP ${resposta.status}`,
         );
       }

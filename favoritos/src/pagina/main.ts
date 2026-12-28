@@ -327,7 +327,7 @@ function controleAtualizar(ctx: ContextoAba, area: Area, repos: Repos): Controle
           if (filtro)
             throw new ErroRpc(
               "CAIXA_FILTRADA",
-              `A caixa do Controle de Processos está com ${filtro}. Tire o filtro e tente de novo: sem a caixa inteira, o SEI Pro não sabe quais processos estão na sua unidade.`,
+              `A caixa do Controle de Processos está com ${filtro}. Tire o filtro e tente de novo: sem a caixa inteira, o SEIRIO Plus não sabe quais processos estão na sua unidade.`,
             );
           const r = await listarCaixa(sei, { limite: Number.MAX_SAFE_INTEGER, sinal });
           // Sem a caixa inteira não há trava: ler a árvore de um processo da unidade marcaria o recebimento.

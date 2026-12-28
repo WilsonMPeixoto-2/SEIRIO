@@ -301,7 +301,7 @@ export class AppComparador {
   private baixar(): void {
     if (this.estado.tipo !== "pronto") return;
     const b = this.candidatos.find((c) => c.id === this.idB);
-    const nome = `Comparativo ${this.tituloA} - ${b?.titulo ?? ""} (${this.d.produto ?? "SEI Pro"}).html`;
+    const nome = `Comparativo ${this.tituloA} - ${b?.titulo ?? ""} (${this.d.produto ?? "SEIRIO Plus"}).html`;
     this.d.baixar(nome, `﻿${DOCTYPE_DOWNLOAD}${this.estado.html}`, "text/html;charset=utf-8");
   }
 

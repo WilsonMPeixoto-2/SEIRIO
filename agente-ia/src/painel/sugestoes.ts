@@ -137,7 +137,7 @@ export const SUGESTOES: Sugestao[] = [
   },
   {
     rotulo: "Processos que vi esta semana",
-    descricao: "do hist\u00F3rico do SEI Pro",
+    descricao: "do hist\u00F3rico do SEIRIO Plus",
     cabe: (t) => naCaixa(t) && historicoInstalado(),
     prompt: () =>
       "Liste os processos que visitei nos \u00FAltimos 7 dias, do mais recente ao mais antigo, com tipo e especifica\u00E7\u00E3o, e diga quais parecem pedir a\u00E7\u00E3o minha.",

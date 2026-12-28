@@ -38,7 +38,7 @@ export interface ContextoModelos {
 function detalhe(m: ModeloNaTela): string {
   const etapas = plural(m.etapas.length, "etapa", "etapas");
   const tamanho = m.fases.length ? `${etapas} em ${plural(m.fases.length, "fase", "fases")}` : etapas;
-  const onde = ehEmbutido(m.id) ? "exemplo do SEI Pro" : m.vis ? rotuloDaVis(m.vis) : "";
+  const onde = ehEmbutido(m.id) ? "exemplo do SEIRIO Plus" : m.vis ? rotuloDaVis(m.vis) : "";
   return [tamanho, onde, m.descricao ?? ""].filter(Boolean).join(" · ");
 }
 

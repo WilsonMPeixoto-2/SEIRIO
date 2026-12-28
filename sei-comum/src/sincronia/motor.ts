@@ -97,7 +97,7 @@ export interface MensagensMotor {
 
 export const MENSAGENS_MOTOR: MensagensMotor = {
   maisNovo:
-    "Os dados no SEI foram gravados por uma versão mais nova do SEI Pro. Atualize a extensão neste computador; o texto não foi alterado.",
+    "Os dados no SEI foram gravados por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador; o texto não foi alterado.",
   grandeDemais: (kb, tetoKb) => `Os dados ficaram grandes demais para o Texto Padrão (${kb} KB de ${tetoKb} KB).`,
   pertoDoTeto: (kb) => `Os dados estão perto do limite do Texto Padrão (${kb} KB).`,
   invalidoRegravado: (motivo) => `O texto no SEI estava inválido (${motivo}) e foi regravado a partir deste computador.`,

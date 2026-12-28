@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.24' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.25' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -95,6 +95,30 @@ class InstalledExtension(unittest.TestCase):
             with self.subTest(page=relative_path):
                 self.page.goto(self.origin + relative_path)
                 expect(self.page.locator(control).first).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Identidade municipal no Chromium')
+    def test_branding_on_product_pages_light_and_dark(self):
+        pages = (
+            ('/html/options.html', 'header.topo', '.name-space', '.icon-space'),
+            ('/html/agente.html', 'header.topo', '.marca', '.logo'),
+            ('/html/fluxos.html', 'header.topo', '.marca', '.logo'),
+            ('/html/ferramentas-pdf.html', '.fpdf-cabecalho', '.fpdf-titulo__marca', '.fpdf-cabecalho__logo'),
+        )
+        for scheme in ('light', 'dark'):
+            self.page.emulate_media(color_scheme=scheme)
+            for path, header, marca, imagem in pages:
+                with self.subTest(scheme=scheme, page=path):
+                    self.page.goto(self.origin + path)
+                    expect(self.page.locator(header).first).to_be_visible()
+                    expect(self.page.locator(marca).first).to_contain_text('SEIRIO Plus')
+                    self.assertIn('SEIRIO Plus', self.page.title())
+                    self.page.wait_for_function('(s) => document.querySelector(s)?.naturalWidth >= 32', arg=imagem)
+                    cor = self.page.locator(header).first.evaluate('(e) => getComputedStyle(e).backgroundColor')
+                    self.assertEqual(cor, 'rgb(11, 18, 32)')
+        # Nada de substituir o SEI.Pro do manifesto upstream como chave
+        # técnica: os recursos Lab municipais continuam disponíveis.
+        self.assertEqual(self.manifest['short_name'], 'SEIRIO Plus')
         self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Catálogo do instalador municipal')

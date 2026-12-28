@@ -45,13 +45,13 @@ export function pedirConsentimentoPessoal(c: { abrirModal: AbrirModal; sigla: st
       h(
         "p",
         {},
-        `Suas demandas de “Só eu” ficam guardadas no próprio SEI, em Textos Padrão cujo nome começa com “${c.nomeTexto}”, e aparecem em qualquer computador em que você usar o SEI Pro. Antes de ligar:`,
+        `Suas demandas de “Só eu” ficam guardadas no próprio SEI, em Textos Padrão cujo nome começa com “${c.nomeTexto}”, e aparecem em qualquer computador em que você usar o SEIRIO Plus. Antes de ligar:`,
       ),
       h(
         "ul",
         {},
         h("li", {}, `Os textos ficam visíveis na lista de Textos Padrão da ${c.sigla}: qualquer pessoa da unidade pode abri-los.`),
-        h("li", {}, "Não use esses textos em documentos e não os edite: o SEI Pro os regrava sozinho."),
+        h("li", {}, "Não use esses textos em documentos e não os edite: o SEIRIO Plus os regrava sozinho."),
         h("li", {}, "Não escreva dados sigilosos no título ou na descrição. O número de processo sigiloso nunca vai para o SEI."),
         h("li", {}, "Para desligar, use “Sincronização…” no menu. Lá você também pode apagar os textos do SEI na hora."),
       ),

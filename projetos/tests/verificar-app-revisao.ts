@@ -16,7 +16,7 @@ import { HOJE } from "./fabrica";
 import { botao, checar, secao, tique } from "./util";
 import { abrirAba, balao, clicarLinha, etapasDoGantt, formProjeto, montar, textoDoAviso } from "./verificar-app";
 
-const COTA = "O espaço do navegador para o SEI Pro está cheio. Arquive ou exclua projetos antigos.";
+const COTA = "O espaço do navegador para o SEIRIO Plus está cheio. Arquive ou exclua projetos antigos.";
 
 export async function verificarAppRevisao(): Promise<void> {
   secao("app embutido: o Desfazer de acao feita dentro de dialogo vai para a pagina");

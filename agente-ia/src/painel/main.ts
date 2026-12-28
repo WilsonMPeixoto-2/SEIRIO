@@ -167,9 +167,9 @@ const PENSANDO = [
 ];
 
 
-/** Marca do agente: o robô do SEI Pro, o mesmo ícone que abre o painel no SEI. */
+/** Marca municipal do painel: identidade do portal SEIRIO, sem alterar o ícone funcional da ferramenta. */
 const marca = (tamanho: number) =>
-  h("img", { class: "logo", src: chrome.runtime.getURL("icons/menu/botpro_icon.svg"), alt: "", width: String(tamanho), height: String(tamanho) });
+  h("img", { class: "logo", src: chrome.runtime.getURL("icons/lab/icon-128.png"), alt: "", width: String(tamanho), height: String(tamanho) });
 
 /** Tempo da rodada, no rodapé da resposta. */
 function carimboDeTempo(ms: number): HTMLElement {
@@ -306,7 +306,7 @@ class App {
       chaveStatus: CHAVE_STATUS,
       // Banco próprio: o `agenteIA` já tem a versão 1 com outras lojas.
       handles: handlesNoIndexedDB("agenteIA_arquivo"),
-      escolher: (m) => escolherArquivoSync(m, NOME_DO_BACKUP, "Agente do SEI Pro"),
+      escolher: (m) => escolherArquivoSync(m, NOME_DO_BACKUP, "Agente do SEIRIO Plus"),
       adaptador: this.adaptadorArquivo,
     });
   }
@@ -639,7 +639,7 @@ class App {
         "header",
         { class: "topo" },
         marca(28),
-        h("span", { class: "marca" }, h("strong", {}, "Agente de IA"), h("span", {}, "SEI Pro")),
+        h("span", { class: "marca" }, h("strong", {}, "Agente de IA"), h("span", {}, "SEIRIO Plus")),
         this.elCusto,
         h("button", { class: "icone", title: "Conversas guardadas", "aria-label": "Conversas guardadas", onclick: () => void this.abrirHistorico() }, icone("relogio")),
         h("button", { class: "icone", title: "Nova conversa", "aria-label": "Nova conversa", onclick: () => void this.novaConversa() }, icone("mais")),
@@ -1090,7 +1090,7 @@ class App {
       else if (i.tipo === "agente") linhas.push(i.texto, "");
       else linhas.push(`> ${i.texto}`, "");
     }
-    linhas.push("", "---", "_Gerado pelo Agente de IA do SEI Pro. Respostas de IA podem conter erros._");
+    linhas.push("", "---", "_Gerado pelo Agente de IA do SEIRIO Plus. Respostas de IA podem conter erros._");
     const url = URL.createObjectURL(new Blob([linhas.join("\n")], { type: "text/markdown;charset=utf-8" }));
     const a = h("a", { href: url, download: `conversa-${new Date(c.quando).toISOString().slice(0, 10)}.md` });
     a.click();
@@ -1681,7 +1681,7 @@ class App {
               h(
                 "div",
                 { class: "ajuda" },
-                "Nenhuma regra. Regra \u00E9 o que o agente N\u00C3O pode fazer nesta unidade (ou o que exige aten\u00E7\u00E3o) \u2014 conferido pelo pr\u00F3prio SEI Pro antes de cada altera\u00E7\u00E3o, sem depender de o modelo lembrar.",
+                "Nenhuma regra. Regra \u00E9 o que o agente N\u00C3O pode fazer nesta unidade (ou o que exige aten\u00E7\u00E3o) \u2014 conferido pelo pr\u00F3prio SEIRIO Plus antes de cada altera\u00E7\u00E3o, sem depender de o modelo lembrar.",
               ),
             ]),
       );
@@ -1947,7 +1947,7 @@ class App {
             { class: "campo" },
             h("label", { for: "chave-do-servico" }, "Chave de API"),
             h("div", { class: "com-botao" }, chave, verChave),
-            h("div", { class: "ajuda" }, "Fica guardada s\u00F3 neste navegador; o SEI Pro n\u00E3o tem servidor e n\u00E3o v\u00EA a sua chave."),
+            h("div", { class: "ajuda" }, "Fica guardada s\u00F3 neste navegador; o SEIRIO Plus n\u00E3o tem servidor e n\u00E3o v\u00EA a sua chave."),
           ),
           h(
             "div",

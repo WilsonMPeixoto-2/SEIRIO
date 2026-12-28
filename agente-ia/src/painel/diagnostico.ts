@@ -103,5 +103,5 @@ export function textoDoDiagnostico(d: Diagnostico): string {
   // Sem alinhamento por espacos: isto e colado em WhatsApp, e-mail e chamado,
   // onde a fonte nao e monoespacada e o alinhamento vira sujeira.
   const corpo = d.linhas.map(([r, v]) => `${r}: ${v}`).join("\n");
-  return `Diagnóstico do Agente de IA (SEI Pro)\n${corpo}`;
+  return `Diagnóstico do Agente de IA (SEIRIO Plus)\n${corpo}`;
 }

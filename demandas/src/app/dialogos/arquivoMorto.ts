@@ -24,7 +24,7 @@ import { caixaDeErros, campo } from "./campos";
 export const MSG_GRANDE_DEMAIS = "Esse arquivo tem itens demais para ser importado de uma vez.";
 export const MSG_NAO_E_DO_GESTOR = "Esse arquivo não é das Demandas.";
 export const MSG_ARQUIVO_MAIS_NOVO =
-  "Esse arquivo foi gravado por uma versão mais nova do SEI Pro. Atualize a extensão neste computador e importe de novo.";
+  "Esse arquivo foi gravado por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador e importe de novo.";
 export const MSG_OUTRA_UNIDADE = "Esse arquivo é de outra unidade ou de outro SEI: nada foi importado.";
 const MSG_NAO_E_JSON = "O arquivo não é um JSON válido.";
 

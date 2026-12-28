@@ -576,7 +576,7 @@ const tamanho = (x: unknown): number => JSON.stringify(x).length + 1;
 export const TOOL_PROJETOS: DefTool = definirTool({
   nome: "projetos_listar",
   descricao:
-    "Lista projetos (Gantt) da unidade e pessoais no SEI Pro: contadores, progresso, término e etapas (sem números de processo/documento nem sigilosos). Use filtro/projeto para listas grandes.",
+    "Lista projetos (Gantt) da unidade e pessoais no SEIRIO Plus: contadores, progresso, término e etapas (sem números de processo/documento nem sigilosos). Use filtro/projeto para listas grandes.",
   parametros: s.objeto({
     "filtro?": s.texto({
       enum: ["atrasadas", "semana", "todos"],
@@ -593,7 +593,7 @@ export const TOOL_PROJETOS: DefTool = definirTool({
         totalProjetos: 0,
         projetos: [],
         desligado: true,
-        mensagem: "O gestor de projetos está desligado nas opções do SEI Pro (Gerenciar Projetos).",
+        mensagem: "O gestor de projetos está desligado nas opções do SEIRIO Plus (Gerenciar Projetos).",
       };
     const e = await ctx.sei<{ host: string; login: string; unidade: { id: string; sigla: string } | null }>("favoritos.escopo");
     if (!e.unidade) return { totalProjetos: 0, projetos: [], mensagem: "Abra o SEI numa unidade: os projetos são da unidade." };

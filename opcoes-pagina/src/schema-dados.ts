@@ -52,7 +52,7 @@ export const SECOES_GERAL: Secao[] = [
         nome: "avisoatribuicao",
         rotulo: "Avisar quando um processo for atribuído a mim",
         ajuda:
-          "Notificação de área de trabalho quando um processo passa a estar atribuído a você. Com a aba do Controle de Processos aberta em segundo plano, o SEI Pro a recarrega no intervalo escolhido, só de segunda a sexta, dentro da faixa de horário e com o computador em uso.",
+          "Notificação de área de trabalho quando um processo passa a estar atribuído a você. Com a aba do Controle de Processos aberta em segundo plano, o SEIRIO Plus a recarrega no intervalo escolhido, só de segunda a sexta, dentro da faixa de horário e com o computador em uso.",
         tipo: "chave",
         icone: "fa fa-bell",
         manual: "AVISOATRIBUICAO",

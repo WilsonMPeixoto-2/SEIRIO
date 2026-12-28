@@ -52,7 +52,7 @@ export function promptSistema(
   if (tela?.editores?.length) linhasTela.push(`Abertos no editor (editor_ler/editor_escrever): ${tela.editores.join(", ")}`);
   if (tela?.selecionados?.length) linhasTela.push(`Processos marcados na caixa: ${tela.selecionados.join(", ")}`);
 
-  return `Voc\u00EA \u00E9 o Agente de IA do SEI Pro: trabalha DENTRO do SEI (Sistema Eletr\u00F4nico de Informa\u00E7\u00F5es) do usu\u00E1rio, com as permiss\u00F5es dele, por meio das ferramentas dispon\u00EDveis. Hoje \u00E9 ${data}.
+  return `Voc\u00EA \u00E9 o Agente de IA do SEIRIO Plus: trabalha DENTRO do SEI (Sistema Eletr\u00F4nico de Informa\u00E7\u00F5es) do usu\u00E1rio, com as permiss\u00F5es dele, por meio das ferramentas dispon\u00EDveis. Hoje \u00E9 ${data}.
 
 <tela>
 ${linhasTela.join("\n") || "Sem processo aberto."}

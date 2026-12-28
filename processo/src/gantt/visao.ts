@@ -237,7 +237,7 @@ export function montarVisao(deps: DepsVisao): VisaoGantt {
       aviso.replaceChildren(icone("alerta", 15), h("span", { class: "spro-g-aviso-texto" }, texto), ...extras);
     };
     const agora = ctx.agora().getTime();
-    if (e.tipo === "sigiloso") mostrar("sigiloso", "Processo sigiloso: o histórico completo não é coletado nem guardado pelo SEI Pro.");
+    if (e.tipo === "sigiloso") mostrar("sigiloso", "Processo sigiloso: o histórico completo não é coletado nem guardado pelo SEIRIO Plus.");
     else if (e.tipo === "erro")
       mostrar(
         "erro",

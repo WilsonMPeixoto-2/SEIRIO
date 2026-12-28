@@ -158,10 +158,10 @@ export const AVISO_LIMPEZA =
 const MENSAGEM_SELETOR =
   "O navegador não deixa escolher um arquivo aqui dentro do painel. Use “Exportar tudo” e “Importar de um arquivo…”.";
 
-const MENSAGEM_COPIA_GRANDE = "O arquivo passa de 50 MB: não é uma cópia dos projetos do SEI Pro.";
+const MENSAGEM_COPIA_GRANDE = "O arquivo passa de 50 MB: não é uma cópia dos projetos do SEIRIO Plus.";
 const MENSAGEM_NAO_E_JSON = "O arquivo não é um JSON válido.";
 const MENSAGEM_COPIA_MAIS_NOVA =
-  "Este arquivo foi gravado por uma versão mais nova do SEI Pro. Atualize a extensão neste computador e importe de novo.";
+  "Este arquivo foi gravado por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador e importe de novo.";
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const ESTADOS: ReadonlySet<unknown> = new Set(["ok", "erro", "indisponivel", "nunca"]);
@@ -418,7 +418,7 @@ export class Colaboracao {
       throw new ErroValidacao([
         objeto(bruto) && bruto.formato === FORMATO_PROJETO
           ? "Este arquivo é de um projeto enviado: use “Receber projeto de arquivo…” no menu."
-          : "Este arquivo não é uma cópia dos projetos do SEI Pro.",
+          : "Este arquivo não é uma cópia dos projetos do SEIRIO Plus.",
       ]);
     const dono = this.dono;
     if (!env.escopos.some((s) => s.escopo.host === dono.host && mesmoLogin(s.escopo.login, dono.login)))
@@ -513,7 +513,7 @@ export class Colaboracao {
     const dados = await carregarUnidade(this.d.repos, this.d.hoje());
     // Renomear e excluir um modelo de "Toda a unidade" passam pelo "Entendi" (o repositório com o consentimento).
     const repoDo = (vis: Vis | undefined) => {
-      if (!vis) throw new ErroValidacao(["Os exemplos do SEI Pro não mudam."]);
+      if (!vis) throw new ErroValidacao(["Os exemplos do SEIRIO Plus não mudam."]);
       return this.repos[vis];
     };
     abrirModelos({

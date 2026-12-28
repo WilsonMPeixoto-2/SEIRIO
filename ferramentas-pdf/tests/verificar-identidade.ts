@@ -34,10 +34,10 @@ const semIcone = identidadeDoProduto({ short_name: "SEI Pro" });
 checar("sem icone de 32px, usa o icone padrao", semIcone.logo === "../icons/icon-32.png", semIcone);
 
 const fora = identidadeDoProduto(undefined);
-checar("fora da extensao (sem manifest): SEI Pro e icone padrao", fora.nome === "SEI Pro" && fora.logo === "../icons/icon-32.png", fora);
+checar("fora da extensao (sem manifest): SEIRIO Plus e icone padrao", fora.nome === "SEIRIO Plus" && fora.logo === "../icons/icon-32.png", fora);
 
 const vazio = identidadeDoProduto({ short_name: "   " });
-checar("nome em branco nao vira titulo vazio", vazio.nome === "SEI Pro", vazio);
+checar("nome em branco nao vira titulo vazio", vazio.nome === "SEIRIO Plus", vazio);
 
 console.log(`\n${passou} ok, ${falhou} falha(s)\n`);
 process.exit(falhou ? 1 : 0);

@@ -178,7 +178,7 @@ async function rotear() {
   if (!item) {
     conteudo.classList.remove("fpdf-conteudo--amplo");
     document.body.classList.remove("fpdf-body--amplo");
-    document.title = `${TITULO_BASE} | SEI Pro`;
+    document.title = `${TITULO_BASE} | ${produto.nome}`;
     definirTitulo();
     voltar.hidden = true;
     atualizarBarra();
@@ -189,7 +189,7 @@ async function rotear() {
     return;
   }
 
-  document.title = `${item.nome} | ${TITULO_BASE}`;
+  document.title = `${item.nome} | ${TITULO_BASE} | ${produto.nome}`;
   definirTitulo(item.nome);
   voltar.hidden = false;
   atualizarBarra();

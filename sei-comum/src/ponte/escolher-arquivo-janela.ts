@@ -17,7 +17,7 @@ export function lerPedido(busca: string): PedidoEscolha | null {
   const id = q.get("id");
   const modo = q.get("modo");
   if (!id || (modo !== "novo" && modo !== "existente")) return null;
-  return { id, modo, nome: q.get("nome") ?? "arquivo.json", descricao: q.get("descricao") ?? "SEI Pro" };
+  return { id, modo, nome: q.get("nome") ?? "arquivo.json", descricao: q.get("descricao") ?? "SEIRIO Plus" };
 }
 
 function ligar(): void {

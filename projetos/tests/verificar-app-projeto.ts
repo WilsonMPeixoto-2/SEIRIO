@@ -64,7 +64,7 @@ export async function verificarAppProjeto(): Promise<void> {
   const cartoes = [...f().querySelectorAll(".prj-opcao")].map((c) => texto(c));
   checar(
     "Quem ve em cartoes com a sigla e a explicacao",
-    cartoes[0] === "Toda a unidade (TESTE) Quem usa o SEI Pro na TESTE vê e edita. Fica no Texto Padrão da unidade." &&
+    cartoes[0] === "Toda a unidade (TESTE) Quem usa o SEIRIO Plus na TESTE vê e edita. Fica no Texto Padrão da unidade." &&
       cartoes[1] === "Só eu Aparece só para você, nesta unidade. Dá para mudar depois.",
     cartoes,
   );

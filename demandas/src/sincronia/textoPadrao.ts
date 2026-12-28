@@ -113,7 +113,7 @@ export const chaveSubstituido = (e: Escopo, tabela: Tabela): string => `demandas
 const LIMITE_GUARDADO = 300 * 1024;
 /** O que o motor devolve quando um colega gravou ao mesmo tempo: o app trata como "pendente", não como erro. */
 export const MENSAGEM_MUDOU =
-  "O texto mudou enquanto era gravado (um colega sincronizando ao mesmo tempo). O SEI Pro tenta de novo em instantes.";
+  "O texto mudou enquanto era gravado (um colega sincronizando ao mesmo tempo). O SEIRIO Plus tenta de novo em instantes.";
 
 export function adaptadorDemandas(d: DepsAdaptador): AdaptadorTexto<EnvelopeDemandas> {
   const escopo = d.repo.escopo;
@@ -151,7 +151,7 @@ export function adaptadorDemandas(d: DepsAdaptador): AdaptadorTexto<EnvelopeDema
       });
     },
     mensagens: {
-      maisNovo: `As ${nome} no SEI foram gravadas por uma versão mais nova do SEI Pro. Atualize a extensão neste computador; o texto não foi alterado.`,
+      maisNovo: `As ${nome} no SEI foram gravadas por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador; o texto não foi alterado.`,
       grandeDemais: (kb, tetoKb) =>
         d.tabela === "h"
           ? `O ${nome} passou do limite do Texto Padrão (${kb} KB de ${tetoKb} KB) e não foi gravado; as demandas seguem sincronizando.`

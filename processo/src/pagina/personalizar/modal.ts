@@ -322,7 +322,7 @@ export function abrirPersonalizar(d: DepsPersonalizar): PersonalizarAberto {
     const p = partes.get(atual);
     if (!p) return;
     const ok = await pedirConfirmacao(
-      `Restaurar o padrão de “${p.def.titulo}”? Os itens e a ordem voltam ao padrão do SEI Pro e a função fica ligada.`,
+      `Restaurar o padrão de “${p.def.titulo}”? Os itens e a ordem voltam ao padrão do SEIRIO Plus e a função fica ligada.`,
       "Restaurar",
     );
     if (!ok) return;
@@ -439,7 +439,7 @@ export function abrirPersonalizar(d: DepsPersonalizar): PersonalizarAberto {
     const semNada = h(
       "p",
       { class: "spro-pp-aviso", role: "status", hidden: true },
-      "Nenhum item marcado: o SEI Pro usa a lista padrão. Para esconder tudo, desligue a chave de cima.",
+      "Nenhum item marcado: o SEIRIO Plus usa a lista padrão. Para esconder tudo, desligue a chave de cima.",
     );
     const vazioBusca = h("p", { class: "spro-pp-vazio", role: "status", hidden: true });
     const lista = h("ul", { class: "spro-pp-lista", "aria-label": def.titulo });

@@ -154,7 +154,7 @@ export async function montarSincronizacao(d: DepsSincronizacao): Promise<HTMLEle
     ];
   };
   const desenhar = (erro: string | null) => {
-    dicaUn.textContent = `As demandas de “Toda a unidade” ficam em três Textos Padrão (demandas, arquivadas e histórico) que todos da ${d.sigla} com SEI Pro leem e gravam. O número de processo sigiloso não vai.`;
+    dicaUn.textContent = `As demandas de “Toda a unidade” ficam em três Textos Padrão (demandas, arquivadas e histórico) que todos da ${d.sigla} com SEIRIO Plus leem e gravam. O número de processo sigiloso não vai.`;
     dicaEu.textContent = "Suas demandas de “Só eu” podem ficar em três Textos Padrão, para você vê-las em outro computador.";
     for (const [vis, corpo] of [
       ["unidade", corpoUn],

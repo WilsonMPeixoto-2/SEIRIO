@@ -123,13 +123,13 @@ class Estudio {
     this.elAba = h("span", { class: "aba" });
     this.elLado = h("aside", { class: "lado", "aria-label": "Fluxos mapeados" });
     this.elObra = h("main", { class: "obra" });
-    const marca = h("img", { class: "logo", src: chrome.runtime.getURL("icons/menu/fluxos.svg"), alt: "", width: "28", height: "28" });
+    const marca = h("img", { class: "logo", src: chrome.runtime.getURL("icons/lab/icon-128.png"), alt: "", width: "28", height: "28" });
     this.raiz.replaceChildren(
       h(
         "header",
         { class: "topo" },
         marca,
-        h("span", { class: "marca" }, h("strong", {}, "Estúdio de Fluxo"), h("span", {}, "SEI Pro")),
+        h("span", { class: "marca" }, h("strong", {}, "Estúdio de Fluxo"), h("span", {}, "SEIRIO Plus")),
         this.botaoImportar(),
         h("button", { class: "plana", onclick: () => this.abrirColecoes() }, icone("baixar", 15), "Cole\u00E7\u00E3o da equipe"),
         h("button", { class: "plana", onclick: () => this.aprenderDeModelo() }, icone("faisca", 15), "Aprender de processo modelo"),
@@ -245,7 +245,7 @@ class Estudio {
         h(
           "div",
           { class: "obra-caixa" },
-          h("div", { class: "vazio" }, h("h2", {}, "Escreva o rito da sua unidade"), h("p", {}, "O SEI Pro passa a dizer em que etapa cada processo está e a sugerir a próxima providência — no painel do agente, sempre como sugestão.")),
+          h("div", { class: "vazio" }, h("h2", {}, "Escreva o rito da sua unidade"), h("p", {}, "O SEIRIO Plus passa a dizer em que etapa cada processo está e a sugerir a próxima providência — no painel do agente, sempre como sugestão.")),
           h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, "A detecção é 100% local: a comparação entre o fluxo e a árvore do processo é feita no seu navegador. Nada do conteúdo dos autos sai daqui sem o seu clique.")),
           h("div", { class: "nota atencao" }, icone("alerta", 15), h("span", {}, "Precedente não é norma: um fluxo aprendido de processo modelo é a leitura do que foi feito, não do que deveria ser. Revise antes de ligar.")),
         ),

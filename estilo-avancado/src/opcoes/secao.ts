@@ -137,7 +137,7 @@ export async function montarCorpoAparencia(deps: DepsAparencia): Promise<{ conte
           onclick: () => void salvar({ paleta: p.id, corBarra: p.cor }),
         },
         h("i", { style: `background:${p.cor}` }),
-        p.nome,
+        p.id === "sei-pro" ? "Azul clássico" : p.nome,
       ),
     );
   }
@@ -185,7 +185,7 @@ export async function montarCorpoAparencia(deps: DepsAparencia): Promise<{ conte
     { class: "secao-corpo" },
     linha(
       "Ativar o Estilo Avançado",
-      "Visual novo do SEI, no mesmo estilo das telas do SEI Pro. As mudanças valem na hora, sem precisar salvar.",
+      "Visual novo do SEI, no mesmo estilo das telas do SEIRIO Plus. As mudanças valem na hora, sem precisar salvar.",
       chave(cfg.ativo, "Ativar o Estilo Avançado", (v) => void salvar({ ativo: v })),
     ),
     sub,

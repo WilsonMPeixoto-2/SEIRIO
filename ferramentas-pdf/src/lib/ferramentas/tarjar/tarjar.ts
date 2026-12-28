@@ -638,8 +638,8 @@ export async function tarjarPdf(
       destino.setAuthor("");
       destino.setSubject("");
       destino.setKeywords([]);
-      destino.setCreator("SEI Pro — Ferramentas de PDF");
-      destino.setProducer("SEI Pro — Ferramentas de PDF");
+      destino.setCreator("SEIRIO Plus — Ferramentas de PDF");
+      destino.setProducer("SEIRIO Plus — Ferramentas de PDF");
     } else {
       destino.setTitle(origem.getTitle() ?? "");
       destino.setAuthor(origem.getAuthor() ?? "");

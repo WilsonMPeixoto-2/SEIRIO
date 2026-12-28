@@ -3,7 +3,7 @@
  *
  * O mesmo pacote sai como "SEI Pro", "SEI Pro Lab", "ANTAQ Pro"...; a pagina de
  * opcoes ja mostra o nome e a logo do manifest, e esta usa a mesma regra. Fora
- * da extensao (testes, pre-visualizacao) nao ha manifest: cai em "SEI Pro".
+ * da extensao (testes, pre-visualizacao) nao ha manifest: cai em "SEIRIO Plus".
  */
 
 export interface IdentidadeDoProduto {
@@ -18,7 +18,7 @@ interface ManifestMinimo {
   icons?: Record<string, string>;
 }
 
-const NOME_PADRAO = "SEI Pro";
+const NOME_PADRAO = "SEIRIO Plus";
 const LOGO_PADRAO = "../icons/icon-32.png";
 
 export function identidadeDoProduto(manifest: ManifestMinimo | undefined): IdentidadeDoProduto {

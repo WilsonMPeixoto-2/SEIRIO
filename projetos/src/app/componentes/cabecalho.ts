@@ -56,7 +56,7 @@ function metaDoProjeto(o: OpcoesCabecalho, p: ProjetoNaTela): HTMLElement {
     partes.push(
       h(
         "span",
-        { class: "prj-vis", title: "O número deste processo não está neste computador: o SEI Pro não o envia aos colegas." },
+        { class: "prj-vis", title: "O número deste processo não está neste computador: o SEIRIO Plus não o envia aos colegas." },
         icone("cadeado", 14),
         "Processo sigiloso",
       ),

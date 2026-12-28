@@ -230,7 +230,7 @@ function criarApp(b: Base, ctx: ContextoAba, rpc: Pick<Rpc, "chamar">, g: Gancho
           carimbo: b.carimbo,
           // Um arquivo por SEI e usuário: dois SEIs no mesmo arquivo funcionam, mas cada um fica mais simples sozinho.
           escolher: (modo) =>
-            escolherArquivoSync(modo, `favoritos-seipro-${ctx.login.toLowerCase()}-${ctx.host}.json`, "Monitorados do SEI Pro"),
+            escolherArquivoSync(modo, `favoritos-seipro-${ctx.login.toLowerCase()}-${ctx.host}.json`, "Monitorados do SEIRIO Plus"),
         })
       : null,
   });

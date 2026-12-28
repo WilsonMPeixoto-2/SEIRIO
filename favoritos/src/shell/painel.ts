@@ -72,7 +72,7 @@ export async function montarShell(raiz: HTMLElement, d: DepsShell): Promise<{ mo
             rotulo: "Monitorados",
             icone: "alvo",
             caminho: "html/favoritos.html#modo=lateral",
-            titulo: "Monitorados do SEI Pro",
+            titulo: "Monitorados do SEIRIO Plus",
             contador: {
               chave: CHAVE_CONTADOR,
               dica: (n: number) => `${n} ${n === 1 ? "monitorado pede" : "monitorados pedem"} atenção (lembrete ou novidade)`,
@@ -98,7 +98,7 @@ export async function montarShell(raiz: HTMLElement, d: DepsShell): Promise<{ mo
             rotulo: "Projetos",
             icone: "gantt",
             caminho: "html/projetos.html#modo=lateral",
-            titulo: "Projetos do SEI Pro",
+            titulo: "Projetos do SEIRIO Plus",
             contador: {
               chave: CHAVE_CONTADOR_PROJETOS,
               dica: (n: number) => `${n} ${n === 1 ? "etapa atrasada" : "etapas atrasadas"} nos projetos da unidade`,
@@ -130,7 +130,7 @@ export async function montarShell(raiz: HTMLElement, d: DepsShell): Promise<{ mo
             rotulo: "Agente de IA",
             icone: "brilho",
             caminho: "html/agente.html",
-            titulo: "Agente de IA do SEI Pro",
+            titulo: "Agente de IA do SEIRIO Plus",
           } satisfies DefAba,
         ]
       : []),

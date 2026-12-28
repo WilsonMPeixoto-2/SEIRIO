@@ -16,7 +16,7 @@ export function montarMigracao(d: DepsMigracao): HTMLElement {
     h(
       "p",
       {},
-      `Encontramos ${d.quantidade} monitorados da versão anterior do SEI Pro neste navegador (por exemplo: ${d.amostra.join(", ")}).`,
+      `Encontramos ${d.quantidade} monitorados da versão legada da extensão neste navegador (por exemplo: ${d.amostra.join(", ")}).`,
     ),
     h(
       "p",

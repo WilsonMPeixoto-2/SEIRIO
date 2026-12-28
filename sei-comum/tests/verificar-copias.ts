@@ -137,7 +137,7 @@ export async function verificarBancoECopias(): Promise<void> {
   checar(
     "o bloqueio rejeita com o que fazer",
     bloqueio ===
-      "rejeitou:O banco de cópias deste navegador está ocupado por outra janela do SEI Pro. Feche as outras abas do SEI e tente de novo.",
+      "rejeitou:O banco de cópias deste navegador está ocupado por outra janela do SEIRIO Plus. Feche as outras abas do SEI e tente de novo.",
     bloqueio,
   );
   await tique(30);

@@ -61,14 +61,14 @@ export const LIMITE_ARQUIVO_PROJETO = 5 * 1024 * 1024;
 export const TIPO_ARQUIVO_PROJETO = "application/json";
 
 const PARA_ENVIAR = "Peça a quem enviou um arquivo gerado em “Enviar projeto por arquivo…” (o nome termina em .seipro-projeto.json).";
-export const MENSAGEM_NAO_E_PROJETO = `Este arquivo não é um projeto enviado pelo SEI Pro. ${PARA_ENVIAR}`;
-export const MENSAGEM_GRANDE = `O arquivo passa de 5 MB e não é um projeto enviado pelo SEI Pro. ${PARA_ENVIAR}`;
+export const MENSAGEM_NAO_E_PROJETO = `Este arquivo não é um projeto enviado pelo SEIRIO Plus. ${PARA_ENVIAR}`;
+export const MENSAGEM_GRANDE = `O arquivo passa de 5 MB e não é um projeto enviado pelo SEIRIO Plus. ${PARA_ENVIAR}`;
 export const MENSAGEM_COPIA_DE_TUDO =
   "Este arquivo é a cópia de todos os projetos, não um projeto enviado. Para trazê-la, use “Importar de um arquivo…” em Sincronização.";
 /** A memória do sigilo ilegível no envio (a genérica do `ErroMemoriaSigilo` fala em "nada foi gravado"). */
 export const MENSAGEM_MEMORIA_ENVIO =
   "Não foi possível ler a lista de processos sigilosos deste computador. Nenhum arquivo foi gerado; tente de novo.";
-export const MENSAGEM_MAIS_NOVO = "Este projeto foi enviado de uma versão mais nova do SEI Pro. Atualize a extensão e tente de novo.";
+export const MENSAGEM_MAIS_NOVO = "Este projeto foi enviado de uma versão mais nova do SEIRIO Plus. Atualize a extensão e tente de novo.";
 export const MENSAGEM_TORTO =
   "O arquivo tem itens inválidos (talvez tenha sido editado); nada foi recebido. Peça a quem enviou um arquivo novo.";
 

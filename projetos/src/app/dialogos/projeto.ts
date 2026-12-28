@@ -113,7 +113,7 @@ export function abrirDialogoProjeto(c: ContextoDialogoProjeto): { fechar(): void
       "unidade",
       visAtual === "unidade",
       `Toda a unidade (${c.sigla})`,
-      `Quem usa o SEI Pro na ${c.sigla} vê e edita. Fica no Texto Padrão da unidade.`,
+      `Quem usa o SEIRIO Plus na ${c.sigla} vê e edita. Fica no Texto Padrão da unidade.`,
     ),
     cartao("eu", visAtual === "eu", "Só eu", "Aparece só para você, nesta unidade. Dá para mudar depois."),
   );

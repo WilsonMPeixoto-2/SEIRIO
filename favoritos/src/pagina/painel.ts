@@ -36,7 +36,7 @@ export function montarPainel(doc: Document, o: OpcoesPainel): PainelMontado | nu
     ...o,
     id: ID_PAINEL,
     titulo: "Monitorados",
-    tituloIframe: "Monitorados do SEI Pro",
+    tituloIframe: "Monitorados do SEIRIO Plus",
     prefixo: "spro-fav",
     rotulos: { mostrar: "Mostrar monitorados", recolher: "Recolher monitorados" },
     icone: () => {

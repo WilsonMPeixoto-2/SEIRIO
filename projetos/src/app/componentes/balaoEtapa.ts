@@ -72,7 +72,7 @@ function linhaDoDocumento(e: Etapa, a: AcoesBalao): HTMLElement | null {
       icone("cadeado", 15),
       h(
         "span",
-        { title: "O número deste documento não está neste computador: o SEI Pro não o envia aos colegas." },
+        { title: "O número deste documento não está neste computador: o SEIRIO Plus não o envia aos colegas." },
         "Documento de processo sigiloso",
       ),
     );
@@ -96,7 +96,7 @@ function linhaDoProcesso(e: Etapa, d: DadosBalao, a: AcoesBalao): HTMLElement | 
   if (vinculoSemNumero(v))
     return linha(
       icone("cadeado", 15),
-      h("span", { title: "O número deste processo não está neste computador: o SEI Pro não o envia aos colegas." }, "Processo sigiloso"),
+      h("span", { title: "O número deste processo não está neste computador: o SEIRIO Plus não o envia aos colegas." }, "Processo sigiloso"),
     );
   if (!v?.protocolo) return null;
   const processo = v;
