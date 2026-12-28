@@ -18,3 +18,6 @@ Node 24.24.0; instalações npm com lockfiles preservados. Testes sem acesso a d
 - Gate restante: CI oficial (inclui teste novo de interface com caixa parcial e mudança de unidade após aprovação) (28 módulos, montagem e Chromium), não substituído pelas verificações locais. Teste real com API Gemini/serviço configurado e homologação institucional separados. Usar somente dados sintéticos no teste externo do modelo. A aprovação de operações reais depende do usuário.
 
 Não alterar versão, permissões ou créditos durante esta fase. Só promover depois de validação, decisão de release e homologação adequada.
+
+## Retomada do CI (09h BRT)
+- CI 52288727778 (head 3184388): compilou os módulos, mas bloqueou a montagem na divergência esperada do hash do IIFE legado descartado do núcleo. Compilação independente com o lockfile reproduziu tanto o hash da base `965d7db4e87a443cc52d07988721fdcb3080f6a026725a38ede0bb71e2c6a90f` quanto o novo `00bcd88f676a49d010537404d9668fd71358fa076f38e33d19772bd01f8d3e13` do CI. Atualizado apenas o hash fixado e a justificativa, mantendo a exclusão, a integridade da base, o teste de ausência do IIFE e todos os demais gates. Tipos do núcleo e 634 verificações reexecutados sem falhas. CI completo ainda necessário.
