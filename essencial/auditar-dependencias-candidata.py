@@ -25,6 +25,8 @@ VENDOR_FILES = {
     "moment": ("moment-*.min.js", r"moment-([\d.]+)\.min\.js"),
     "papaparse": ("papaparse-*.min.js", r"papaparse-([\d.]+)\.min\.js"),
     "tablesorter": ("jquery.tablesorter-*.min.js", r"tablesorter-([\d.]+)\.min\.js"),
+    "chart.js": ("chart-*.umd.min.js", r"chart-([\d.]+)\.umd\.min\.js"),
+    "dropzone": ("dropzone-*.min.js", r"dropzone-([\d.]+)\.min\.js"),
 }
 
 def vendor_versions():
