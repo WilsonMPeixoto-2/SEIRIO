@@ -20,3 +20,10 @@
 - jquery-qrcode 0.18.0 é a última versão oficial do autor original; homônimo npm 1.0.0 é outro projeto. jmespath 0.16.0 e jszip-utils 0.1.0 correspondem às distribuições oficiais consultadas.
 - Font Awesome Free 5.15.4 permanece por contrato de fontes/ícones; a versão 7 exige migração visual e de classes. Filerobot 4.2.0 não deve ser substituído automaticamente por beta 5.
 - Chosen custom 1.8.2-hanoii, CKEditor integrado, jKanban, CryptoJS, Frappe Gantt, moment-duration-format, geocoder e jschardet requerem identificação exata da variante distribuída, análise de pontos de uso e provas de compatibilidade antes de substituir bytes. A comparação com tarballs oficiais não identifica estas variantes por igualdade byte a byte; não certificar como atualizadas nem trocá-las em bloco. Não houve mudanças de dados ou permissões neste lote.
+
+## Sincronização e distribuição
+
+- [PR #75](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/75), [#76](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/76), [#77](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/77) e [#78](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/78) registram as quatro linhas documentais. O estado atual de cada PR é verificável nos links.
+- Portal: commit 38f01d57f794858ea6c4c6b5be6035fc3469ae3f, [deploy Vercel](https://vercel.com/wilson-m-peixotos-projects/sei-rio-extensoes/DdwA31v8LHcBGsLMvcsDEPxMfATB) READY em produção. Em 28/12 às 02h50 BRT, as duas rotas responderam HTTP 200, HTML idêntico ao GitHub byte a byte e 6/6 cabeçalhos de segurança em cada rota.
+- Log de regressões da release: 45 + 21 testes Python/Chromium aprovados, além das suítes dos 28 módulos executadas pelo pipeline.
+- Comparação dos instaladores 1.5.11 e 1.5.12: permissions, host_permissions, optional_permissions, optional_host_permissions, content_scripts e web_accessible_resources são idênticos. Login 1.3.3 mantém o SHA-256 5df0322ce762948f817289399706529fa77a586fe7ca893df9bb925ced030d9d e login.js/login.css são idênticos aos arquivos do novo Plus.
