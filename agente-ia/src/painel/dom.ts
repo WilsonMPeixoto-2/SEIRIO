@@ -193,6 +193,28 @@ const ICONES: Record<string, Forma[]> = {
   ],
   seta: [["path", { d: "m6 9 6 6 6-6" }]],
   balao: [["path", { d: "M20.5 11.8c0 4-3.8 7.2-8.5 7.2-1 0-1.9-.1-2.8-.4L4 20.5l1.4-4.1A6.8 6.8 0 0 1 3.5 11.8C3.5 7.9 7.3 4.7 12 4.7s8.5 3.2 8.5 7.1z" }]],
+  sol: [
+    ["circle", { cx: "12", cy: "12", r: "4" }],
+    ["path", { d: "M12 2.5v2.2" }],
+    ["path", { d: "M12 19.3v2.2" }],
+    ["path", { d: "m4.9 4.9 1.6 1.6" }],
+    ["path", { d: "m17.5 17.5 1.6 1.6" }],
+    ["path", { d: "M2.5 12h2.2" }],
+    ["path", { d: "M19.3 12h2.2" }],
+    ["path", { d: "m4.9 19.1 1.6-1.6" }],
+    ["path", { d: "m17.5 6.5 1.6-1.6" }],
+  ],
+  lua: [["path", { d: "M20.4 14.8A8.5 8.5 0 1 1 9.2 3.6a6.8 6.8 0 0 0 11.2 11.2z" }]],
+  contraste: [
+    ["circle", { cx: "12", cy: "12", r: "9" }],
+    ["path", { d: "M12 3a9 9 0 0 0 0 18z", fill: "currentColor", stroke: "none" }],
+  ],
+  livro: [
+    ["path", { d: "M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v16.5H7a2.5 2.5 0 0 0-2.5 2.5z" }],
+    ["path", { d: "M4.5 19.5A2.5 2.5 0 0 1 7 17h12.5" }],
+    ["path", { d: "M9 8h6.5" }],
+    ["path", { d: "M9 11.5h4.5" }],
+  ],
 };
 
 export function icone(nome: keyof typeof ICONES, tamanho = 18): SVGSVGElement {

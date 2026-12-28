@@ -34,6 +34,7 @@ import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
 import { CHAVE_CONFIG, configPadrao } from "./config";
+import type { TemaPainel } from "./tema";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -130,6 +131,10 @@ export interface Config {
   memoria: boolean;
   /** Modelo das tarefas auxiliares (vazio = o mesmo da conversa). */
   modeloAuxiliar: string;
+  /** Preferência de aparência do painel ("auto" acompanha o SEI/navegador). */
+  tema: TemaPainel;
+  /** IDs dos modelos prontos da rotina que o usuário optou por ocultar. */
+  modelosOcultos: string[];
 }
 
 type Item =
@@ -2175,6 +2180,8 @@ class App {
         cache: usarCache.checked,
         memoria: usarMemoria.checked,
         modeloAuxiliar: aux,
+        tema: this.config.tema,
+        modelosOcultos: this.config.modelosOcultos,
       };
       try {
         await this.aplicarConfig(soServico
