@@ -27,7 +27,7 @@ A branch `publicacao-sei-rio` versiona os arquivos estáticos publicados no proj
 Seguir obrigatoriamente a [política de sincronização documental](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md), atualizar o catálogo de releases e verificar as quatro branches e a produção no mesmo ciclo de entrega.
 
 1. Confirme a release, os ZIPs e os arquivos `SHA256SUMS.txt` no GitHub antes de trocar os downloads.
-2. Atualize `site/index.html`, `site/privacidade.html` (quando permissões ou versões mudarem) e `site/README.md`, mantendo os hashes SHA-256 e links das tags exatas. Exiba junto a cada botão de download a data de lançamento da respectiva release (`published_at` do catálogo em horário de Brasília), com `<time datetime="AAAA-MM-DD">DD/MM/AAAA</time>`.
+2. Atualize `site/index.html`, `site/privacidade.html` (quando permissões ou versões mudarem) e `site/README.md`, mantendo os hashes SHA-256 e links das tags exatas. Exiba junto a cada botão de download a data de lançamento da respectiva release (`published_at` do catálogo em horário de Brasília), com o marcador semântico `<p class="subline release-date" data-product="plus">Publicado em <time datetime="AAAA-MM-DD">DD/MM/AAAA</time></p>` (use `data-product="login"` na edição Login).
 3. Versione na branch `publicacao-sei-rio`, publique o deploy de produção na Vercel (`index.html`, `privacidade.html`, `vercel.json`) e confirme HTTP 200, cabeçalhos de segurança e SHA-256 idêntico ao commit. Registre o commit e o deploy em [docs/continuity/README.md](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/README.md#publicação-e-verificação).
 
 ## Créditos e licença das extensões
