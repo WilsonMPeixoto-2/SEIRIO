@@ -334,7 +334,7 @@ export function secaoRotinas(o: OpcoesRotinas): { elemento: HTMLElement; redesen
       h(
         "span",
         {},
-        "A rotina roda no SEU navegador, com a SUA sessão do SEI, e só com o agente aberto — não há servidor do SEI Pro agindo de madrugada. No Chrome, o navegador avisa na hora marcada mesmo com o painel fechado; no Firefox, ela roda quando a barra lateral do agente está aberta.",
+        "A rotina roda no SEU navegador, com a SUA sessão do SEI, e só com o agente aberto — não há servidor do SEIRIO Plus agindo de madrugada. No Chrome, o navegador avisa na hora marcada mesmo com o painel fechado; no Firefox, ela roda quando a barra lateral do agente está aberta.",
       ),
     ),
   );

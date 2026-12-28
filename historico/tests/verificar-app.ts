@@ -495,8 +495,8 @@ export async function verificarApp(): Promise<void> {
   checar("pausado, o menu oferece 'Retomar o registro'", itemDoMenu(p.raiz, MENU, "Retomar o registro"));
   await tique(60);
   checar("retomar pelo menu", (await lerPreferencias(p.area)).registrar === true);
-  itemDoMenu(p.raiz, MENU, "Opções do SEI Pro");
-  checar("'Opções do SEI Pro' abre as opcoes", p.t.opcoes === 1);
+  itemDoMenu(p.raiz, MENU, "Opções do SEIRIO Plus");
+  checar("'Opções do SEIRIO Plus' abre as opcoes", p.t.opcoes === 1);
   itemDoMenu(p.raiz, MENU, "Exportar CSV");
   checar(
     "menu 'Exportar CSV' baixa o filtrado inteiro",
@@ -662,7 +662,7 @@ export async function verificarApp(): Promise<void> {
   const ds = await montar({ historicoLigado: async () => false });
   await ds.app.iniciar();
   const tDs = ds.raiz.querySelector(".spro-lista-corpo")?.textContent ?? "";
-  checar("explica que esta desligado", tDs.includes("O histórico está desligado nas opções do SEI Pro."), tDs);
+  checar("explica que esta desligado", tDs.includes("O histórico está desligado nas opções do SEIRIO Plus."), tDs);
   checar("sem lista", ids(ds.raiz) === "" && !ds.raiz.querySelector("ul.spro-lista"));
   checar("sem busca nem seletores", !!ds.raiz.querySelector<HTMLElement>(".spro-lista-ferramentas")?.hidden);
   botao(ds.raiz, "Abrir opções")!.click();
@@ -684,7 +684,7 @@ export async function verificarApp(): Promise<void> {
   );
   await dl0.app.iniciar();
   checar("escopo vazio ('|'): o menu nao oferece 'Apagar histórico…'", !itemDoMenu(dl0.raiz, MENU, "Apagar histórico…"));
-  checar("so 'Opções do SEI Pro'", itemDoMenu(dl0.raiz, MENU, "Opções do SEI Pro") && dl0.t.opcoes === 1);
+  checar("so 'Opções do SEIRIO Plus'", itemDoMenu(dl0.raiz, MENU, "Opções do SEIRIO Plus") && dl0.t.opcoes === 1);
   // Defesa: mesmo chamado por fora do menu, nada é gravado nem dito "apagado".
   const avisosDl0 = await avisosDoConsole(async () => {
     await (dl0.app as unknown as { apagar(p: string): Promise<void> }).apagar("tudo");

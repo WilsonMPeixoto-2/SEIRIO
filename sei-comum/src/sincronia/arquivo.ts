@@ -39,7 +39,7 @@ export interface MensagensArquivo {
 }
 
 export const MENSAGENS_ARQUIVO: MensagensArquivo = {
-  maisNovo: "O arquivo foi gravado por uma versão mais nova do SEI Pro. Atualize a extensão neste computador; o arquivo não foi alterado.",
+  maisNovo: "O arquivo foi gravado por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador; o arquivo não foi alterado.",
   regravado: "O arquivo estava ilegível e foi regravado a partir deste computador.",
   outros: (n) =>
     `O arquivo também tem dados de ${n === 1 ? "outro usuário ou outro SEI" : `${n} outros usuários ou SEIs`}, que foram mantidos.`,

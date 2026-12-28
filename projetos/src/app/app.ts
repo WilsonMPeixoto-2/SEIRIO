@@ -966,8 +966,8 @@ export class AppProjetos {
   private textoQuemVe(nome: string, destino: Vis): string {
     const sigla = this.sigla();
     return destino === "unidade"
-      ? `“${nome}” vai ficar visível para toda a unidade (${sigla}): quem usa o SEI Pro nela vê e edita.`
-      : `“${nome}” vai sair de “${rotuloDaVis("unidade")}” e ficar só para você, nesta unidade: quem usa o SEI Pro na ${sigla} deixa de ver.`;
+      ? `“${nome}” vai ficar visível para toda a unidade (${sigla}): quem usa o SEIRIO Plus nela vê e edita.`
+      : `“${nome}” vai sair de “${rotuloDaVis("unidade")}” e ficar só para você, nesta unidade: quem usa o SEIRIO Plus na ${sigla} deixa de ver.`;
   }
 
   /**

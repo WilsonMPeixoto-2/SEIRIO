@@ -92,7 +92,7 @@ export function abrirImportarAtividades(c: ContextoImportar): { fechar(): void }
   const cartoes = h(
     "div",
     { class: "prj-opcoes", role: "radiogroup", "aria-label": "Importar para" },
-    cartao("unidade", true, `Toda a unidade (${c.sigla})`, `Quem usa o SEI Pro na ${c.sigla} vê e edita.`),
+    cartao("unidade", true, `Toda a unidade (${c.sigla})`, `Quem usa o SEIRIO Plus na ${c.sigla} vê e edita.`),
     cartao("eu", false, "Só eu", "Aparece só para você, nesta unidade."),
   );
   const destino = (): Vis => (cartoes.querySelector<HTMLInputElement>("input[value='eu']")?.checked ? "eu" : "unidade");

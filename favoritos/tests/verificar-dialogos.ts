@@ -150,7 +150,7 @@ export async function verificarDialogos(): Promise<void> {
     listarDocumentos: async (buscar: boolean) => {
       pedidos.push(buscar);
       if (!buscar)
-        throw Object.assign(new Error("Para listar os documentos, o SEI Pro precisa abrir a árvore deste processo."), {
+        throw Object.assign(new Error("Para listar os documentos, o SEIRIO Plus precisa abrir a árvore deste processo."), {
           codigo: "PRECISA_BUSCAR",
         });
       return docsFalsos;

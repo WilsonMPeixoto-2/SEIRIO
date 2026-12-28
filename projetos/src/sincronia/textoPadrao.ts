@@ -60,7 +60,7 @@ export const MENSAGEM_SO_LEITURA_UNIDADE =
 
 /** A desistência depois das releituras: o motor tenta de novo sozinho (o app mostra como "pendente"). */
 export const MENSAGEM_MUDOU =
-  "O texto mudou enquanto era gravado (um colega sincronizando ao mesmo tempo). O SEI Pro tenta de novo em instantes.";
+  "O texto mudou enquanto era gravado (um colega sincronizando ao mesmo tempo). O SEIRIO Plus tenta de novo em instantes.";
 
 /** `[_SEIPRO_PRJ_UNIDADE]` ou `[_SEIPRO_PRJ_<login>]` (login longo encurtado como nos Favoritos). */
 export function nomeDoTexto(vis: Vis, login: string): string {
@@ -286,7 +286,7 @@ export function adaptadorProjetos(d: DepsAdaptador): AdaptadorTexto<EnvelopeProj
     },
     mensagens: {
       maisNovo:
-        "Os projetos no SEI foram gravados por uma versão mais nova do SEI Pro. Atualize a extensão neste computador; o texto não foi alterado.",
+        "Os projetos no SEI foram gravados por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador; o texto não foi alterado.",
       grandeDemais: (kb, tetoKb) =>
         unidade
           ? `Os projetos da unidade passaram do limite do Texto Padrão (${kb} KB de ${tetoKb} KB) e não foram gravados. Exclua projetos que não usa mais (os arquivados também ocupam espaço) ou leve alguns para “Só eu”.`

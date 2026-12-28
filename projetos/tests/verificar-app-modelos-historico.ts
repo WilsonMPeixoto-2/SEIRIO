@@ -139,7 +139,7 @@ async function provarModelos(): Promise<void> {
   const embutido = linhas[0]!;
   checar(
     "embutido: so Criar projeto (nao renomeia nem exclui)",
-    embutido.querySelectorAll("button").length === 1 && /exemplo do SEI Pro/.test(texto(embutido)),
+    embutido.querySelectorAll("button").length === 1 && /exemplo do SEIRIO Plus/.test(texto(embutido)),
   );
   checar("embutido: quantas etapas em quantas fases", /9 etapas em 3 fases/.test(texto(embutido)), texto(embutido));
   const meu = linha("m1");

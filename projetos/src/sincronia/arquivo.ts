@@ -368,7 +368,7 @@ export function controleArquivo(area: Area, d: Dono, carimbo: () => Carimbo): Co
     dono: d,
     chaveStatus: chaveStatusArquivo(d),
     handles: handlesNoIndexedDB(BANCO),
-    escolher: (modo) => escolherArquivoSync(modo, nomeDoArquivo(d), "Projetos do SEI Pro"),
+    escolher: (modo) => escolherArquivoSync(modo, nomeDoArquivo(d), "Projetos do SEIRIO Plus"),
     adaptador: adaptadorArquivoProjetos(area, d, carimbo),
   });
 }

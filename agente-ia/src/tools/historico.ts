@@ -47,7 +47,7 @@ const LIMITE_MAX = 200;
 export const TOOL_HISTORICO: DefTool = definirTool({
   nome: "historico_listar",
   descricao:
-    "Lista processos visitados recentemente no SEI Pro (número, tipo, especificação, última visita, contagem e unidade). Somente leitura; omite sigilosos.",
+    "Lista processos visitados recentemente no SEIRIO Plus (número, tipo, especificação, última visita, contagem e unidade). Somente leitura; omite sigilosos.",
   parametros: s.objeto({
     "busca?": s.texto({ descricao: "Texto livre para filtrar." }),
     "periodo?": s.texto({ enum: ["hoje", "ontem", "7dias", "30dias", "todos"] }),
@@ -65,7 +65,7 @@ export const TOOL_HISTORICO: DefTool = definirTool({
         total: 0,
         itens: [],
         desligado: true,
-        mensagem: "O hist\u00F3rico de processos est\u00E1 desligado nas op\u00E7\u00F5es do SEI Pro.",
+        mensagem: "O hist\u00F3rico de processos est\u00E1 desligado nas op\u00E7\u00F5es do SEIRIO Plus.",
       };
     const e = await ctx.sei<{ host: string; login: string }>("favoritos.escopo");
     const todas = await new RepositorioHistorico(fonteArea(), chaveEscopo(e.host, e.login)).listar();

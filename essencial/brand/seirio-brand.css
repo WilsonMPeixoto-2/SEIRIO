@@ -1,0 +1,57 @@
+/* Identidade municipal SEIRIO Plus — marca do portal público.
+ * Apenas cabeçalhos próprios da extensão. Não estiliza o SEI institucional,
+ * documentos, componentes semânticos nem as preferências de tema do usuário.
+ */
+:root {
+  --sr-brand-bg: #0b1220;
+  --sr-brand-panel: #121f32;
+  --sr-brand-panel2: #17283d;
+  --sr-brand-line: #546f8c;
+  --sr-brand-text: #f3f8ff;
+  --sr-brand-muted: #c5d4e4;
+  --sr-brand-cyan: #45d6ef;
+  --sr-brand-on-cyan: #06212d;
+}
+body.SEIPro > header.topo,
+.fpdf-cabecalho,
+#app > header.topo {
+  background: var(--sr-brand-bg);
+  color: var(--sr-brand-text);
+  border-bottom: 1px solid var(--sr-brand-line);
+}
+body.SEIPro > header.topo { padding-bottom: 16px; }
+body.SEIPro > header.topo h1,
+.fpdf-cabecalho h1,
+.fpdf-cabecalho .fpdf-titulo__base,
+.fpdf-cabecalho .fpdf-titulo__ferramenta,
+#app > header.topo .marca strong { color: var(--sr-brand-text); }
+body.SEIPro > header.topo .name-space,
+.fpdf-cabecalho .fpdf-titulo__marca,
+#app > header.topo .marca span { color: var(--sr-brand-cyan); }
+body.SEIPro > header.topo .sep,
+.fpdf-cabecalho .fpdf-titulo__sep { color: var(--sr-brand-muted); }
+#app > header.topo .custo {
+  background: var(--sr-brand-panel2);
+  color: var(--sr-brand-text);
+}
+#app > header.topo button.icone,
+#app > header.topo button.plana { color: var(--sr-brand-muted); }
+#app > header.topo button.icone:hover:not(:disabled),
+#app > header.topo button.plana:hover:not(:disabled) {
+  background: var(--sr-brand-panel2);
+  color: var(--sr-brand-text);
+}
+#app > header.topo button.primario,
+#app > header.topo button.primario:hover:not(:disabled) {
+  background: var(--sr-brand-cyan);
+  color: var(--sr-brand-on-cyan);
+}
+#app > header.topo button.primario:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--sr-brand-line);
+}
+body.SEIPro > header.topo :focus-visible,
+.fpdf-cabecalho :focus-visible,
+#app > header.topo :focus-visible {
+  outline: 2px solid var(--sr-brand-cyan);
+  outline-offset: 2px;
+}

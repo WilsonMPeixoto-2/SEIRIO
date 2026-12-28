@@ -340,7 +340,7 @@ export function abrirDialogoDemanda(c: ContextoDialogo, o: { demanda?: DemandaNa
         vis0 === "unidade",
         edicao,
         `Toda a unidade${sigla ? ` (${sigla})` : ""}`,
-        "Quem usa o SEI Pro na unidade vê e edita.",
+        "Quem usa o SEIRIO Plus na unidade vê e edita.",
       ),
       cartao("eu", vis0 === "eu", edicao, "Só eu", "Aparece só para você, nesta unidade."),
     );

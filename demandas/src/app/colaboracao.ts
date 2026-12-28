@@ -88,10 +88,10 @@ export interface DepsColaboracao {
 const LIMITE_COPIA = 50 * 1024 * 1024;
 const ESPERA_COPIA_MS = 2000;
 
-export const MENSAGEM_COPIA_GRANDE = "O arquivo passa de 50 MB: não é uma cópia das demandas do SEI Pro.";
+export const MENSAGEM_COPIA_GRANDE = "O arquivo passa de 50 MB: não é uma cópia das demandas do SEIRIO Plus.";
 export const MENSAGEM_NAO_E_JSON = "O arquivo não é um JSON válido.";
 export const MENSAGEM_COPIA_MAIS_NOVA =
-  "Este arquivo foi gravado por uma versão mais nova do SEI Pro. Atualize a extensão neste computador e importe de novo.";
+  "Este arquivo foi gravado por uma versão mais nova do SEIRIO Plus. Atualize a extensão neste computador e importe de novo.";
 export const MENSAGEM_ARQUIVO_GRANDE = "O arquivo ficou grande; exporte um arquivo morto e remova as arquivadas antigas.";
 export const MENSAGEM_SELETOR =
   "O navegador não deixa escolher um arquivo aqui dentro do painel. Use “Exportar arquivo (backup)” e “Importar arquivo…”.";
@@ -475,7 +475,7 @@ export class Colaboracao {
         h(
           "p",
           {},
-          `As demandas ficam neste navegador e, para “Toda a unidade”, também em três Textos Padrão do SEI (demandas, arquivadas e histórico) que todos da ${this.sigla} com SEI Pro leem e gravam. “Só eu” fica neste navegador, e só vai ao SEI se você ligar.`,
+          `As demandas ficam neste navegador e, para “Toda a unidade”, também em três Textos Padrão do SEI (demandas, arquivadas e histórico) que todos da ${this.sigla} com SEIRIO Plus leem e gravam. “Só eu” fica neste navegador, e só vai ao SEI se você ligar.`,
         ),
         h("h3", {}, "Quantas cabem"),
         h(

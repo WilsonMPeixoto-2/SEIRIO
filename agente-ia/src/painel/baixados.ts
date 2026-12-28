@@ -86,7 +86,7 @@ export interface OpcoesSalvar {
  */
 export async function salvarNoDisco(a: { destino: string; bytes: Uint8Array; tipo: string }, o: OpcoesSalvar = {}): Promise<{ id: number; caminho: string; tamanho: number; tipo: string }> {
   if (!(await (o.permitido ?? pedirPermissaoDeDownloads)())) {
-    throw new Error('O navegador não deu ao SEI Pro a permissão de downloads, então nada foi baixado. Abra a configuração do agente, em "O que o agente pode" > Privacidade, clique em "Permitir downloads" e tente de novo.');
+    throw new Error('O navegador não deu ao SEIRIO Plus a permissão de downloads, então nada foi baixado. Abra a configuração do agente, em "O que o agente pode" > Privacidade, clique em "Permitir downloads" e tente de novo.');
   }
   const api = o.api ?? apiPadrao();
   if (!api) throw new Error("A permissão de downloads foi dada, mas o painel ainda não a enxerga. Feche e abra o painel do agente e tente de novo.");
@@ -153,7 +153,7 @@ export async function apagarBaixados(
   if (!lista.length) return { apagados: 0, ausentes: 0 };
   // Sem o chrome.downloads não há como apagar; esvaziar o registro seria
   // esquecer arquivos que continuam no disco.
-  if (!acesso) throw new Error('Sem a permissão de downloads o SEI Pro não consegue apagar os arquivos. Clique em "Permitir downloads" e tente de novo.');
+  if (!acesso) throw new Error('Sem a permissão de downloads o SEIRIO Plus não consegue apagar os arquivos. Clique em "Permitir downloads" e tente de novo.');
   api = acesso;
   let apagados = 0;
   let ausentes = 0;

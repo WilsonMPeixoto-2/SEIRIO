@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.24', '1.5.12 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.25', '1.5.13 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -164,6 +164,38 @@ class TestAssembly(unittest.TestCase):
         for name in ('login.js','login.css','editor.js','editor.css','tree.js','tree.css','ai.css'):
             self.assertTrue(asset(name).exists(),name)
     @unittest.skipUnless(ATUALIZADO, 'Overlays versionados no modo atualizado')
+    @unittest.skipUnless(ATUALIZADO, 'Identidade municipal do Plus')
+    def test_branding_preserves_assets_and_upstream_contract(self):
+        from branding_municipal import BRAND_PNG_SHA
+        import hashlib, struct
+        m = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
+        for tamanho in (16, 32, 48, 128):
+            caminho = m['icons'][str(tamanho)]
+            png = (ROOT / caminho).read_bytes()
+            self.assertEqual(hashlib.sha256(png).hexdigest(), BRAND_PNG_SHA[tamanho], caminho)
+            self.assertEqual(struct.unpack('>II', png[16:24]), (tamanho, tamanho))
+        for caminho in (ROOT / 'html').glob('*.html'):
+            html = caminho.read_text(encoding='utf-8')
+            self.assertNotRegex(html, r'<title>[^<]*SEI Pro[^<]*</title>', caminho.name)
+        for nome in ('options', 'agente', 'fluxos', 'ferramentas-pdf'):
+            html = (ROOT / 'html' / f'{nome}.html').read_text(encoding='utf-8')
+            self.assertIn('SEIRIO Plus', html, nome)
+            self.assertIn('../css/seirio-brand.css', html, nome)
+        css = (ROOT / 'css/seirio-brand.css').read_text(encoding='utf-8')
+        for token in ('#0b1220', '#121f32', '#17283d', '#546f8c', '#f3f8ff', '#c5d4e4', '#45d6ef', '#06212d'):
+            self.assertIn(token, css)
+        legado = (ROOT / 'js/sei-functions-pro.js').read_text(encoding='utf-8')
+        self.assertIn("NAMESPACE_SPRO == 'SEI Pro Lab' || NAMESPACE_SPRO == 'SEIRIO Plus'", legado)
+        self.assertIn('IDS_LOJA_SEIPRO', legado)
+        self.assertIn('"label": "SEIRIO Plus"', legado)
+        self.assertNotIn('"label": "SEI Pro Lab"', legado)
+        credito = (ROOT / 'FONTE-E-LICENCA.txt').read_text(encoding='utf-8')
+        self.assertIn('SEI Pro Lab (criado por Pedro Soares e colaboradores)', credito)
+        self.assertIn('https://github.com/SEI-Pro/sei-pro', credito)
+        self.assertIn('AGPL-3.0', credito)
+        self.assertEqual((ROOT / 'essencial/login.js').read_bytes(),
+                         (pathlib.Path(__file__).parent / 'overlay/login.js').read_bytes())
+
     def test_overlays_use_versioned_files_without_legacy_zip(self):
         from assemble import OVERLAY_FILES, install_current_overlays
         source = pathlib.Path(__file__).parent / 'overlay'

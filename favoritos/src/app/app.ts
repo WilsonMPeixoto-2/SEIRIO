@@ -606,7 +606,7 @@ export class AppFavoritos {
       h(
         "p",
         {},
-        "O SEI Pro vai abrir, um de cada vez, os monitorados que estão fora da sua unidade para ver o que mudou (documentos e último andamento). Antes, ele lê a sua caixa inteira e deixa de fora tudo o que está nela: abrir um processo aberto na unidade faria o SEI registrar o recebimento ou marcá-lo como visualizado.",
+        "O SEIRIO Plus vai abrir, um de cada vez, os monitorados que estão fora da sua unidade para ver o que mudou (documentos e último andamento). Antes, ele lê a sua caixa inteira e deixa de fora tudo o que está nela: abrir um processo aberto na unidade faria o SEI registrar o recebimento ou marcá-lo como visualizado.",
       ),
       h("p", { class: "fav-dica" }, "Processos sigilosos ficam de fora. Você pode cancelar a qualquer momento."),
       h(
@@ -959,7 +959,7 @@ export class AppFavoritos {
       h(
         "span",
         {},
-        `Quer ver os monitorados da ${this.sigla} também em outros computadores? O SEI Pro pode guardá-los num Texto Padrão da unidade, sem servidor nenhum.`,
+        `Quer ver os monitorados da ${this.sigla} também em outros computadores? O SEIRIO Plus pode guardá-los num Texto Padrão da unidade, sem servidor nenhum.`,
       ),
       h(
         "button",
@@ -993,13 +993,13 @@ export class AppFavoritos {
       h(
         "p",
         {},
-        `Os monitorados da ${this.sigla} ficam guardados no próprio SEI, num Texto Padrão chamado “${nome}”, e aparecem em qualquer computador em que você usar o SEI Pro. Antes de ligar:`,
+        `Os monitorados da ${this.sigla} ficam guardados no próprio SEI, num Texto Padrão chamado “${nome}”, e aparecem em qualquer computador em que você usar o SEIRIO Plus. Antes de ligar:`,
       ),
       h(
         "ul",
         {},
         h("li", {}, `O texto fica visível para toda a unidade: qualquer pessoa da ${this.sigla} pode abri-lo na lista de Textos Padrão.`),
-        h("li", {}, "Não use esse texto em documentos e não o edite: o SEI Pro o regrava sozinho."),
+        h("li", {}, "Não use esse texto em documentos e não o edite: o SEIRIO Plus o regrava sozinho."),
         h("li", {}, "Processos sigilosos e a lista Pessoal nunca vão para o SEI."),
         h("li", {}, "Para desligar, use “Sincronização…” no menu dos monitorados. Lá você também pode apagar o texto do SEI na hora."),
       ),
@@ -1177,7 +1177,7 @@ export class AppFavoritos {
       await this.mostrarMigracao([bruto], true);
       return;
     }
-    avisar("Este arquivo não é um arquivo de monitorados do SEI Pro.");
+    avisar("Este arquivo não é um arquivo de monitorados do SEIRIO Plus.");
   }
 
   private async oferecerMigracao(forcar: boolean): Promise<void> {

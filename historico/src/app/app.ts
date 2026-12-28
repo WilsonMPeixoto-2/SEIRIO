@@ -337,7 +337,7 @@ export class AppHistorico {
       this.el.lote.hidden = true;
       const abrir = h("button", { type: "button", class: "spro-botao primario", onclick: () => this.d.abrirOpcoes() }, "Abrir opções");
       this.el.corpo.replaceChildren(
-        this.vazio("historico", "O histórico está desligado nas opções do SEI Pro.", abrir, "spro-lista-desligado"),
+        this.vazio("historico", "O histórico está desligado nas opções do SEIRIO Plus.", abrir, "spro-lista-desligado"),
       );
       return;
     }
@@ -648,7 +648,7 @@ export class AppHistorico {
       largura: 248,
       itens: () => {
         const apagar = { rotulo: "Apagar histórico…", icone: "lixeira" as const, perigo: true, fazer: () => this.abrirApagar() };
-        const opcoes = { rotulo: "Opções do SEI Pro", icone: "ajustes" as const, fazer: () => this.d.abrirOpcoes() };
+        const opcoes = { rotulo: "Opções do SEIRIO Plus", icone: "ajustes" as const, fazer: () => this.d.abrirOpcoes() };
         // Desligado, a lista nem é lida: só apagar o que ficou e ir às opções. No painel lateral
         // desligado não há SEI nem login (escopo "|"): não há o que apagar, só as opções.
         if (!this.ligado) return this.d.repo.valido ? [apagar, "-", opcoes] : [opcoes];

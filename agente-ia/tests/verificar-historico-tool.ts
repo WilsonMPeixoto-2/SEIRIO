@@ -148,7 +148,7 @@ export async function verificarHistoricoTool(): Promise<void> {
   const desl = await rodar({});
   checar(
     "devolve desligado, sem itens",
-    desl.desligado === true && desl.total === 0 && desl.itens.length === 0 && desl.mensagem === "O histórico de processos está desligado nas opções do SEI Pro.",
+    desl.desligado === true && desl.total === 0 && desl.itens.length === 0 && desl.mensagem === "O histórico de processos está desligado nas opções do SEIRIO Plus.",
     desl,
   );
   checar("sem ler nada: nem a aba, nem o armazenamento", pedidos.length === 0 && lidas.length === 0, [pedidos, lidas]);

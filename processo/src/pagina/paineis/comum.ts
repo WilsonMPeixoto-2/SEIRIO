@@ -36,7 +36,7 @@ export function copiavel(ctx: ContextoProcesso, texto: string, classe = "", ...e
 export function notaIndisponivel(motivo: "acao" | "consultas", assunto: string): HTMLElement {
   return nota(
     motivo === "consultas"
-      ? `${assunto}: as consultas adicionais estão desativadas nas opções do SEI Pro.`
+      ? `${assunto}: as consultas adicionais estão desativadas nas opções do SEIRIO Plus.`
       : `${assunto} não está disponível: o processo não está aberto na sua unidade.`,
   );
 }

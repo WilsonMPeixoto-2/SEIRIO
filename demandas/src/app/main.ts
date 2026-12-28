@@ -211,7 +211,7 @@ async function iniciarLateral(): Promise<void> {
   // Painel lateral: claro ou escuro conforme o sistema (prefers-color-scheme), sem o `data-tema` do SEI.
   // Como o content script: a opção "Gestor de Demandas" desligada, nada de demandas (nem anúncio às abas).
   if (!(await lerOpcaoDemandas())) {
-    erro("As Demandas estão desligadas nas opções do SEI Pro (Demandas).");
+    erro("As Demandas estão desligadas nas opções do SEIRIO Plus (Demandas).");
     return;
   }
   const area = areaChrome(chrome.storage.local, "local");

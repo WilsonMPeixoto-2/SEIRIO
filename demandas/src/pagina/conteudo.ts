@@ -108,7 +108,7 @@ export function perguntarEntendi(raiz: HTMLElement, sigla: string): { resposta: 
       h(
         "p",
         {},
-        `As demandas de “Toda a unidade” ficam guardadas no próprio SEI, num Texto Padrão da ${sigla}: todos da unidade que usam o SEI Pro veem e editam. O número de processo sigiloso não vai.`,
+        `As demandas de “Toda a unidade” ficam guardadas no próprio SEI, num Texto Padrão da ${sigla}: todos da unidade que usam o SEIRIO Plus veem e editam. O número de processo sigiloso não vai.`,
       ),
       h("p", {}, AVISO_SIGILO),
       h(

@@ -24,13 +24,13 @@ export function avisoDaUnidade(c: { abrirModal: AbrirModal; sigla: string; nomeT
       h(
         "p",
         {},
-        `Os projetos de “Toda a unidade” ficam guardados no próprio SEI, num Texto Padrão da ${c.sigla} chamado “${c.nomeTexto}”. Todos da unidade que usam o SEI Pro veem e editam esses projetos.`,
+        `Os projetos de “Toda a unidade” ficam guardados no próprio SEI, num Texto Padrão da ${c.sigla} chamado “${c.nomeTexto}”. Todos da unidade que usam o SEIRIO Plus veem e editam esses projetos.`,
       ),
       h(
         "ul",
         {},
         h("li", {}, `Qualquer pessoa da ${c.sigla} pode abrir esse texto na lista de Textos Padrão.`),
-        h("li", {}, "Não use esse texto em documentos e não o edite: o SEI Pro o regrava sozinho."),
+        h("li", {}, "Não use esse texto em documentos e não o edite: o SEIRIO Plus o regrava sozinho."),
         h("li", {}, "O número de processo sigiloso nunca vai para o SEI: fica só neste navegador."),
         h("li", {}, "Para um projeto só seu, escolha “Só eu”."),
       ),
@@ -58,13 +58,13 @@ export function pedirConsentimentoPessoal(c: { abrirModal: AbrirModal; sigla: st
       h(
         "p",
         {},
-        `Seus projetos de “Só eu” ficam guardados no próprio SEI, num Texto Padrão chamado “${c.nomeTexto}”, e aparecem em qualquer computador em que você usar o SEI Pro. Antes de ligar:`,
+        `Seus projetos de “Só eu” ficam guardados no próprio SEI, num Texto Padrão chamado “${c.nomeTexto}”, e aparecem em qualquer computador em que você usar o SEIRIO Plus. Antes de ligar:`,
       ),
       h(
         "ul",
         {},
         h("li", {}, `O texto fica visível na lista de Textos Padrão da ${c.sigla}: qualquer pessoa da unidade pode abri-lo.`),
-        h("li", {}, "Não use esse texto em documentos e não o edite: o SEI Pro o regrava sozinho."),
+        h("li", {}, "Não use esse texto em documentos e não o edite: o SEIRIO Plus o regrava sozinho."),
         h("li", {}, "O número de processo sigiloso nunca vai para o SEI."),
         h("li", {}, "Para desligar, use “Sincronização…” no menu. Lá você também pode apagar o texto do SEI na hora."),
       ),

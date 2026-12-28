@@ -6,7 +6,7 @@
 
 import { avisar } from "@comum/ui/aviso";
 
-export const TEXTO_COTA_CHEIA = "O espaço do navegador para o SEI Pro está cheio. Arquive ou exclua projetos antigos.";
+export const TEXTO_COTA_CHEIA = "O espaço do navegador para o SEIRIO Plus está cheio. Arquive ou exclua projetos antigos.";
 
 /** O navegador recusou a gravação por cota: Chrome diz "QUOTA_BYTES quota exceeded"; outros, `QuotaExceededError`. */
 export function cotaCheia(e: unknown): boolean {

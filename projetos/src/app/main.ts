@@ -137,7 +137,7 @@ async function iniciarLateral(): Promise<void> {
   // Painel lateral: claro ou escuro conforme o sistema (prefers-color-scheme), sem o `data-tema` do SEI.
   // Como o content script: a opção antiga "Gerenciar Projetos" desligada, nada de projetos (nem anúncio às abas).
   if (!(await lerOpcaoLegada("gerenciarprojetos"))) {
-    erro("Os projetos estão desligados nas opções do SEI Pro (Gerenciar Projetos).");
+    erro("Os projetos estão desligados nas opções do SEIRIO Plus (Gerenciar Projetos).");
     return;
   }
   const area = areaChrome(chrome.storage.local, "local");

@@ -13,7 +13,7 @@ export const VERSAO_BANCO = 1;
 export type Deposito = "copias" | "arquivos";
 
 export const MENSAGEM_BANCO_BLOQUEADO =
-  "O banco de cópias deste navegador está ocupado por outra janela do SEI Pro. Feche as outras abas do SEI e tente de novo.";
+  "O banco de cópias deste navegador está ocupado por outra janela do SEIRIO Plus. Feche as outras abas do SEI e tente de novo.";
 
 /**
  * Abre o banco do módulo. Outra conexão aberta numa versão antiga BLOQUEIA a abertura (`blocked`): em vez de

@@ -257,7 +257,7 @@ export function montarEditor(d: DepsEditor): HTMLElement {
       // O aviso do efeito colateral é do app, e não da mensagem que veio da aba.
       const texto =
         codigo === "PRECISA_BUSCAR"
-          ? "Para listar os documentos, o SEI Pro precisa abrir a árvore deste processo. Se ele estiver aberto na sua unidade, o SEI pode registrar o andamento “Processo recebido” em seu nome, ou marcá-lo como visualizado, como se você o abrisse."
+          ? "Para listar os documentos, o SEIRIO Plus precisa abrir a árvore deste processo. Se ele estiver aberto na sua unidade, o SEI pode registrar o andamento “Processo recebido” em seu nome, ou marcá-lo como visualizado, como se você o abrisse."
           : e instanceof Error
             ? e.message
             : String(e);
@@ -304,7 +304,7 @@ export function montarEditor(d: DepsEditor): HTMLElement {
     h(
       "p",
       { class: "fav-dica" },
-      "A contagem começa no primeiro documento de um desses tipos com data a partir da data acima. O SEI Pro confere quando você abre o processo.",
+      "A contagem começa no primeiro documento de um desses tipos com data a partir da data acima. O SEIRIO Plus confere quando você abre o processo.",
     ),
   );
   const previa = h("p", { class: "fav-previa", "aria-live": "polite" });

@@ -720,7 +720,7 @@ export async function verificarApp(): Promise<void> {
   checar(
     "desistir: nada grava e o dialogo fica aberto",
     x.t.confirmacoes.at(-1) ===
-      "“Renomeado” vai sair de “Toda a unidade” e ficar só para você, nesta unidade: quem usa o SEI Pro na TESTE deixa de ver." &&
+      "“Renomeado” vai sair de “Toda a unidade” e ficar só para você, nesta unidade: quem usa o SEIRIO Plus na TESTE deixa de ver." &&
       (await x.un.obterProjeto(x.ids.p))?.nome === HOSTIL &&
       !!formProjeto(x),
     x.t.confirmacoes.at(-1),

@@ -31,7 +31,7 @@ const MAX_ITENS = 300;
 export const TOOL_FAVORITOS = definirTool({
   nome: "favoritos_listar",
   descricao:
-    "Lista processos monitorados (unidade e pessoal) no SEI Pro com pasta, etiquetas, prazos, lembretes e novidades desde a última leitura. Sem sigilosos.",
+    "Lista processos monitorados (unidade e pessoal) no SEIRIO Plus com pasta, etiquetas, prazos, lembretes e novidades desde a última leitura. Sem sigilosos.",
   parametros: s.objeto({
     "lista?": s.texto({ enum: ["unidade", "pessoal", "todas"] }),
     "filtro?": s.texto({ enum: ["todos", "novidades", "lembretes", "prazos"] }),

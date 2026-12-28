@@ -68,7 +68,7 @@ export function criarAndamentos(d: DepsAndamentos) {
       if (ex.sigilosos) itens.push(`${plural(ex.sigilosos, 'processo sigiloso', 'processos sigilosos')}`);
       const botao = h('button', { type: 'button', class: 'spro-botao primario', onclick: () => { confirmado = true; resolve(true); modal.fechar(); } }, icone('busca', 15), 'Consultar andamento');
       const conteudo = h('div', { class: 'spro-confirma-andamento' },
-        h('p', {}, 'Para agrupar por data ou por unidade de envio, o SEI Pro precisa ',
+        h('p', {}, 'Para agrupar por data ou por unidade de envio, o SEIRIO Plus precisa ',
           h('strong', {}, 'abrir o andamento de cada processo, um por um'), ' no SEI. A consulta é só de leitura, mas faz várias requisições por processo e pode levar alguns minutos.'),
         h('p', {}, h('strong', {}, `Serão consultados ${plural(alvos, 'processo', 'processos')}.`), jaTem ? ` Outros ${jaTem} já estão guardados e ficam como estão.` : ''),
         itens.length ? h('div', {}, h('p', {}, 'Ficam de fora:'), h('ul', {}, ...itens.map((t) => h('li', {}, t)))) : null,

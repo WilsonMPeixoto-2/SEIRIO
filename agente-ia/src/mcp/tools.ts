@@ -243,11 +243,11 @@ export function toolsMcp(o: OpcoesToolsMcp): DefTool[] {
       // outro computador, que não lê o disco do usuário. Desenho do patch de
       // Tavares (mvforce/mcp_arrendamento, integracoes/sei-pro).
       const campo = campoDeConteudo(t);
-      if (campo && brutos[campo] !== undefined) return erro("Não informe bytes nem base64 na conversa: o SEI Pro envia sozinho o conteúdo do documento baixado.");
+      if (campo && brutos[campo] !== undefined) return erro("Não informe bytes nem base64 na conversa: o SEIRIO Plus envia sozinho o conteúdo do documento baixado.");
       const alvo = campo ? arquivoBaixadoEm(brutos, o.baixados?.() ?? [], ctx.anonimizar) : undefined;
       if (campo && !local) {
         if (!alvo && Object.values(brutos).some(pareceCaminho)) {
-          return erro(`O conector "${c.nome}" roda em outro computador e não lê o disco do usuário. Baixe o documento com documento_baixar e passe o caminho devolvido: o SEI Pro envia o conteúdo.`);
+          return erro(`O conector "${c.nome}" roda em outro computador e não lê o disco do usuário. Baixe o documento com documento_baixar e passe o caminho devolvido: o SEIRIO Plus envia o conteúdo.`);
         }
         if (alvo && !alvo.baixado.sha256) return erro("Este download é de uma versão anterior, sem a conferência de conteúdo. Chame documento_baixar de novo para o mesmo documento.");
       }
@@ -284,7 +284,7 @@ export function toolsMcp(o: OpcoesToolsMcp): DefTool[] {
       // Primeira vez neste conector: o usuário precisa saber que o conteúdo sai.
       if (!c.consentido) {
         const ok = await ctx.consentirConector(
-          `O conector "${c.nome}" (${c.url}) vai receber o conteúdo deste pedido. Ele é um serviço de terceiro, fora do SEI e fora do SEI Pro.`,
+          `O conector "${c.nome}" (${c.url}) vai receber o conteúdo deste pedido. Ele é um serviço de terceiro, fora do SEI e fora do SEIRIO Plus.`,
         );
         if (!ok) return erro("O usuário não autorizou enviar dados a este conector.");
         await guardar({ consentido: true });

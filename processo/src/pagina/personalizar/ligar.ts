@@ -16,14 +16,14 @@ import type { Arm } from "./modelo";
 export function avisosDasOpcoes(dataValues: unknown): Partial<Record<IdAba, string>> {
   const avisos: Partial<Record<IdAba, string>> = {};
   if (!opcaoLegadaLigada(dataValues, "menurapido")) {
-    const t = "O menu rápido está desligado nas Opções do SEI Pro. Estas escolhas ficam salvas e passam a valer quando você o ligar.";
+    const t = "O menu rápido está desligado nas Opções do SEIRIO Plus. Estas escolhas ficam salvas e passam a valer quando você o ligar.";
     avisos.processo = t;
     avisos.documentos = t;
     avisos.arvore = t;
   }
   if (!opcaoLegadaLigada(dataValues, "infoarvore")) {
     avisos.painel =
-      "Os painéis da árvore estão desligados nas Opções do SEI Pro. Estas escolhas ficam salvas e passam a valer quando você os ligar.";
+      "Os painéis da árvore estão desligados nas Opções do SEIRIO Plus. Estas escolhas ficam salvas e passam a valer quando você os ligar.";
   }
   return avisos;
 }

@@ -152,7 +152,7 @@ export function perguntarEntendi(raiz: HTMLElement, sigla: string): { resposta: 
       h(
         "p",
         {},
-        `Os projetos de “Toda a unidade” ficam guardados no próprio SEI, num Texto Padrão da ${sigla}: todos da unidade que usam o SEI Pro veem e editam. O número de processo sigiloso não vai.`,
+        `Os projetos de “Toda a unidade” ficam guardados no próprio SEI, num Texto Padrão da ${sigla}: todos da unidade que usam o SEIRIO Plus veem e editam. O número de processo sigiloso não vai.`,
       ),
       h(
         "div",

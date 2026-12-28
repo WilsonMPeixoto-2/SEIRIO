@@ -79,5 +79,5 @@ export function rotuloIdade(dias: number | null): string {
   return meses < 24 ? `${meses} meses` : `${Math.floor(dias / 365)} anos`;
 }
 
-export const DICA_IDADE = 'Contado desde a primeira vez que o SEI Pro viu o processo nesta unidade (o SEI não informa a data de chegada).';
+export const DICA_IDADE = 'Contado desde a primeira vez que o SEIRIO Plus viu o processo nesta unidade (o SEI não informa a data de chegada).';
 export { DIA_MS };

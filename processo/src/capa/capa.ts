@@ -216,7 +216,7 @@ function estadoDosDados(v: VistaCapa, a: AcoesDaCapa): HTMLElement | null {
         h(
           "p",
           { class: "spro-c-nota" },
-          "Autuação, especificação, assuntos e interessados não aparecem: as consultas adicionais estão desativadas nas opções do SEI Pro.",
+          "Autuação, especificação, assuntos e interessados não aparecem: as consultas adicionais estão desativadas nas opções do SEIRIO Plus.",
         ),
       );
     case "fechado":

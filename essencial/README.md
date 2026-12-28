@@ -1,5 +1,7 @@
 # SEIRIO Plus — SEI.RIO Essencial 1.5.12
 
+> **Candidata 1.5.13** (manifesto `3.9.5.25`): identidade municipal SEIRIO Plus nos ícones, títulos, cabeçalhos próprios e textos da interface, com preservação de formatos, contratos legados, tema do usuário e créditos. A versão pública permanece 1.5.12 até validação e publicação do pipeline.
+
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 

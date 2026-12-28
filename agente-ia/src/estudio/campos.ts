@@ -133,7 +133,7 @@ export function textoDoDiagnostico(o: {
     case "sem-processo":
       return `A aba do SEI não tem processo aberto. Abra um processo para ver o que este fluxo diria dele. ${ONDE}`;
     case "sigiloso":
-      return `O processo aberto é sigiloso, e o SEI Pro não atua em processo sigiloso.`;
+      return `O processo aberto é sigiloso, e o SEIRIO Plus não atua em processo sigiloso.`;
     case "nao-se-aplica":
       return `Este fluxo NÃO se aplica ao processo aberto${o.protocolo ? ` (${o.protocolo})` : ""}${o.tipo ? `, do tipo "${o.tipo}"` : ""}. Confira "Quando este fluxo se aplica".`;
     case "rito-nao-comecou":

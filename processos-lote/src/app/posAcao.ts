@@ -69,7 +69,7 @@ const mensagem = (e: unknown): string => (e instanceof Error ? e.message : Strin
  * foi enviado ao SEI (a ponte recusa antes de chamar qualquer tratador): e falha CERTA, que o usuario resolve
  * recarregando a pagina do SEI.
  */
-export const MENSAGEM_RECARREGAR = "O SEI Pro foi atualizado: recarregue a página do SEI (F5) e tente de novo.";
+export const MENSAGEM_RECARREGAR = "O SEIRIO Plus foi atualizado: recarregue a página do SEI (F5) e tente de novo.";
 
 function operacaoDesconhecida(e: unknown): boolean {
   if (e instanceof ErroRpc && e.codigo === "OP_DESCONHECIDA") return true;

@@ -56,7 +56,7 @@ export function montarPainelDemandas(doc: Document, o: OpcoesPainelDemandas): Pa
     ...o,
     id: ID_PAINEL,
     titulo: "Demandas",
-    tituloIframe: "Demandas do SEI Pro",
+    tituloIframe: "Demandas do SEIRIO Plus",
     prefixo: PREFIXO,
     rotulos: { mostrar: "Mostrar demandas", recolher: "Recolher demandas" },
     icone: () => {

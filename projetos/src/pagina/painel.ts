@@ -56,7 +56,7 @@ export function montarPainelProjetos(doc: Document, o: OpcoesPainelProjetos): Pa
     ...o,
     id: ID_PAINEL,
     titulo: "Projetos",
-    tituloIframe: "Projetos do SEI Pro",
+    tituloIframe: "Projetos do SEIRIO Plus",
     prefixo: PREFIXO,
     rotulos: { mostrar: "Mostrar projetos", recolher: "Recolher projetos" },
     icone: () => {

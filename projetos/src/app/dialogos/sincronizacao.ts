@@ -232,7 +232,7 @@ export async function montarSincronizacao(d: DepsSincronizacao): Promise<HTMLEle
   };
   /** Pinta a situação (`erro`: a leitura falhou; as linhas dizem isso e o resto fica como na última leitura). */
   const desenhar = (erro: string | null) => {
-    dicaUn.textContent = `Os projetos de “Toda a unidade” ficam ${noTexto(situ?.unidade.nome)}, que todos da ${d.sigla} com SEI Pro leem e gravam. O número de processo sigiloso não vai.`;
+    dicaUn.textContent = `Os projetos de “Toda a unidade” ficam ${noTexto(situ?.unidade.nome)}, que todos da ${d.sigla} com SEIRIO Plus leem e gravam. O número de processo sigiloso não vai.`;
     dicaEu.textContent = `Seus projetos de “Só eu” podem ficar ${noTexto(situ?.eu.nome)}, para você vê-los em outro computador.`;
     for (const [t, linha, extras] of [
       [situ?.unidade, linhaUn, extrasUn],
