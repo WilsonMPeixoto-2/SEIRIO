@@ -469,7 +469,8 @@ button.plana.btn-criar-modelo:hover:not(:disabled) { background: var(--acento-su
 .modelo-card.proprio { border-left: 3px solid var(--acento); }
 .modelo-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .modelo-topo strong { font-size: 13px; font-weight: 600; color: var(--ink); min-width: 0; }
-.modelo-resumo { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.4; max-width: none; }
+.vazio p.modelo-resumo,
+.modelo-resumo { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.45; max-width: none; text-align: left; }
 .modelo-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 button.modelo-btn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
 .modelos-vazio { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; font-size: 12px; color: var(--ink-2); background: var(--superficie); border: 1px dashed var(--linha-forte); border-radius: var(--r2); }
