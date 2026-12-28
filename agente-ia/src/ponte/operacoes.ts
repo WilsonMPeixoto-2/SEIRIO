@@ -301,6 +301,8 @@ export const OPERACOES: Record<string, Op> = {
     const r = await listarCaixa(sei, { limite: Number(a.limite ?? 2000), sinal });
     return {
       total: r.total,
+      completa: r.completa,
+      filtro: r.filtro,
       processos: r.processos.map((p) =>
         p.sigiloso
           ? { protocolo: p.protocolo, grupo: p.grupo, sigiloso: true }

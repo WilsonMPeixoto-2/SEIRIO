@@ -187,6 +187,32 @@ export async function verificarMotor(): Promise<void> {
       JSON.stringify(gravados) === JSON.stringify(falha ? ["bloco.criar/Termos (1/2)"] :
       ["bloco.criar/Termos (1/2)", "bloco.incluir/71", "bloco.mudar/71", "bloco.criar/Termos (2/2)", "bloco.incluir/72", "bloco.mudar/72"]), gravados);
   }
+  // Caminho guiado: nenhuma chamada de LLM, mesmo com escrita aprovada.
+  for (const modo of ["aprovar", "recusar", "trocar-unidade"]) {
+    const painel = ui({ aprovado: modo !== "recusar" });
+    let escopo = "unidade-A", chamadasModelo = 0;
+    const gravacoes: string[] = [];
+    const aprovar = painel.aprovarPlano;
+    painel.aprovarPlano = async (p, sinal) => {
+      const r = await aprovar(p, sinal);
+      if (modo === "trocar-unidade") escopo = "unidade-B";
+      return r;
+    };
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      conexaoSei: () => "mesma-porta", escopoSei: async () => escopo,
+      provedor: { modelo: "não usado", conversar: async () => { chamadasModelo++; throw new Error("não usar"); } },
+      sei: async (op, args) => {
+        if (op === "bloco.candidatos") return (args.documentos as string[]).map(numero => ({ numero, elegivel: true }));
+        if (args.aplicar) gravacoes.push(op);
+        return { alvo: "bloco", resumo: "ok", aplicado: args.aplicar, mudancas: [{ campo: "descrição", depois: "Teste" }], dados: { bloco: "88" } };
+      },
+    });
+    await m.tarefaLocal("blocos_criar_lote", { assunto: "Teste", conjuntos: [{ documentos: ["101", "102"] }], unidades: ["SME/CRE"], disponibilizar: true });
+    checar("fluxo local " + modo + ": modelo não decide nem executa", chamadasModelo === 0 && painel.planos.length === 1 &&
+      gravacoes.join(",") === (modo === "aprovar" ? "bloco.criar,bloco.incluir,bloco.mudar" : ""), gravacoes);
+  }
+
   for (const incompleta of [false, true]) {
     const painel = ui();
     let gravacoes = 0;

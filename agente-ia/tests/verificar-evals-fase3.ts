@@ -1,3 +1,5 @@
+import { atalhoDeCaixa } from "../src/painel/atalhos-locais";
+import { testarModeloComFerramenta } from "../src/motor/teste-conexao";
 /**
  * Fase 3 (agente-ia + Gemini): auditoria contratual dos evals contra a ponte
  * real (`ponte/operacoes.ts`) e catálogo real (`TOOLS_SEI` + `toolsMotor`),
@@ -398,10 +400,72 @@ export async function verificarEvalsFase3(): Promise<void> {
     const motorB = criarMotorCaixa(5, () => { leiturasB += 1; });
     await motorA.enviar("listar 1");
     await motorB.enviar("listar B");
-    await motorA.enviar("listar 2 (cache)");
+    await motorA.enviar("listar 2 (nova leitura)");
     motorA.limpar();
     await motorA.enviar("listar 3 (apos limpar)");
-    checar("cache de processos_listar e isolado por Motor e reiniciado em limpar()", leiturasA === 2 && leiturasB === 1, { leiturasA, leiturasB });
+    checar("cache de processos_listar e isolado por Motor, renovado a cada pedido e em limpar()", leiturasA === 3 && leiturasB === 1, { leiturasA, leiturasB });
+
+    // Mesmo motor com a aba preservada e unidade alterada: nenhuma fotografia antiga.
+    let unidade = "A";
+    const pedidos: PedidoLLM[] = [];
+    const ui = uiNula();
+    const estados: boolean[] = [];
+    ui.toolTerminada = (_id, ok) => { estados.push(ok); };
+    const motorEscopo = new Motor({
+      provedor: provedorRoteiro([
+        () => ({ texto: "", fim: "tool_calls", chamadas: [chamada("processos_listar", {}, "a")] }),
+        () => ({ texto: "ok", fim: "stop", chamadas: [] }),
+        () => ({ texto: "", fim: "tool_calls", chamadas: [chamada("processos_listar", {}, "b")] }),
+        () => ({ texto: "ok", fim: "stop", chamadas: [] }),
+      ], pedidos),
+      tools: new RegistroTools(TOOLS_SEI),
+      privacidade: new Pseudonimos({ nomes: false, cnpj: false }),
+      ui, sistema: () => "Contato de teste: audit@example.invalid",
+      conexaoSei: () => "porta",
+      escopoSei: async () => unidade,
+      sei: async () => ({ total: unidade === "A" ? 1 : 3000, processos: [{ protocolo: "SINTETICO-" + unidade, grupo: "recebidos" }] }),
+    });
+    await motorEscopo.enviar("caixa A");
+    unidade = "B";
+    await motorEscopo.enviar("caixa B");
+    const retornoB = ultimaSaidaTool(pedidos[3]);
+    checar("mudança de unidade na mesma porta não reutiliza contexto antigo",
+      retornoB.includes("SINTETICO-B") && !JSON.stringify(pedidos[3]).includes("SINTETICO-A"), retornoB);
+    checar("cobertura parcial preserva total original", retornoB.includes('"total_fonte":3000') &&
+      retornoB.includes('"estado_leitura":"parcial"') && estados.join(",") === "true,false", { retornoB, estados });
+    checar("prompt de sistema sai anonimizado", !JSON.stringify(pedidos).includes("audit@example.invalid"));
+
+    const fingerprint = motorEscopo.escopoDoHistorico();
+    const historicoSessao = [...motorEscopo.mensagens()];
+    const novosPedidos: PedidoLLM[] = [];
+    const retomado = new Motor({
+      provedor: provedorRoteiro([() => ({ texto: "continuação", fim: "stop", chamadas: [] })], novosPedidos),
+      tools: new RegistroTools(TOOLS_SEI), privacidade: new Pseudonimos({ nomes: false, cnpj: false }),
+      ui: uiNula(), sistema: () => "sys", conexaoSei: () => "outra-porta após recarga",
+      escopoSei: async () => unidade, sei: async () => ({}),
+    });
+    retomado.restaurar(historicoSessao, fingerprint);
+    await retomado.enviar("continue");
+    checar("recarregar painel na mesma unidade preserva histórico verificado sem login em claro",
+      fingerprint?.length === 64 && JSON.stringify(novosPedidos).includes("SINTETICO-B"));
+
+    let chamadasTeste = 0;
+    await testarModeloComFerramenta({ modelo: "falso", conversar: async pedido => {
+      chamadasTeste++;
+      if (chamadasTeste === 1) return { texto: "", fim: "tool_calls", chamadas: [chamada("teste_local", {}, "synthetic")] };
+      const ultima = pedido.mensagens.at(-1);
+      return { texto: String(ultima?.content), chamadas: [], fim: "stop" };
+    } }, new AbortController().signal);
+    checar("teste de conexão verifica chamada e retorno sem SEI", chamadasTeste === 2);
+    let rejeitou = false;
+    try { await testarModeloComFerramenta({ modelo: "falso", conversar: async () => ({
+      texto: "Tudo certo", chamadas: [], fim: "stop" }) }, new AbortController().signal); } catch { rejeitou = true; }
+    checar("teste de conexão rejeita texto genérico sem ferramenta", rejeitou);
+
+    checar("atalho de caixa cobre pergunta cotidiana e paginação",
+      atalhoDeCaixa("Quais processos chegaram na caixa de entrada?")?.apenas_novos === true &&
+      atalhoDeCaixa("Ver caixa de entrada página 2")?.pagina === 2);
+    checar("atalho não intercepta instruções de escrita", atalhoDeCaixa("Ver caixa de entrada e tramitar todos") === null);
 
     const motorVazio = new Motor({
       provedor: provedorRoteiro([() => ({ texto: "", fim: "stop", chamadas: [] })]),

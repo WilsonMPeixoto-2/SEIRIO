@@ -11,6 +11,7 @@
  * `getMapaControleProcesso`, `getListTypes` (agrupamento vira código do agente).
  */
 
+import { filtroAtivoNaCaixa } from "./caixaTela";
 import { Formulario } from "../formulario/formulario";
 import { parametros } from "../links/links";
 import { textoDe } from "../sessao/dom";
@@ -90,16 +91,17 @@ export function lerLinhaCaixa(tr: Element, grupo: "recebidos" | "gerados"): Proc
   };
 }
 
-function lerTabela(p: Pagina, grupo: "recebidos" | "gerados"): { itens: ProcessoNaCaixa[]; total: number } {
+function lerTabela(p: Pagina, grupo: "recebidos" | "gerados"): { itens: ProcessoNaCaixa[]; total: number; presente: boolean } {
   const id = grupo === "recebidos" ? "#tblProcessosRecebidos" : "#tblProcessosGerados";
   const tabela = p.doc.querySelector(id);
-  const total = Number(/\((\d+)\s+registro/.exec(textoDe(tabela?.querySelector("caption")))?.[1] ?? 0);
+  const informado = /\((\d+)\s+registro/.exec(textoDe(tabela?.querySelector("caption")))?.[1];
+  const total = Number(informado ?? 0);
   const itens: ProcessoNaCaixa[] = [];
   for (const tr of tabela?.querySelectorAll("tr[id^='P']") ?? []) {
     const item = lerLinhaCaixa(tr, grupo);
     if (item) itens.push(item);
   }
-  return { itens, total };
+  return { itens, total: Math.max(total, itens.length), presente: tabela ? informado !== undefined : Boolean(p.doc.querySelector(grupo === "recebidos" ? "#divRecebidos" : "#divGerados")) };
 }
 
 /** Processos da caixa na tela JÁ CARREGADA (só a página visível de cada grupo), sem requisição. */
@@ -111,14 +113,24 @@ export function lerCaixaDaPagina(p: Pagina): ProcessoNaCaixa[] {
 export async function listarCaixa(
   sei: Sei,
   o: { limite?: number; sinal?: AbortSignal } = {},
-): Promise<{ total: number; processos: ProcessoNaCaixa[] }> {
+): Promise<{ total: number; processos: ProcessoNaCaixa[]; completa: boolean; filtro: string | null }> {
   const limite = o.limite ?? 2000;
   let pagina = await sei.http.obter(sei.linkMenu("procedimento_controlar"), { sinal: o.sinal, aceitarValidacao: true });
   const saida: ProcessoNaCaixa[] = [];
   let total = 0;
+  const filtro = filtroAtivoNaCaixa(pagina.doc);
+  let completa = !filtro;
   for (const grupo of ["recebidos", "gerados"] as const) {
     const campo = grupo === "recebidos" ? "hdnRecebidosPaginaAtual" : "hdnGeradosPaginaAtual";
-    let { itens, total: t } = lerTabela(pagina, grupo);
+    let { itens, total: t, presente } = lerTabela(pagina, grupo);
+    if (!presente) completa = false;
+    const vistos = new Set<string>();
+    const novos = (linhas: ProcessoNaCaixa[]) => linhas.filter(item => {
+      const chave = item.idProcedimento || item.protocolo;
+      if (!chave || vistos.has(chave)) return false;
+      vistos.add(chave); return true;
+    });
+    itens = novos(itens);
     total += t;
     saida.push(...itens);
     let lidos = itens.length;
@@ -128,10 +140,12 @@ export async function listarCaixa(
         .definir({ hdnRecebidosPaginaAtual: "0", hdnGeradosPaginaAtual: "0", [campo]: String(n) })
         .enviar({ sinal: o.sinal, aceitarValidacao: true });
       ({ itens } = lerTabela(pagina, grupo));
+      itens = novos(itens);
       lidos += itens.length;
       saida.push(...itens);
       paginou = true;
     }
+    if (lidos !== t) completa = false;
     if (paginou) {
       // Volta a tela do usuário para a primeira página (o SEI guarda a página na sessão).
       pagina = await Formulario.de(pagina, "#frmProcedimentoControlar", sei.http)
@@ -139,5 +153,5 @@ export async function listarCaixa(
         .enviar({ sinal: o.sinal, aceitarValidacao: true });
     }
   }
-  return { total, processos: saida.slice(0, limite) };
+  return { total, processos: saida.slice(0, limite), completa: completa && saida.length === total && saida.length <= limite, filtro };
 }

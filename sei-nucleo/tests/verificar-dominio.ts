@@ -5,8 +5,8 @@
  */
 
 import { corpoSalvarCk5, lerEditor, textoDoHtml } from "../src/dominio/editor";
-import { lerContexto, lerIdUnidade, lerVersao } from "../src/sei";
-import { lerCaixaDaPagina } from "../src/dominio/caixa";
+import { lerContexto, lerIdUnidade, lerVersao, type Sei } from "../src/sei";
+import { lerCaixaDaPagina, listarCaixa } from "../src/dominio/caixa";
 import { Formulario } from "../src/formulario/formulario";
 import { lerResultados } from "../src/dominio/pesquisa";
 import { checar, fixture, paginaSintetica, secao } from "./util";
@@ -42,6 +42,24 @@ export async function verificarDominio(): Promise<void> {
   checar("documento novo pela exclamacao", novo?.documentoNovo === true && novo.especificacao === "X", novo);
   checar("versao pelo asset quando nao ha logo", lerVersao('<script src="/x.js?5.0.4-2.30.0"></script>') === "5.0.4");
   checar("versao SEI 5 por Bootstrap 5 / InfraPaginaEsquema3 quando asset usa hash (SEI.Rio 5.0.5)", lerVersao('<link href="/infra_css/bootstrap/bootstrap-5.3.1.min.css?6fecec20813fd5f59815f568a5346f7e"><script src="/infra_js/InfraPaginaEsquema3.js?6fecec20813fd5f59815f568a5346f7e"></script>') === "5.0.0");
+
+  secao("caixa: cobertura e paginação sem tráfego real");
+  const linha = (id: number) => `<tr id="P${id}"><td><input type="checkbox" value="${id}" title="P-${id}"></td><td><a href="controlador.php?acao=procedimento_trabalhar&id_procedimento=${id}">P-${id}</a></td></tr>`;
+  const paginaCaixa = (ids: number[], total: number, filtro = false, semGerados = false) => paginaSintetica(
+    `<form id="frmProcedimentoControlar" action="/sei/controlador.php"><input name="hdnRecebidosPaginaAtual" value="0"><input name="hdnGeradosPaginaAtual" value="0">${filtro ? '<input id="hdnMeusProcessos" value="S">' : ""}<div id="divRecebidos"><table id="tblProcessosRecebidos"><caption>(${total} registros)</caption>${ids.map(linha).join("")}</table></div>${semGerados ? "" : '<div id="divGerados"></div>'}</form>`);
+  for (const caso of ["completa", "limite", "repetida", "filtro", "ausente", "vazia"]) {
+    const total = caso === "vazia" ? 0 : 3;
+    const inicial = paginaCaixa(total ? [1,2] : [], total, caso === "filtro", caso === "ausente");
+    let envios = 0;
+    const sei = { linkMenu: () => "/sei/controlador.php", http: {
+      obter: async () => inicial,
+      enviar: async () => { envios++; return envios === 1 && caso !== "repetida" ? paginaCaixa([3], total) : inicial; }
+    } } as unknown as Sei;
+    const r = await listarCaixa(sei, { limite: caso === "limite" ? 2 : 2000 });
+    const esperada = caso === "completa" || caso === "vazia";
+    checar("caixa " + caso + ": cobertura sincera", r.completa === esperada && r.total === total &&
+      new Set(r.processos.map(p => p.protocolo)).size === r.processos.length && envios <= 3, { r, envios });
+  }
 
   secao("editor ck4");
   const ed = lerEditor(fixture("sei41/editor.html"));

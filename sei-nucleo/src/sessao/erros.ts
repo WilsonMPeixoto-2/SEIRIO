@@ -15,6 +15,7 @@ export type CodigoErro =
   /** O usuário não tem a ação disponível (ícone ausente na barra, processo em outra unidade). */
   | "SEI_ACAO_INDISPONIVEL"
   | "SEI_NAO_ENCONTRADO"
+  | "SEI_CONTEXTO_MUDOU"
   /** Processo ou documento sigiloso: o núcleo se recusa a operar. */
   | "SEI_SIGILOSO"
   /** Conteúdo restrito sem consentimento do usuário para envio ao modelo. */
