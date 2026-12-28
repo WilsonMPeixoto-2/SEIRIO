@@ -1,13 +1,14 @@
 # Estado atual e desenvolvimento futuro do SEIRIO
 
-Atualizado em 26/12/2026 (publicação do SEIRIO Plus 1.5.11). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
+Atualizado em 28/12/2026 (publicação do SEIRIO Plus 1.5.12). Este índice reúne as versões estáveis publicadas e candidatas identificadas separadamente, o próximo passo e as propostas de desenvolvimento. Os registros por versão documentam as decisões, os testes e as publicações de cada etapa.
 
-**Distribuição vigente:** Plus 1.5.11 (`3.9.5.23`), publicada em 26/12/2026. Manutenção das bibliotecas locais de sanitização HTML (DOMPurify 3.5.2), leitura CSV (Papa Parse 5.7.2) e conversão DOCX (html-to-docx 1.25.0), com dependências e ferramentas de testes dos 28 módulos atualizadas. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804). SHA-256 do instalador: `a9144b56dd4085db1bb127c1157d661081d52956cfe83276d2fec8e0a5b303c3`; fontes: `1893c02e3497ffa048351ae9a2addb80ec5d457e906ebfe0f5f937cf30a6d324`. Homologação institucional por cenário pendente.
+**Distribuição vigente:** Plus 1.5.12 (`3.9.5.24`), publicada em 28/12/2026. Integra Gemini fase 3, exportação DOCX local fiel a tabelas, numeração e estilos, 29 atualizações transitivas, Node 26.15.1, Chart.js 4.6.4 e Dropzone 6.3.5. Sem alteração de permissões no lote de manutenção. [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.12) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52233329502). SHA-256 do instalador: `b902e8fd8f420a554994159ef9dc04d4dcf1203d9509d5930cd451a4aac58eaf`; fontes: `2827d4cbdcd7806aa98dc54a4e510ee3f303f9fd386e62baa0e80aadfeb97d3f`. Homologação institucional por cenário pendente.
 
 ## Versões disponíveis
 
 | Edição | Estado | Evidência |
 | --- | --- | --- |
+| **SEIRIO Plus (Essencial) 1.5.12** | Release estável (`3.9.5.24`). Integra Gemini fase 3, exportação DOCX local fiel a tabelas, numeração e estilos, 29 atualizações transitivas, Node 26.15.1, Chart.js 4.6.4 e Dropzone 6.3.5. Sem alteração de permissões no lote de manutenção. | [PR #72](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/72) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.12) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52233329502) · [Notas](NOTAS_PLUS_1_5_12.md) |
 | **SEIRIO Plus (Essencial) 1.5.11** | Release estável publicada (`3.9.5.23`). Manutenção das bibliotecas locais de sanitização HTML (DOMPurify 3.5.2), leitura CSV (Papa Parse 5.7.2) e conversão DOCX (html-to-docx 1.25.0), com dependências e ferramentas de testes dos 28 módulos atualizadas. | [PR #63](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/63) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51892229804) · [Notas](NOTAS_PLUS_1_5_11.md) |
 | **SEIRIO Plus (Essencial) 1.5.10** | Release estável publicada (`3.9.5.22`). Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. | [PR #54](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/54) · [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51423522207) · [Notas](NOTAS_PLUS_1_5_10.md) |
 | **SEIRIO Plus (Essencial) 1.5.9** | Release estável publicada (`3.9.5.21`). Seleção com Shift na Grade, preservação das demais Observações no editor e abertura correta de documentos em nova aba no SEI 5. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.9) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/51218237063) |
@@ -39,7 +40,7 @@ Use a versão identificada no registro e anote tema, Chrome, passos, resultado o
 
 ## Roteiro de desenvolvimento
 
-O próximo marco é completar a homologação autorizada das jornadas reais da **1.5.11** (`3.9.5.23`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
+O próximo marco é completar a homologação autorizada das jornadas reais da **1.5.12** (`3.9.5.24`) no SEI.Rio e avaliar o próximo lote de melhorias priorizadas. A submissão à Chrome Web Store está fora do escopo atual. Toda alteração de versão exige [sincronização documental obrigatória](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/master/docs/POLITICA_PUBLICACAO.md).
 
 | Ordem proposta | Funcionalidade | Ganho prático | Como avaliar |
 | --- | --- | --- | --- |
