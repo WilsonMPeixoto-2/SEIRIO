@@ -86,6 +86,15 @@ export function secaoOpcoesAvancadas(resumo: HTMLElement, ...blocos: Array<Node 
   );
 }
 
+/** Abre todos os `<details>` ancestrais (incluindo Opções avançadas) para expor um erro de validação. */
+export function revelarCampoInvalido(controle: HTMLDetailsElement): void {
+  controle.closest("details.opcoes-avancadas")?.setAttribute("open", "");
+  controle.closest("details.grupo")?.setAttribute("open", "");
+  controle.closest("details.ajustes-modelo")?.setAttribute("open", "");
+  controle.open = true;
+  if (typeof controle.scrollIntoView === "function") controle.scrollIntoView({ block: "center" });
+}
+
 /** Créditos obrigatórios ao projeto original conforme GNU AGPL-3.0. */
 export function rodapeCreditosAgpl(): HTMLElement {
   return h(

@@ -461,7 +461,7 @@ button.plana.btn-modelos:hover:not(:disabled) { border-color: var(--acento); col
 /* Modelos da rotina e guia rápido na tela inicial. */
 .secao-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); margin: var(--e3) 0 var(--e2); text-align: left; }
 .secao-titulo { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
-button.plana.btn-criar-modelo { font-size: 12px; padding: 4px 9px; min-height: 30px; color: var(--acento); border: 1px solid var(--linha-forte); }
+button.plana.btn-criar-modelo { font-size: 12px; padding: 4px 9px; min-height: 30px; color: var(--acento); border: 1px solid var(--borda-controle); }
 button.plana.btn-criar-modelo:hover:not(:disabled) { background: var(--acento-suave); border-color: var(--acento); color: var(--acento-forte); }
 .modelos-rotina, .acoes-guiadas-bloco { text-align: left; }
 .modelos-lista { display: flex; flex-direction: column; gap: 8px; }

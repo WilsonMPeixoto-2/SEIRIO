@@ -181,7 +181,7 @@ export function menuDeModelos(op: OpcoesMenuModelos): HTMLElement {
     placeholder: "Filtrar modelos por nome...",
     "aria-label": "Filtrar modelos por nome",
   });
-  const lista = h("div", { class: "menu-modelos-lista" });
+  const lista = h("div", { class: "menu-modelos-lista", role: "menu", "aria-label": "Lista de modelos" });
 
   const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -193,7 +193,7 @@ export function menuDeModelos(op: OpcoesMenuModelos): HTMLElement {
 
     const nos: Node[] = [];
     if (minhas.length) {
-      nos.push(h("div", { class: "menu-grupo-titulo" }, "Meus modelos"));
+      nos.push(h("div", { class: "menu-grupo-titulo", role: "presentation" }, "Meus modelos"));
       for (const sk of minhas) {
         nos.push(
           h(
@@ -211,7 +211,7 @@ export function menuDeModelos(op: OpcoesMenuModelos): HTMLElement {
       }
     }
     if (padroes.length) {
-      nos.push(h("div", { class: "menu-grupo-titulo" }, "Modelos prontos (4ª CRE/GAD)"));
+      nos.push(h("div", { class: "menu-grupo-titulo", role: "presentation" }, "Modelos prontos (4ª CRE/GAD)"));
       for (const m of padroes) {
         nos.push(
           h(
@@ -229,19 +229,33 @@ export function menuDeModelos(op: OpcoesMenuModelos): HTMLElement {
       }
     }
     if (!nos.length) {
-      nos.push(h("div", { class: "menu-vazio" }, "Nenhum modelo encontrado para essa busca."));
+      nos.push(h("div", { class: "menu-vazio", role: "status" }, "Nenhum modelo encontrado para essa busca."));
     }
     lista.replaceChildren(...nos);
   };
 
-  busca.addEventListener("click", (ev) => ev.stopPropagation());
   busca.addEventListener("input", desenhar);
+  busca.addEventListener("keydown", (ev) => {
+    const itens = [...lista.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')];
+    if (!itens.length) return;
+    const atual = itens.findIndex((b) => b.classList.contains("focado"));
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const proximo = atual < 0
+        ? (ev.key === "ArrowDown" ? 0 : itens.length - 1)
+        : (atual + (ev.key === "ArrowDown" ? 1 : itens.length - 1)) % itens.length;
+      itens.forEach((b, i) => b.classList.toggle("focado", i === proximo));
+      return;
+    }
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      (itens[Math.max(0, atual)] ?? itens[0])?.click();
+    }
+  });
   desenhar();
 
   const caixa = h("div", { class: "menu-modelos" }, busca, lista);
-  caixa.addEventListener("click", (ev) => {
-    if (ev.target === caixa || ev.target === busca) ev.stopPropagation();
-  });
+  caixa.addEventListener("click", (ev) => ev.stopPropagation());
   return caixa;
 }
 

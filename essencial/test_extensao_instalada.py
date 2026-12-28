@@ -1260,8 +1260,25 @@ class InstalledExtension(unittest.TestCase):
         }''')
         self.page.wait_for_timeout(150)
         self.assertEqual(self.page.locator('#seiRioAssistenteTopo').count(), 1)
+        # Registra ouvinte real no service worker para confirmar disparo de { tipo: 'abrirAgente' }.
+        worker = next(w for w in self.context.service_workers if w.url.endswith('/background.js'))
+        worker.evaluate('''() => {
+            if (!globalThis.__srAbrirAgenteSpy) {
+                globalThis.__srAbrirAgenteSpy = true;
+                globalThis.__srAbrirAgenteCount = 0;
+                chrome.runtime.onMessage.addListener((msg) => {
+                    if (msg && msg.tipo === 'abrirAgente') globalThis.__srAbrirAgenteCount += 1;
+                });
+            }
+            globalThis.__srAbrirAgenteCount = 0;
+        }''')
         atalho.click()
-        self.page.wait_for_timeout(100)
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if worker.evaluate('globalThis.__srAbrirAgenteCount') >= 1:
+                break
+            self.page.wait_for_timeout(50)
+        self.assertGreaterEqual(worker.evaluate('globalThis.__srAbrirAgenteCount'), 1)
         # Pagina de login (sem barra superior do SEI) nao recebe injecao.
         login_url = f'{SEI}/sip/login.php'
         self.html_fixture(login_url, '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head><body>
@@ -1341,8 +1358,12 @@ class InstalledExtension(unittest.TestCase):
                     const cardTitulo = document.querySelector('.modelo-topo strong');
                     const resumo = document.querySelector('.modelo-resumo');
                     const btnModelos = document.querySelector('button.btn-modelos');
+                    const btnCriar = document.querySelector('button.btn-criar-modelo');
                     const btnPrim = document.querySelector('button.primario');
+                    const nota = document.querySelector('.nota');
+                    const aviso = document.querySelector('.aviso-ia');
                     const csModelos = getComputedStyle(btnModelos);
+                    const csCriar = getComputedStyle(btnCriar);
                     return {
                         tema: document.documentElement.dataset.tema,
                         scrollWidth: document.documentElement.scrollWidth,
@@ -1352,7 +1373,11 @@ class InstalledExtension(unittest.TestCase):
                         resumoRatio: ratio(parseRgb(getComputedStyle(resumo).color), bgEfetivo(resumo)),
                         modelosTextRatio: ratio(parseRgb(csModelos.color), bgEfetivo(btnModelos)),
                         modelosBorderRatio: ratio(parseRgb(csModelos.borderTopColor), bgEfetivo(btnModelos.parentElement)),
+                        criarTextRatio: ratio(parseRgb(csCriar.color), bgEfetivo(btnCriar)),
+                        criarBorderRatio: ratio(parseRgb(csCriar.borderTopColor), bgEfetivo(btnCriar.parentElement)),
                         primRatio: ratio(parseRgb(getComputedStyle(btnPrim).color), bgEfetivo(btnPrim)),
+                        notaRatio: ratio(parseRgb(getComputedStyle(nota).color), bgEfetivo(nota)),
+                        avisoRatio: ratio(parseRgb(getComputedStyle(aviso).color), bgEfetivo(aviso)),
                         bodyBg: bodyBg.slice(0, 3),
                     };
                 }''')
@@ -1363,7 +1388,11 @@ class InstalledExtension(unittest.TestCase):
                 self.assertGreaterEqual(m['resumoRatio'], 4.5, f'Contraste resumo baixo ({esperado}): {m}')
                 self.assertGreaterEqual(m['modelosTextRatio'], 4.5, f'Contraste texto Modelos baixo ({esperado}): {m}')
                 self.assertGreaterEqual(m['modelosBorderRatio'], 3.0, f'Contraste borda Modelos baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['criarTextRatio'], 4.5, f'Contraste texto Criar modelo baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['criarBorderRatio'], 3.0, f'Contraste borda Criar modelo baixo ({esperado}): {m}')
                 self.assertGreaterEqual(m['primRatio'], 4.5, f'Contraste botao primario baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['notaRatio'], 4.5, f'Contraste nota baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['avisoRatio'], 4.5, f'Contraste aviso rodape baixo ({esperado}): {m}')
 
             checar_layout_e_contraste('claro')
             capturas = os.environ.get('SEI_ESSENCIAL_CAPTURAS')
@@ -1392,15 +1421,47 @@ class InstalledExtension(unittest.TestCase):
                 page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.tema"),
                 'auto',
             )
-            # Seletor completo de 3 estados nas Configuracoes.
+            # Verifica popover Modelos em 340px: sem overflow, clique em cabecalho nao fecha, Escape devolve foco.
+            btn_modelos = page.get_by_role('button', name='Modelos', exact=True)
+            btn_modelos.click()
+            expect(page.locator('.menu-modelos')).to_be_visible()
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), page.evaluate('document.documentElement.clientWidth'))
+            page.locator('.menu-grupo-titulo').first.click()
+            expect(page.locator('.menu-modelos')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(page.locator('.menu-modelos')).to_be_hidden()
+            self.assertTrue(btn_modelos.evaluate('el => document.activeElement === el'))
+
+            # Seletor completo de 3 estados nas Configuracoes: preview + Cancelar reverte; Salvar persiste.
             page.get_by_role('button', name='Configuração', exact=True).click()
             dlg = page.get_by_role('dialog', name='Configuração')
+            self.assertLessEqual(dlg.evaluate('el => el.scrollWidth'), dlg.evaluate('el => el.clientWidth'))
             dlg.locator('details.grupo:has(select#campo-aparencia-painel) > summary').click()
             sel = dlg.locator('select#campo-aparencia-painel')
             expect(sel.locator('option')).to_have_count(3)
+            # Mudanca ao vivo em spro_tema atualiza rotulo do modo automatico com o modal aberto.
+            page.evaluate("async () => chrome.storage.sync.set({ spro_tema: { versao: 1, ativo: true, modo: 'escuro' } })")
+            expect(sel.locator('option[value="auto"]')).to_contain_text('atualmente escuro')
+            page.evaluate("async () => chrome.storage.sync.set({ spro_tema: { versao: 1, ativo: true, modo: 'claro' } })")
+            expect(sel.locator('option[value="auto"]')).to_contain_text('atualmente claro')
+            # Preview escuro + Cancelar reverte para claro sem gravar.
             sel.select_option('escuro')
             expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
             dlg.get_by_role('button', name='Cancelar', exact=True).click()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'claro')
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.tema"),
+                'auto',
+            )
+            # Reabrir, escolher escuro e Salvar persiste mesmo sem chave de API preenchida.
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            dlg.locator('details.grupo:has(select#campo-aparencia-painel) > summary').click()
+            dlg.locator('select#campo-aparencia-painel').select_option('escuro')
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            expect(dlg).to_have_count(0)
+            page.reload()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
             self.assertEqual(self.errors, [])
         finally:
             page.emulate_media(color_scheme='light')
@@ -1410,7 +1471,6 @@ class InstalledExtension(unittest.TestCase):
     @unittest.skipUnless(ATUALIZADO, 'Modelos 4a CRE/GAD e configuracoes em 2 niveis na 1.5.14')
     def test_agent_routine_models_and_two_level_settings(self):
         page = self.page
-        chamadas_externas = []
         page.add_init_script('''(() => {
             const real = window.fetch;
             window.chamadasIA = [];
@@ -1459,6 +1519,7 @@ class InstalledExtension(unittest.TestCase):
             item.first.click()
             self.assertIn('Despacho', entrada.input_value())
             expect(page.locator('.msg.usuario')).to_have_count(0)
+            self.assertEqual(page.evaluate('window.chamadasIA'), [])
 
             # 4. Personalizar salva copia editavel em agenteIA_skills sem poluir antes disso.
             page.get_by_role('button', name='Personalizar Baixa de Bens Móveis', exact=True).click()
@@ -1470,11 +1531,13 @@ class InstalledExtension(unittest.TestCase):
             salvas = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_skills')).agenteIA_skills || []")
             self.assertEqual([s['nome'] for s in salvas], ['Baixa Bens 4ª CRE'])
 
-            # 5. Ocultar remove apenas da exibicao e nao apaga skills do usuario.
+            # 5. Ocultar rapidamente dois modelos preserva ambos sem perda de atualizacao.
             page.get_by_role('button', name='Ocultar Checklist Documental do Processo', exact=True).click()
+            page.get_by_role('button', name='Ocultar Rascunho de Despacho Administrativo', exact=True).click()
             expect(page.locator('.modelos-rotina')).not_to_contain_text('Checklist Documental do Processo')
+            expect(page.locator('.modelos-rotina')).not_to_contain_text('Rascunho de Despacho Administrativo')
             ocultos = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos")
-            self.assertEqual(ocultos, ['gad-checklist-documental'])
+            self.assertEqual(ocultos, ['gad-checklist-documental', 'gad-minuta-despacho'])
 
             # 6. Configuracoes em 2 niveis: Essencial visivel, Opcoes avancadas recolhida + creditos AGPL-3.0.
             page.get_by_role('button', name='Configuração', exact=True).click()
@@ -1486,23 +1549,43 @@ class InstalledExtension(unittest.TestCase):
             expect(dlg.locator('.creditos-agpl')).to_contain_text('Pedro Soares')
             expect(dlg.locator('.creditos-agpl')).to_contain_text('AGPL-3.0')
 
-            # Restaurar modelos prontos a partir do grupo essencial.
-            dlg.locator('details.grupo:has-text("Modelos da rotina") > summary').click()
-            dlg.get_by_role('button', name='Restaurar modelos prontos', exact=True).click()
-            self.assertEqual(
-                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos"),
-                [],
-            )
-
-            # Expandir Opcoes avancadas revela recursos tecnicos preservados.
+            # Erro de validacao em campo dentro de Opcoes avancadas recolhida reabre o bloco automaticamente.
             avancadas.locator(':scope > summary').click()
             self.assertTrue(avancadas.evaluate('el => el.open'))
             expect(avancadas).to_contain_text('Regras automáticas da unidade')
             expect(avancadas).to_contain_text('Conectores externos (MCP)')
             expect(avancadas).to_contain_text('Limites de gasto e cotação')
+            avancadas.locator('details.grupo:has-text("Opções do modelo") > summary').click()
+            avancadas.locator('details.avancado > summary').click()
+            avancadas.locator('input[aria-label="Temperatura"]').fill('99')
+            avancadas.locator(':scope > summary').click()
+            self.assertFalse(avancadas.evaluate('el => el.open'))
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            self.assertTrue(avancadas.evaluate('el => el.open'))
+            expect(dlg.get_by_role('status')).to_contain_text('temperatura')
+            avancadas.locator('input[aria-label="Temperatura"]').fill('')
+
+            # Restaurar modelos prontos respeita Cancelar e aplica ao clicar em Salvar.
+            dlg.locator('details.grupo:has-text("Modelos da rotina") > summary').click()
+            dlg.get_by_role('button', name='Restaurar modelos prontos', exact=True).click()
             dlg.get_by_role('button', name='Cancelar', exact=True).click()
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos"),
+                ['gad-checklist-documental', 'gad-minuta-despacho'],
+            )
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            dlg.locator('details.grupo:has-text("Modelos da rotina") > summary').click()
+            dlg.get_by_role('button', name='Restaurar modelos prontos', exact=True).click()
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            expect(dlg).to_have_count(0)
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos"),
+                [],
+            )
             expect(page.locator('.modelos-rotina')).to_contain_text('Checklist Documental do Processo')
-            self.assertEqual(chamadas_externas, [])
+            chamadas_chat = [u for u in page.evaluate('window.chamadasIA') if not u.endswith('/models')]
+            self.assertEqual(chamadas_chat, [])
             self.assertEqual(self.errors, [])
         finally:
             page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')

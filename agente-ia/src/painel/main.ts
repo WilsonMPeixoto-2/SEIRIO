@@ -38,8 +38,9 @@ import {
   alternarTemaRapido,
   aplicarTemaNoDocumento,
   CHAVE_TEMA,
+  criarFilaPreferencias,
   lerTemaDoSei,
-  normalizarModelosOcultos,
+  mesclarConfigPainel,
   normalizarTema,
   resolverTemaPainel,
   rotuloTema,
@@ -47,7 +48,7 @@ import {
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
 import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
-import { rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "./config-ui";
+import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "./config-ui";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -353,7 +354,7 @@ class App {
     if (m.config) {
       const salvo = (await chrome.storage.local.get(CHAVE_CONFIG))[CHAVE_CONFIG] as Partial<Config> | undefined;
       const antes = this.config;
-      this.config = { ...this.config, ...salvo };
+      this.config = mesclarConfigPainel(this.config, salvo);
       // A configuração do arquivo não passa por `aplicarConfig`: sem isto o
       // `sync` (velho) ganharia de volta na próxima sincronia.
       await espelharConfig(this.config);
@@ -398,20 +399,15 @@ class App {
     this.elBtnTema.replaceChildren(icone(efetivo === "escuro" ? "sol" : "lua", 17));
   }
 
-  private async salvarPreferenciaPainel(parcial: Partial<Pick<Config, "tema" | "modelosOcultos">>): Promise<void> {
-    const nova: Config = {
-      ...this.config,
-      ...parcial,
-      tema: normalizarTema(parcial.tema ?? this.config.tema),
-      modelosOcultos: normalizarModelosOcultos(parcial.modelosOcultos ?? this.config.modelosOcultos),
-    };
-    await chrome.storage.local.set({ [CHAVE_CONFIG]: nova });
-    this.config = nova;
-    void espelharConfig(this.config);
+  private async salvarPreferenciaPainel(
+    atualizar: (atual: Config) => Partial<Pick<Config, "tema" | "modelosOcultos">>,
+  ): Promise<void> {
+    const antes = this.config;
+    const nova = await this.filaPreferencias(atualizar);
     this.aplicarTemaAtual();
     this.recarregarCamposConfig?.();
     for (const redesenhar of this.redesenharConfig) redesenhar();
-    if ("modelosOcultos" in parcial) this.redesenhar();
+    if (JSON.stringify(antes.modelosOcultos) !== JSON.stringify(nova.modelosOcultos)) this.redesenhar();
   }
 
   private prepararNoCompositor(texto: string): void {
@@ -511,8 +507,19 @@ class App {
   private elEntrada!: HTMLTextAreaElement;
   private elEnviar!: HTMLButtonElement;
   private elBtnTema!: HTMLButtonElement;
+  private elBtnModelos!: HTMLButtonElement;
   private temaSeiBruto: unknown = null;
   private readonly mqlEscuro = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  private readonly filaPreferencias = criarFilaPreferencias<Config>(
+    () => this.config,
+    (nova) => {
+      this.config = nova;
+    },
+    async (nova) => {
+      await chrome.storage.local.set({ [CHAVE_CONFIG]: nova });
+      void espelharConfig(nova);
+    },
+  );
   private elAnexo!: HTMLElement;
   private elMenu!: HTMLElement;
   private elPensando!: HTMLElement;
@@ -528,15 +535,13 @@ class App {
   async iniciar(): Promise<void> {
     await this.ponte.iniciar();
     const salvo = (await chrome.storage.local.get(CHAVE_CONFIG))[CHAVE_CONFIG] as Partial<Config> | undefined;
-    this.config = {
-      ...this.config,
-      ...salvo,
-      tema: normalizarTema(salvo?.tema ?? this.config.tema),
-      modelosOcultos: normalizarModelosOcultos(salvo?.modelosOcultos ?? this.config.modelosOcultos),
-    };
+    this.config = mesclarConfigPainel(this.config, salvo);
     this.temaSeiBruto = await lerTemaDoSei();
     this.aplicarTemaAtual();
-    this.mqlEscuro?.addEventListener("change", () => this.aplicarTemaAtual());
+    this.mqlEscuro?.addEventListener("change", () => {
+      this.aplicarTemaAtual();
+      for (const redesenhar of this.redesenharConfig) redesenhar();
+    });
     this.skills = await listarSkills();
     this.colecoes = await listarColecoes();
     this.regras = await listarRegras();
@@ -562,10 +567,10 @@ class App {
           if (deveAgendar(Object.keys(mud))) this.agendarArquivo();
           if (mud[CHAVE_STATUS]) this.redesenharArquivo?.();
           const cfg = mud[CHAVE_CONFIG]?.newValue as Partial<Config> | undefined;
-          if (cfg && JSON.stringify({ ...this.config, ...cfg }) !== JSON.stringify(this.config)) {
+          if (cfg && JSON.stringify(mesclarConfigPainel(this.config, cfg)) !== JSON.stringify(this.config)) {
             // A configuração mudou fora deste painel (o arquivo a trouxe, ou outra janela).
             const antes = this.config;
-            this.config = { ...this.config, ...cfg };
+            this.config = mesclarConfigPainel(this.config, cfg);
             this.configMudouDeFora(antes);
             for (const redesenhar of this.redesenharConfig) redesenhar();
           }
@@ -578,6 +583,7 @@ class App {
         if (area === "sync" && CHAVE_TEMA in mud) {
           this.temaSeiBruto = mud[CHAVE_TEMA].newValue ?? null;
           this.aplicarTemaAtual();
+          for (const redesenhar of this.redesenharConfig) redesenhar();
         }
         // Outro computador mudou a configuração: traz para cá sem recarregar.
         // O `espelhar` deste navegador também dispara isto; `aplicarDoSync` é
@@ -625,28 +631,33 @@ class App {
         type: "button",
         class: "plana btn-modelos",
         title: "Escolher um modelo da rotina (4ª CRE/GAD) ou um modelo seu",
-        "aria-haspopup": "menu",
+        "aria-haspopup": "dialog",
         "aria-expanded": "false",
       },
       icone("livro", 15),
       h("span", {}, "Modelos"),
     );
+    this.elBtnModelos = btnModelos;
     const anexar = h("button", { class: "icone", title: "Anexar PDF, planilha CSV ou texto", "aria-label": "Anexar arquivo" }, icone("clipe"));
     const sugerir = h("button", { class: "icone", title: "Sugest\u00F5es de pedido", "aria-label": "Sugest\u00F5es de pedido" }, icone("lampada"));
 
-    const fecharMenus = () => {
+    const fecharMenus = (devolverFoco = false) => {
+      const eraModelos = !this.elMenu.hidden && this.elMenu.dataset.tipo === "modelos";
       this.elMenu.hidden = true;
       btnModelos.setAttribute("aria-expanded", "false");
+      if (devolverFoco && eraModelos) btnModelos.focus();
     };
 
     btnModelos.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const jaAberto = !this.elMenu.hidden && this.elMenu.dataset.tipo === "modelos";
       if (jaAberto) {
-        fecharMenus();
+        fecharMenus(true);
         return;
       }
       this.elMenu.dataset.tipo = "modelos";
+      this.elMenu.setAttribute("role", "region");
+      this.elMenu.setAttribute("aria-label", "Escolher modelo da rotina");
       const conteudo = menuDeModelos({
         skills: this.skills,
         ocultos: this.config.modelosOcultos,
@@ -709,6 +720,8 @@ class App {
       ev.stopPropagation();
       if (this.elMenu.hidden || this.elMenu.dataset.tipo !== "sugestoes") {
         this.elMenu.dataset.tipo = "sugestoes";
+        this.elMenu.setAttribute("role", "menu");
+        this.elMenu.removeAttribute("aria-label");
         btnModelos.setAttribute("aria-expanded", "false");
         this.elMenu.replaceChildren(
           ...this.botoesDeTarefa("menuitem"),
@@ -720,7 +733,7 @@ class App {
       }
     });
     document.addEventListener("click", () => fecharMenus());
-    document.addEventListener("keydown", (ev) => ev.key === "Escape" && fecharMenus());
+    document.addEventListener("keydown", (ev) => ev.key === "Escape" && fecharMenus(true));
 
     this.elEntrada.addEventListener("keydown", (ev) => {
       // Com a lista de skills aberta, as setas e o Enter são dela.
@@ -759,8 +772,9 @@ class App {
       title: "Alternar modo claro e escuro",
       "aria-label": "Mudar para modo escuro",
       onclick: () => {
-        const proximo = alternarTemaRapido(this.config.tema, this.temaSeiBruto, this.sistemaEstaEscuro());
-        void this.salvarPreferenciaPainel({ tema: proximo });
+        void this.salvarPreferenciaPainel((atual) => ({
+          tema: alternarTemaRapido(atual.tema, this.temaSeiBruto, this.sistemaEstaEscuro()),
+        }));
       },
     });
     this.aplicarTemaAtual();
@@ -836,6 +850,9 @@ class App {
     }
     const inicio = (campo.selectionStart ?? 0) - m[1].length - 1;
     this.elMenu.dataset.tipo = "skills";
+    this.elMenu.setAttribute("role", "menu");
+    this.elMenu.removeAttribute("aria-label");
+    this.elBtnModelos?.setAttribute("aria-expanded", "false");
     this.elMenu.replaceChildren(
       ...achadas.map((sk, i) =>
         h(
@@ -1080,6 +1097,7 @@ class App {
     this.elEnviar.setAttribute("aria-label", rotulo);
     this.elEnviar.disabled = !ocupado && (!this.elEntrada.value.trim() || Boolean(this.arquivada));
     this.elEntrada.disabled = Boolean(this.arquivada);
+    if (this.elBtnModelos) this.elBtnModelos.disabled = Boolean(this.arquivada);
     this.elEntrada.placeholder = this.arquivada ? "Conversa guardada: abra uma nova para escrever." : "Pe\u00E7a algo sobre o SEI...";
   }
 
@@ -1581,11 +1599,17 @@ class App {
     const novaColecao = h("button", { type: "button", title: "Trazer os modelos de uma pasta do GitHub" }, "Importar pasta do GitHub");
     const sincronizarAgora = h("button", { type: "button", title: "Conferir agora os arquivos no GitHub" }, "Sincronizar agora");
     const listaColecoes = h("div", { class: "skills" });
+    let modelosOcultosPendentes = [...this.config.modelosOcultos];
+    let salvoNesteModal = false;
     const atualizarRestaurar = () => {
-      linhaRestaurar.hidden = this.config.modelosOcultos.length === 0;
+      linhaRestaurar.hidden = modelosOcultosPendentes.length === 0;
     };
     restaurarProntos.addEventListener("click", () => {
-      void this.salvarPreferenciaPainel({ modelosOcultos: restaurarModelos() });
+      modelosOcultosPendentes = restaurarModelos();
+      novaSkill.focus();
+      atualizarRestaurar();
+      status.className = "status ok";
+      status.textContent = "Os 4 modelos prontos ser\u00E3o restaurados ao salvar.";
     });
     const desenharSkills = () => {
       listaColecoes.replaceChildren(
@@ -1713,13 +1737,19 @@ class App {
       valorInicial: this.config.tema,
       efetivoAuto: resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro()),
       aoMudar: (valor) => {
-        void this.salvarPreferenciaPainel({ tema: valor });
+        const efetivo = resolverTemaPainel(valor, this.temaSeiBruto, this.sistemaEstaEscuro());
+        aplicarTemaNoDocumento(document, efetivo, valor);
       },
     });
     // Enquanto a configuração está aberta, o que chega do sync redesenha as
     // listas; ao fechar, os redesenhos saem (o DOM deixou de existir).
     this.redesenharConfig = [
-      () => aparenciaUI.atualizar(this.config.tema, resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro())),
+      () => {
+        const efetivoAuto = resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro());
+        const atualSel = normalizarTema(aparenciaUI.select.value);
+        aparenciaUI.atualizar(atualSel, efetivoAuto);
+        if (atualSel === "auto") aplicarTemaNoDocumento(document, efetivoAuto, "auto");
+      },
       () => atualizarRestaurar(),
       () => atualizarResumos(),
       () => rotinasUI.redesenhar(),
@@ -2276,6 +2306,7 @@ class App {
       () => {
         ++consulta;
         geminiRapido.cancelar();
+        if (!salvoNesteModal) this.aplicarTemaAtual();
         this.redesenharConfig = [];
         this.redesenharArquivo = null;
         this.recarregarCamposConfig = null;
@@ -2295,10 +2326,13 @@ class App {
       const k = chave.value.trim();
       const enderecoLivre = comp ? normalizarUrl(url.value) : "";
       const endereco = enderecoDoServico(svc, enderecoLivre);
-      if (!k) return erro("Informe a chave.");
-      if (comp && !/^https?:\/\//.test(endereco)) return erro("Informe o endereço do serviço.");
+      const semChaveLocal = !soServico && !k && !this.config.chave;
+      if (!semChaveLocal) {
+        if (!k) return erro("Informe a chave.");
+        if (comp && !/^https?:\/\//.test(endereco)) return erro("Informe o endereço do serviço.");
+      }
       const id = consulta;
-      if (consultando && promessaConsulta) {
+      if (!semChaveLocal && consultando && promessaConsulta) {
         salvar.disabled = true;
         status.className = "status";
         status.textContent = "Aguarde a consulta dos modelos.";
@@ -2306,16 +2340,16 @@ class App {
         salvar.disabled = false;
         if (!dlg.open) return;
       }
-      if (id !== consulta) return erro("Os dados do serviço mudaram. Confira os campos e salve novamente.");
-      if (consultando) return erro("Aguarde a consulta dos modelos.");
-      const m = modeloAtual;
-      const aux = auxiliarAtual;
-      if (!m) return erro(comp ? "Informe o nome do modelo no serviço." : "Escolha o modelo.");
-      const mudou = k !== this.config.chave || svc !== this.config.servico || enderecoLivre !== this.config.url;
-      if (!comp && !catalogo && (mudou || m !== this.config.modelo || aux !== this.config.modeloAuxiliar)) {
+      if (!semChaveLocal && id !== consulta) return erro("Os dados do serviço mudaram. Confira os campos e salve novamente.");
+      if (!semChaveLocal && consultando) return erro("Aguarde a consulta dos modelos.");
+      const m = semChaveLocal ? this.config.modelo : modeloAtual;
+      const aux = semChaveLocal ? this.config.modeloAuxiliar : auxiliarAtual;
+      if (!semChaveLocal && !m) return erro(comp ? "Informe o nome do modelo no serviço." : "Escolha o modelo.");
+      const mudou = !semChaveLocal && (k !== this.config.chave || svc !== this.config.servico || enderecoLivre !== this.config.url);
+      if (!semChaveLocal && !comp && !catalogo && (mudou || m !== this.config.modelo || aux !== this.config.modeloAuxiliar)) {
         return erro("Atualize o catálogo antes de salvar a nova escolha.");
       }
-      if (catalogo && ((campoModeloEhSelect(svc, temCatalogo(), modeloOutro) && !catalogo.has(m)) ||
+      if (!semChaveLocal && catalogo && ((campoModeloEhSelect(svc, temCatalogo(), modeloOutro) && !catalogo.has(m)) ||
           (aux && campoModeloEhSelect(svc, temCatalogo(), modeloAuxOutro) && !catalogo.has(aux)))) {
         return erro("Escolha um modelo disponível no catálogo ou ajuste o modelo auxiliar.");
       }
@@ -2340,31 +2374,27 @@ class App {
       for (const [nome, campo, rotulo, min, max] of finos) {
         const v = numeroDe(campo, rotulo, min, max);
         if (v === null) {
-          // Abre onde está o campo errado: o grupo e, dentro dele, o controle fino.
-          controleDoModelo.closest("details.grupo")?.setAttribute("open", "");
-          controleDoModelo.closest("details.ajustes-modelo")?.setAttribute("open", "");
-          controleDoModelo.open = true;
-          controleDoModelo.scrollIntoView({ block: "center" });
+          revelarCampoInvalido(controleDoModelo);
           return;
         }
         if (v !== undefined) ajustes[nome] = v;
       }
       salvar.disabled = true;
       status.className = "status";
-      status.textContent = "Conferindo...";
-      if (!roteador && !(await autorizarEndereco(endereco))) return erro("O navegador não autorizou o acesso a esse serviço.");
-      if (mudou && (roteador || !catalogo)) {
+      status.textContent = semChaveLocal ? "Salvando..." : "Conferindo...";
+      if (!semChaveLocal && !roteador && !(await autorizarEndereco(endereco))) return erro("O navegador não autorizou o acesso a esse serviço.");
+      if (!semChaveLocal && mudou && (roteador || !catalogo)) {
         try {
           await conferirChave({ chave: k, servico: svc, url: endereco });
         } catch (e) { return erro((e as Error).message); }
       }
-      if (id !== consulta || m !== modeloAtual || aux !== auxiliarAtual || !dlg.open) return erro("A seleção mudou. Confira os campos e salve novamente.");
+      if (!semChaveLocal && (id !== consulta || m !== modeloAtual || aux !== auxiliarAtual || !dlg.open)) return erro("A seleção mudou. Confira os campos e salve novamente.");
       const nova = {
         reais: emReais.checked,
         guardar: guardar.checked,
         dias: Number(dias.value),
-        servico: svc,
-        url: enderecoLivre,
+        servico: semChaveLocal ? this.config.servico : svc,
+        url: semChaveLocal ? this.config.url : enderecoLivre,
         chave: k,
         modelo: m,
         nomes: nomes.checked,
@@ -2376,17 +2406,18 @@ class App {
         memoria: usarMemoria.checked,
         modeloAuxiliar: aux,
         tema: normalizarTema(aparenciaUI.select.value),
-        modelosOcultos: this.config.modelosOcultos,
+        modelosOcultos: modelosOcultosPendentes,
       };
       try {
         await this.aplicarConfig(soServico
           ? { ...this.config, servico: svc, url: enderecoLivre, chave: k, modelo: m, modeloAuxiliar: aux, ajustes }
           : nova);
+        salvoNesteModal = true;
       } catch {
         return erro("Não foi possível salvar neste navegador. Confira o armazenamento e tente novamente.");
       }
       dlg.close();
-      this.elStatusConfig.textContent = `Configuração salva neste navegador. Modelo: ${m}.`;
+      this.elStatusConfig.textContent = semChaveLocal ? "Configuração salva neste navegador." : `Configuração salva neste navegador. Modelo: ${m}.`;
       this.elEntrada.focus();
     });
     preencher([], servico.value as Servico);
@@ -3446,9 +3477,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       aoUsarTexto: (texto) => this.prepararNoCompositor(texto),
       aoUsarSkill: (sk) => this.prepararNoCompositor(`/${sk.slug} `),
       aoPersonalizar: (modelo) => this.editarSkill(null, () => this.redesenhar(), modelo),
-      aoOcultar: (id) => void this.salvarPreferenciaPainel({ modelosOcultos: ocultarModelo(this.config.modelosOcultos, id) }),
+      aoOcultar: (id) => void this.salvarPreferenciaPainel((atual) => ({ modelosOcultos: ocultarModelo(atual.modelosOcultos, id) })),
       aoCriar: () => this.editarSkill(null, () => this.redesenhar()),
-      aoRestaurar: () => void this.salvarPreferenciaPainel({ modelosOcultos: restaurarModelos() }),
+      aoRestaurar: () => void this.salvarPreferenciaPainel(() => ({ modelosOcultos: restaurarModelos() })),
     });
     return h(
       "div", { class: "vazio" },

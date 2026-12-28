@@ -10,6 +10,8 @@ import { configDoSync } from "../src/painel/espelho";
 import {
   alternarTemaRapido,
   aplicarTemaNoDocumento,
+  criarFilaPreferencias,
+  mesclarConfigPainel,
   normalizarModelosOcultos,
   normalizarTema,
   resolverTemaPainel,
@@ -88,5 +90,42 @@ export function verificarTema(): void {
 
     checar("mudar tema nao recria o Motor", mudouParaOMotor(legada, { ...legada, tema: "claro" }) === false);
     checar("ocultar modelo nao recria o Motor", mudouParaOMotor(legada, { ...legada, modelosOcultos: ["gad-baixa-bens"] }) === false);
+
+    const corrompida = mesclarConfigPainel(padrao, { tema: 123 as unknown as "auto", modelosOcultos: null as unknown as string[] });
+    checar("mesclarConfigPainel saneia tema e modelosOcultos nulos/invalidos de escrita externa", corrompida.tema === "auto" && Array.isArray(corrompida.modelosOcultos) && corrompida.modelosOcultos.length === 0);
   }
+}
+
+export async function verificarFilaPreferencias(): Promise<void> {
+  secao("tema: fila de preferencias evita perda de atualizacao em cliques rapidos");
+  let atual = configPadrao();
+  const gravados: string[][] = [];
+  let liberarPrimeira!: () => void;
+  let chamadas = 0;
+  const fila = criarFilaPreferencias(
+    () => atual,
+    (c) => {
+      atual = c;
+    },
+    async (c) => {
+      chamadas += 1;
+      if (chamadas === 1) {
+        await new Promise<void>((r) => {
+          liberarPrimeira = r;
+        });
+      }
+      gravados.push([...c.modelosOcultos]);
+    },
+  );
+  const p1 = fila((c) => ({ modelosOcultos: [...c.modelosOcultos, "gad-baixa-bens"] }));
+  const p2 = fila((c) => ({ modelosOcultos: [...c.modelosOcultos, "gad-minuta-despacho"] }));
+  await Promise.resolve();
+  liberarPrimeira();
+  await Promise.all([p1, p2]);
+  checar(
+    "dois cliques rapidos em Ocultar preservam ambos os ids sem perder o primeiro",
+    JSON.stringify(atual.modelosOcultos) === '["gad-baixa-bens","gad-minuta-despacho"]' &&
+      JSON.stringify(gravados[gravados.length - 1]) === '["gad-baixa-bens","gad-minuta-despacho"]',
+    { atual: atual.modelosOcultos, gravados },
+  );
 }

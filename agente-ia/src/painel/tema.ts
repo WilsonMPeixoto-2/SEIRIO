@@ -86,3 +86,34 @@ export async function lerTemaDoSei(): Promise<unknown> {
     return null;
   }
 }
+
+/** Mescla uma configuração externa/parcial garantindo `tema` e `modelosOcultos` sempre válidos. */
+export function mesclarConfigPainel<T extends { tema: TemaPainel; modelosOcultos: string[] }>(atual: T, parcial?: Partial<T>): T {
+  const combinada = parcial ? { ...atual, ...parcial } : { ...atual };
+  return {
+    ...combinada,
+    tema: normalizarTema(combinada.tema),
+    modelosOcultos: normalizarModelosOcultos(combinada.modelosOcultos),
+  };
+}
+
+/**
+ * Serializa atualizações de preferências do painel (`tema` / `modelosOcultos`):
+ * aplica a mudança otimistamente sobre o estado mais recente antes do `await`
+ * e encadeia as gravações em ordem, evitando perda de atualização em cliques rápidos.
+ */
+export function criarFilaPreferencias<T extends { tema: TemaPainel; modelosOcultos: string[] }>(
+  lerAtual: () => T,
+  definirAtual: (nova: T) => void,
+  gravar: (nova: T) => Promise<void>,
+): (atualizar: (atual: T) => Partial<Pick<T, "tema" | "modelosOcultos">>) => Promise<T> {
+  let cadeia: Promise<unknown> = Promise.resolve();
+  return (atualizar) => {
+    const anterior = lerAtual();
+    const nova = mesclarConfigPainel(anterior, atualizar(anterior) as Partial<T>);
+    definirAtual(nova);
+    const tarefa = cadeia.then(() => gravar(nova));
+    cadeia = tarefa.catch(() => undefined);
+    return tarefa.then(() => nova);
+  };
+}

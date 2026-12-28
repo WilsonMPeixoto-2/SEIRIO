@@ -7,7 +7,7 @@ import { DOMParser as DOMParserLinkedom } from "linkedom";
 import type { TelaAtual } from "../src/motor/motor";
 import { recarregarIntocados, type CampoDaConfig } from "../src/painel/campos-config";
 import { configPadrao } from "../src/painel/config";
-import { rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "../src/painel/config-ui";
+import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "../src/painel/config-ui";
 import { MODELOS_ROTINA_GAD } from "../src/painel/modelos-rotina";
 import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
 import type { SkillUsuario } from "../src/painel/skills";
@@ -47,7 +47,6 @@ export function verificarPainelUx(): void {
     };
 
     let caixa = "Rascunho ja escrito";
-    let envios = 0;
     let personalizado = "";
     let ocultado = "";
     let criou = 0;
@@ -80,7 +79,7 @@ export function verificarPainelUx(): void {
     const btnUsarPrestacao = secaoEl.querySelector<HTMLButtonElement>(`button[data-acao="usar"][data-modelo="${MODELOS_ROTINA_GAD[0]!.id}"]`);
     checar("botao Usar existe com nome acessivel contendo Usar", Boolean(btnUsarPrestacao && btnUsarPrestacao.getAttribute("aria-label")?.startsWith("Usar")));
     btnUsarPrestacao?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
-    checar("Usar preserva rascunho previo, inclui protocolo e nao dispara envio", caixa.startsWith("Rascunho ja escrito\n\n") && caixa.includes("000704.010786/2026-93") && envios === 0);
+    checar("Usar preserva rascunho previo e inclui protocolo sem limpar texto", caixa.startsWith("Rascunho ja escrito\n\n") && caixa.includes("000704.010786/2026-93"));
 
     const btnPers = secaoEl.querySelector<HTMLButtonElement>(`button[data-acao="personalizar"][data-modelo="${MODELOS_ROTINA_GAD[1]!.id}"]`);
     btnPers?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
@@ -121,6 +120,15 @@ export function verificarPainelUx(): void {
     checar("lista skill propria e modelos prontos nao ocultados", itensIniciais.length === 4, itensIniciais.length);
 
     const busca = menuEl.querySelector<HTMLInputElement>('input[type="search"]');
+    const listaRole = menuEl.querySelector(".menu-modelos-lista");
+    checar("busca fica fora de role=menu e a lista interna carrega role=menu", listaRole?.getAttribute("role") === "menu" && busca?.closest('[role="menu"]') === null);
+    let clicouFora = 0;
+    doc.body.addEventListener("click", () => {
+      clicouFora += 1;
+    });
+    const tituloGrupo = menuEl.querySelector(".menu-grupo-titulo");
+    tituloGrupo?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
+    checar("clique em titulo de grupo dentro do popover nao propaga para fechar menu", clicouFora === 0, clicouFora);
     checar("campo de busca acessivel existe sem exigir /", busca !== null && Boolean(busca.getAttribute("aria-label")));
     if (busca) {
       busca.value = "baixa";
@@ -128,8 +136,15 @@ export function verificarPainelUx(): void {
     }
     const filtrados = [...menuEl.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')];
     checar("busca parcial filtra pelo nome do modelo sem depender de /", filtrados.length === 1 && Boolean(filtrados[0]?.textContent?.includes("Baixa de Bens")), filtrados.length);
-    filtrados[0]?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
-    checar("clique no item filtrado seleciona o modelo correspondente", escolhido === "modelo:gad-baixa-bens", escolhido);
+    if (busca) {
+      const evDown = new doc.defaultView!.Event("keydown", { bubbles: true, cancelable: true }) as KeyboardEvent;
+      Object.defineProperty(evDown, "key", { value: "ArrowDown" });
+      busca.dispatchEvent(evDown);
+      const evEnter = new doc.defaultView!.Event("keydown", { bubbles: true, cancelable: true }) as KeyboardEvent;
+      Object.defineProperty(evEnter, "key", { value: "Enter" });
+      busca.dispatchEvent(evEnter);
+    }
+    checar("teclado ArrowDown + Enter na busca ativa o modelo filtrado", escolhido === "modelo:gad-baixa-bens", escolhido);
   });
 
   secao("painel-ux: cartao guia rapido acessivel");
@@ -175,13 +190,23 @@ export function verificarPainelUx(): void {
 
     const resumo = doc.createElement("small");
     resumo.textContent = "Regras, conectores e gasto";
-    const filho = doc.createElement("div");
-    filho.textContent = "Conectores externos";
-    const avancadas = secaoOpcoesAvancadas(resumo, filho);
+    const grupoInterno = doc.createElement("details");
+    grupoInterno.className = "grupo";
+    const controleInterno = doc.createElement("details") as HTMLDetailsElement;
+    controleInterno.className = "avancado";
+    controleInterno.textContent = "Conectores externos";
+    grupoInterno.append(controleInterno);
+    const avancadas = secaoOpcoesAvancadas(resumo, grupoInterno);
     doc.body.append(avancadas);
     const sumAv = avancadas.querySelector("summary");
     checar("opcoes avancadas nasce recolhida e sem heading no summary", avancadas.tagName === "DETAILS" && !avancadas.hasAttribute("open") && sumAv !== null && sumAv.querySelector("h1,h2,h3,h4,h5,h6") === null);
     checar("opcoes avancadas preserva os grupos avancados internos", Boolean(avancadas.textContent?.includes("Conectores externos")));
+
+    revelarCampoInvalido(controleInterno);
+    checar(
+      "revelarCampoInvalido abre tambem details.opcoes-avancadas, details.grupo e o controle interno",
+      avancadas.hasAttribute("open") && grupoInterno.hasAttribute("open") && controleInterno.open === true,
+    );
 
     const creditos = rodapeCreditosAgpl();
     checar(
