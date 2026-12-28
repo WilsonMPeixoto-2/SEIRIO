@@ -51,6 +51,7 @@ import { verificarCatalogoFase2 } from "./verificar-catalogo-fase2";
 import { verificarEvalsFase3 } from "./verificar-evals-fase3";
 import { verificarTema } from "./verificar-tema";
 import { verificarAtalhoTopo } from "./verificar-atalho-topo";
+import { verificarModelosRotina } from "./verificar-modelos-rotina";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -138,4 +139,5 @@ await verificarCatalogoFase2();
 await verificarEvalsFase3();
 verificarTema();
 verificarAtalhoTopo();
+verificarModelosRotina();
 resumo();
