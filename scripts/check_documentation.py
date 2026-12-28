@@ -8,6 +8,7 @@ import re
 import subprocess
 import urllib.request
 from pathlib import Path
+from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "WilsonMPeixoto-2/SEIRIO"
@@ -58,6 +59,22 @@ def get_text(ref, path):
 def has(s, items, where):
     for item in items:
         require(item in s, where + ": referência ausente " + item)
+
+def release_date(p):
+    # As datas de distribuição são apresentadas em Brasília (UTC-03:00).
+    published = datetime.fromisoformat(p["published_at"].replace("Z", "+00:00"))
+    local = published.astimezone(timezone(timedelta(hours=-3))).date()
+    return local.isoformat(), local.strftime("%d/%m/%Y")
+
+def date_markup(key, product):
+    iso, human = release_date(product)
+    return f'<p class="subline release-date" data-product="{key}">Publicado em <time datetime="{iso}">{human}</time></p>'
+
+def check_release_dates(html, c):
+    for key, product in c["products"].items():
+        marker = f'data-product="{key}"'
+        require(html.count(marker) == 1, key + ": data de lançamento ausente ou duplicada")
+        require(html.count(date_markup(key, product)) == 1, key + ": data de lançamento diverge do catálogo (Brasília)")
 
 def check_release(c):
     # Paginação: duas famílias de tags. Não confundir a última release global com Login.
@@ -114,6 +131,7 @@ def check_release(c):
         s = get_text("publicacao-sei-rio", path)
         has(s, [p["version"], p["manifest"], l["version"]], path)
         if route == "/":
+            check_release_dates(s, c)
             has(s, [p["installer"]["url"], p["installer"]["sha256"], p["source"]["url"], p["source"]["sha256"], l["installer"]["url"], l["installer"]["sha256"]], path)
         cfg = json.loads(get_text("publicacao-sei-rio", "site/vercel.json"))
         with urllib.request.urlopen(PORTAL + route, timeout=30) as res:
@@ -140,7 +158,20 @@ def selftest(c):
         except ValueError:
             continue
         raise ValueError("prova negativa não detectou hash inválido")
-    print("Provas negativas: 5/5.")
+    dates = "\n".join(date_markup(key, product) for key, product in c["products"].items())
+    check_release_dates(dates, c)
+    plus = date_markup("plus", c["products"]["plus"])
+    for bad in [dates.replace(plus, ""), dates + "\n" + plus,
+                dates.replace(plus, plus.replace("Publicado em", "Versão atualizada em")),
+                dates.replace(plus, plus.replace(release_date(c["products"]["plus"])[1], "01/01/2000"))]:
+        try:
+            check_release_dates(bad, c)
+        except ValueError:
+            continue
+        raise ValueError("prova negativa não detectou divergência de data publicada")
+    require(release_date({"published_at": "2026-12-28T01:00:00Z"}) == ("2026-12-27", "27/12/2026"),
+            "data de publicação deve considerar o horário de Brasília")
+    print("Provas negativas: 9/9; conversão de fuso conferida.")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

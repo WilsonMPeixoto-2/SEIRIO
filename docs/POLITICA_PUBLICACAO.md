@@ -15,7 +15,7 @@ As releases públicas não rascunho, não pré-release do GitHub, selecionadas s
 | CREDITOS.md, docs/LICENCA-E-FONTES.md, docs/PRIVACIDADE_SEI_RIO.md | master e linha Plus; demais branches apontam à fonte canônica | Versão, licença, origem, alterações reais de tratamento de dados; não anunciar garantias sem provas |
 | docs/continuity/README.md e registro da versão | linha Plus | Estado atual, histórico, testes, hashes, PR, CI, publicação, portal e limitações |
 | Manifest, receita, pipeline, FONTE-E-LICENCA.txt, release notes e artefatos | produto correspondente | Identidade e versões coerentes antes do merge; testar e confirmar pacote publicado; nenhuma mudança meramente documental recria tag/ZIP |
-| site/index.html, site/privacidade.html, site/README.md | publicacao-sei-rio | Versão, nomes, hashes, fonte, descrição, privacidade, CI e limitações; sem alteração visual desnecessária |
+| site/index.html, site/privacidade.html, site/README.md | publicacao-sei-rio | Versão, data de lançamento de cada edição em Brasília junto ao botão de download (elemento `time`), nomes, hashes, fonte, descrição, privacidade, CI e limitações; sem alteração visual desnecessária |
 | Domínio oficial da Vercel | produção | HTTP 200, paridade dos arquivos HTML publicados com o commit, seis cabeçalhos preservados, links de download da release atual |
 | Dossiê de loja | quando aplicável | Estado real; adequações exclusivas da Chrome Web Store estão fora do escopo atual; não afirmar aprovação |
 | Avisos em manuais e políticas herdados | todas as branches | Identificar conteúdo original/histórico e apontar para a política e instalação municipais vigentes. |
