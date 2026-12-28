@@ -1,8 +1,4 @@
 {
-  "js/editor/pagina.js": {
-    "sha256": "48e9f87844e64a0653346fb8eaea74496ee092f8a64cf52e368901acdd9aff58",
-    "reason": "Mundo da página do editor (hash atualizado após ajustes WCAG em sei-comum/src/ui/base.css na 1.5.2). Mantido da base até avaliação dedicada do editor municipal."
-  },
   "js/ponte-firefox.js": {
     "sha256": "0cd3d21ae66240d1d369c0704b7b7f673e6553119898bbbbbd46d65afa3fcc11",
     "reason": "Relé exclusivo do manifest MV2 do Firefox (não usado no Chrome MV3). Removido do instalador Chrome em DEAD_FILES_1_4_9."

@@ -1,12 +1,14 @@
 /**
  * Baixa a imagem e a devolve como data URI PNG (via canvas), para embuti-la no documento: o SEI nao deve
  * depender de imagem hospedada fora. Exige que o servidor da imagem permita CORS (`crossOrigin = anonymous`);
- * sem isso o canvas fica "contaminado" e a conversao falha.
+ * sem isso o canvas fica "contaminado" e a conversao falha. `referrerPolicy = "no-referrer"` evita enviar a
+ * URL institucional do documento no cabecalho Referer.
  */
 export function imagemParaDataUri(win: Window & typeof globalThis, src: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new win.Image();
     img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
     img.onload = () => {
       try {
         const canvas = win.document.createElement("canvas");

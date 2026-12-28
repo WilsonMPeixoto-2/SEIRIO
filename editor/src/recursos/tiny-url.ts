@@ -8,26 +8,63 @@ import type { Contexto, Recurso } from "./tipos";
 
 /**
  * Link curto do TinyURL (porte de `tiny-url.js` e do `ajaxTinyUrl` do monolito). O texto selecionado, se for
- * uma URL, ja preenche o campo; o nome personalizado so aceita letras, numeros e travessoes (>= 5 caracteres
- * no TinyURL). A resposta so e inserida se for um link do proprio TinyURL: nunca HTML nem esquema executavel.
+ * uma URL publica, ja preenche o campo; o nome personalizado so aceita letras, numeros e travessoes (>= 5
+ * caracteres no TinyURL). Protecao municipal: bloqueia hosts institucionais (`sei.rio`), credenciais na URL
+ * e parametros sensiveis (`infra_hash`, `id_procedimento`, `id_documento`, tokens/senhas), exige confirmacao
+ * explicita antes do envio e desabilita cookies, Referer e redirecionamentos. A resposta so e inserida se for
+ * um link HTTPS do proprio TinyURL: nunca HTML nem esquema executavel.
  */
 const ALIAS_VALIDO = /^[0-9A-Za-z-]+$/;
 const MSG_ALIAS_FORMATO = "O nome personalizado deve conter apenas letras, números e travessões!";
-const RESPOSTA_VALIDA = /^https?:\/\/tinyurl\.com\/[0-9A-Za-z-]+$/;
+const RESPOSTA_VALIDA = /^https:\/\/tinyurl\.com\/[0-9A-Za-z-]+$/;
+const PARAMS_SENSIVEIS = /^(infra_hash|infra_sistema|infra_unidade_atual|id_procedimento|id_documento|token|access_token|senha|password)$/i;
+const MSG_BLOQUEIO_INTERNO = "Links internos ou assinados não podem ser enviados ao TinyURL. Use apenas endereços públicos.";
+const MSG_CONFIRMACAO =
+  "O TinyURL receberá o endereço integral e o nome personalizado. Confirme que são públicos e não contêm informações protegidas.";
+
+function urlPermitidaParaTinyUrl(raw: string): "ok" | "invalida" | "interna" {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return "invalida";
+  }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (
+    !["https:", "http:"].includes(u.protocol) ||
+    u.username ||
+    u.password ||
+    host === "sei.rio" ||
+    host.endsWith(".sei.rio") ||
+    [...u.searchParams.keys()].some((k) => PARAMS_SENSIVEIS.test(k))
+  ) {
+    return "interna";
+  }
+  return "ok";
+}
 
 export const recurso: Recurso = {
   id: "tiny-url",
   globais(c: Contexto) {
     const avisar = (t: string) => avisarEditor(c.doc, t);
-    const rede = (url: string) => (c.fetch ?? c.win.fetch.bind(c.win))(url);
+    const rede = (url: string, init: RequestInit) => (c.fetch ?? c.win.fetch.bind(c.win))(url, init);
 
     /** Pede o link curto; `modo` "insert" poe no documento, "setinput" entrega ao campo do QR Code. */
     async function encurtar(urlLonga: string, alias: string, modo: "insert" | "setinput", editor?: object): Promise<boolean> {
+      const statusUrl = urlPermitidaParaTinyUrl(urlLonga);
+      if (statusUrl === "invalida") return (avisar("Digite um link público válido!"), false);
+      if (statusUrl === "interna") return (avisar(MSG_BLOQUEIO_INTERNO), false);
+      if (!c.win.confirm(MSG_CONFIRMACAO)) return false;
+
       const params = new URLSearchParams({ url: urlLonga });
       if (alias !== "") params.set("alias", alias);
       let resposta: Response;
       try {
-        resposta = await rede(`https://tinyurl.com/api-create.php?${params}`);
+        resposta = await rede(`https://tinyurl.com/api-create.php?${params}`, {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          redirect: "error",
+        });
       } catch {
         avisar("Erro: não foi possível gerar o link curto");
         return false;
@@ -54,7 +91,9 @@ export const recurso: Recurso = {
       const campoAlias = h("input", { type: "text", id: "aliasTiny" });
       const resultado = h("div", { id: "tinyResult" });
       const selecionado = String(c.win.getSelection?.() ?? "").trim();
-      if (selecionado !== "" && urlHttpValida(selecionado)) campoUrl.value = selecionado;
+      if (selecionado !== "" && urlHttpValida(selecionado) && urlPermitidaParaTinyUrl(selecionado) === "ok") {
+        campoUrl.value = selecionado;
+      }
 
       campoAlias.addEventListener("input", () => {
         resultado.replaceChildren();
@@ -62,7 +101,13 @@ export const recurso: Recurso = {
         if (alias === "") return;
         if (ALIAS_VALIDO.test(alias)) resultado.append(`Resultado: https://tinyurl.com/${alias}`);
         else
-          resultado.append(h("strong", { style: "color:red;" }, "O nome personalizado deve conter apenas letras, números e travessões."));
+          resultado.append(
+            h(
+              "strong",
+              { style: "color:var(--spro-perigo, #b42318);" },
+              "O nome personalizado deve conter apenas letras, números e travessões.",
+            ),
+          );
       });
 
       const dialogo = abrirDialogo(c.doc, {

@@ -8,13 +8,16 @@ import type { Contexto, Recurso } from "./tipos";
 
 /**
  * Equacao LaTeX (porte de `latex.js`): a formula vira imagem pelo servico CodeCogs e a imagem e EMBUTIDA no
- * documento como data URI (o SEI nao deve depender de imagem hospedada fora). O preview mostra a imagem
- * remota e troca pela embutida quando a conversao termina; so insere com a embutida pronta. A conversao de
- * uma digitacao antiga que chega atrasada e ignorada. A formula vai no `alt`, escapada.
+ * documento como data URI PNG (o SEI nao deve depender de imagem hospedada fora). Protecao municipal: abrir o
+ * dialogo, digitar ou chamar o global legado `updatePreviewLatex` NAO envia texto a terceiros; a requisicao so
+ * ocorre mediante clique autentico (`ev.isTrusted`) no botao "Gerar previa externa", com aviso explicito,
+ * codificacao por `encodeURIComponent` e validacao estrita de `data:image/png;base64,`. A conversao atrasada
+ * de uma solicitacao antiga e ignorada e a formula vai no `alt`, escapada.
  */
 const SERVICO = "https://latex.codecogs.com/png.latex?";
 const GUIA = "https://pt.wikipedia.org/wiki/Ajuda:Guia_de_edi%C3%A7%C3%A3o/F%C3%B3rmulas_TeX";
 const EDITOR_VISUAL = "https://editor.codecogs.com/";
+const DATA_URI_PNG = /^data:image\/png;base64,/i;
 
 interface Aberto {
   /** Instancia do editor onde o dialogo foi aberto: o <dialog> tira o foco, entao o Inserir nao pode adivinhar de novo. */
@@ -33,24 +36,32 @@ export const recurso: Recurso = {
     const converter = c.imagemParaDataUri ?? ((src: string) => imagemParaDataUri(c.win as Window & typeof globalThis, src));
     const avisar = (t: string) => avisarEditor(c.doc, t);
 
-    /** Redesenha o preview a partir da caixa de texto (o `updatePreviewLatex` do legado). */
-    function updatePreviewLatex(): void {
+    /** Invalida a previa atual sem enviar dados ao servico externo (tambem exposta como `updatePreviewLatex`). */
+    function invalidar(): void {
       const a = aberto;
       if (!a) return;
-      const formula = a.texto.value;
       a.geracao += 1;
-      const geracao = a.geracao;
       a.previa.replaceChildren();
       a.pronta = false;
       a.falhou = false;
-      if (formula === "") return;
-      const imagem = h("img", { src: `${SERVICO}${encodeURI(formula)}` });
-      a.previa.append(imagem);
-      converter(imagem.getAttribute("src") ?? "").then(
+    }
+
+    /** Envia a formula ao CodeCogs somente quando acionado explicitamente pelo usuario. */
+    function gerarPrevia(): void {
+      const a = aberto;
+      if (!a) return;
+      const formula = a.texto.value;
+      invalidar();
+      const geracao = a.geracao;
+      if (formula.trim() === "") return;
+      converter(`${SERVICO}${encodeURIComponent(formula)}`).then(
         (uri) => {
           if (aberto !== a || a.geracao !== geracao) return;
-          imagem.setAttribute("src", uri);
-          imagem.className = "img-base64";
+          if (!DATA_URI_PNG.test(uri)) {
+            a.falhou = true;
+            return;
+          }
+          a.previa.append(h("img", { src: uri, class: "img-base64" }));
           a.pronta = true;
         },
         () => {
@@ -63,10 +74,10 @@ export const recurso: Recurso = {
       const a = aberto;
       if (!a) return false;
       const formula = a.texto.value;
-      if (formula === "") return (avisar("Digite a equação"), false);
+      if (formula.trim() === "") return (avisar("Digite a equação"), false);
       if (a.falhou) return (avisar("Não foi possível carregar a imagem da equação"), false);
       const imagem = a.previa.querySelector("img");
-      if (!a.pronta || !imagem) return (avisar("Aguarde a equação carregar e tente de novo"), false);
+      if (!a.pronta || !imagem) return (avisar("Aguarde a equação carregar (clique em Gerar prévia externa) e tente de novo"), false);
       const ed = a.ed;
       const html = `<img class="img-base64" src="${escaparHtml(imagem.getAttribute("src") ?? "")}" alt="${escaparHtml(formula)}">`;
       c.adaptador.withEdit(ed, () => c.adaptador.insertHtml(ed, html));
@@ -77,7 +88,7 @@ export const recurso: Recurso = {
       const ed = c.adaptador.getInstance(this_);
       if (!ed) return;
       const texto = h("textarea", { id: "MathText", rows: "5" });
-      texto.addEventListener("input", updatePreviewLatex);
+      texto.addEventListener("input", invalidar);
       const previa = h("div", { id: "latexPreview", style: "text-align:center;margin:12px;min-height:24px;" });
       const dialogo = abrirDialogo(c.doc, {
         titulo: "Inserir Equação",
@@ -86,6 +97,18 @@ export const recurso: Recurso = {
         },
         conteudo: colunaDeFormulario(
           linhaDeCampo("Digite a equação no formato LaTeX/Mathematics:", texto),
+          h("p", { style: "font-size:12px;margin:0;" }, "A fórmula será enviada ao CodeCogs somente ao gerar a prévia. Não inclua dados protegidos."),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "spro-botao",
+              onclick: (ev: Event) => {
+                if (ev.isTrusted) gerarPrevia();
+              },
+            },
+            "Gerar prévia externa",
+          ),
           previa,
           h(
             "p",
@@ -115,15 +138,12 @@ export const recurso: Recurso = {
       });
       aberto = { ed, texto, previa, geracao: 0, pronta: false, falhou: false };
       const selecionado = String(c.win.getSelection?.() ?? "").trim();
-      if (selecionado !== "") {
-        texto.value = selecionado;
-        updatePreviewLatex();
-      }
+      if (selecionado !== "") texto.value = selecionado;
     }
 
     /** Compat: o antigo registrava um CKEDITOR.dialog (inexistente no CK5); o dialogo agora abre em `openDialogLatex`. */
     function getDialogLatex(): void {}
 
-    return { updatePreviewLatex, openDialogLatex, getDialogLatex };
+    return { updatePreviewLatex: invalidar, openDialogLatex, getDialogLatex };
   },
 };

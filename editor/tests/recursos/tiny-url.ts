@@ -7,9 +7,19 @@ import { checar, igual, secao } from "../util";
 
 interface Chamada {
   url: string;
+  init?: RequestInit;
 }
 
-function contexto(c: CasoEditor, respostas: Array<{ status: number; corpo: string } | Error>, chamadas: Chamada[]): Contexto {
+function contexto(
+  c: CasoEditor,
+  respostas: Array<{ status: number; corpo: string } | Error>,
+  chamadas: Chamada[],
+  confirmar: { permitir: boolean; vezes: number } = { permitir: true, vezes: 0 },
+): Contexto {
+  (c.win as unknown as { confirm(msg: string): boolean }).confirm = () => {
+    confirmar.vezes += 1;
+    return confirmar.permitir;
+  };
   return {
     adaptador: criarAdaptador(c.win),
     doc: c.doc,
@@ -17,8 +27,8 @@ function contexto(c: CasoEditor, respostas: Array<{ status: number; corpo: strin
     base: "",
     checkOpcao: () => true,
     verifyOpcao: () => false,
-    fetch: (async (url: string) => {
-      chamadas.push({ url });
+    fetch: (async (url: string, init?: RequestInit) => {
+      chamadas.push({ url, init });
       const r = respostas.shift();
       if (!r) throw new Error("sem resposta combinada");
       if (r instanceof Error) throw r;
@@ -35,13 +45,14 @@ export async function verificarTinyUrl(): Promise<void> {
     usarDocumento(c.doc);
     const chamadas: Chamada[] = [];
     const respostas: Array<{ status: number; corpo: string } | Error> = [];
-    const g = tinyUrl.globais(contexto(c, respostas, chamadas)) as Record<string, (...a: unknown[]) => unknown>;
+    const confirmar = { permitir: true, vezes: 0 };
+    const g = tinyUrl.globais(contexto(c, respostas, chamadas, confirmar)) as Record<string, (...a: unknown[]) => unknown>;
     const v = `[CK${c.versao}]`;
     igual(`tiny-url ${v}: globais`, Object.keys(g).sort(), ["ajaxTinyUrl", "getTinyUrl"]);
 
-    // abre o dialogo; texto selecionado que e URL preenche o campo
+    // abre o dialogo; texto selecionado que e URL publica preenche o campo
     selecionarTexto(c, primeiroP(c), "texto qualquer");
-    (c.win as unknown as Record<string, unknown>).getSelection = () => "https://sei.antaq.gov.br/documento/1";
+    (c.win as unknown as Record<string, unknown>).getSelection = () => "https://public.example/documento/1";
     g.getTinyUrl(null);
     const d = dialogoAberto(c.doc) as HTMLElement;
     igual(
@@ -49,7 +60,7 @@ export async function verificarTinyUrl(): Promise<void> {
       [d.querySelector("h2")?.textContent, !!campo(d, "urlTiny"), !!campo(d, "aliasTiny")],
       ["Gerar link curto do TinyURL", true, true],
     );
-    igual(`tiny-url ${v}: a selecao que e URL preenche o campo`, campo(d, "urlTiny").value, "https://sei.antaq.gov.br/documento/1");
+    igual(`tiny-url ${v}: a selecao que e URL publica preenche o campo`, campo(d, "urlTiny").value, "https://public.example/documento/1");
     checar(`tiny-url ${v}: sem botao Cancelar`, ![...d.querySelectorAll("button")].some((b) => /cancelar/i.test(b.textContent ?? "")));
 
     // alias: legenda ao digitar
@@ -61,20 +72,20 @@ export async function verificarTinyUrl(): Promise<void> {
     );
     digitar(campo(d, "aliasTiny"), "a b!");
     checar(
-      `tiny-url ${v}: alias invalido mostra o erro em vermelho`,
+      `tiny-url ${v}: alias invalido mostra o erro em destaque`,
       /apenas letras/.test(d.querySelector("#tinyResult strong")?.textContent ?? ""),
     );
 
-    // validacoes: nao chama a rede
+    // validacoes: nao chama a rede nem pede confirmacao
     digitar(campo(d, "urlTiny"), "nao e url");
     digitar(campo(d, "aliasTiny"), "");
     clicar(d, "Inserir");
     await tique();
     checar(
       `tiny-url ${v}: URL invalida avisa e nao chama a rede`,
-      chamadas.length === 0 && /Digite um link v/.test(c.doc.body.textContent ?? ""),
+      chamadas.length === 0 && confirmar.vezes === 0 && /Digite um link v/.test(c.doc.body.textContent ?? ""),
     );
-    digitar(campo(d, "urlTiny"), "https://sei.antaq.gov.br/x");
+    digitar(campo(d, "urlTiny"), "https://public.example/x");
     digitar(campo(d, "aliasTiny"), "ab c");
     clicar(d, "Inserir");
     await tique();
@@ -88,7 +99,30 @@ export async function verificarTinyUrl(): Promise<void> {
     );
     checar(`tiny-url ${v}: o dialogo continua aberto para corrigir`, !!dialogoAberto(c.doc));
 
-    // sucesso: chama o TinyURL e insere o link; o dialogo fecha
+    // protecao municipal: bloqueia hosts SEI.Rio, credenciais, parametros sensiveis e esquemas nao http(s) sem rede nem confirmacao
+    for (const bloqueada of [
+      "https://prefeitura.sei.rio/sei/controlador.php?id_procedimento=123",
+      "https://sei.rio./foo",
+      "https://other.invalid/foo?INFRA_HASH=abc",
+      "https://other.invalid/a?id_documento=123",
+      "https://other.invalid/a?token=segredo",
+      "https://user:password@public.invalid/",
+      "javascript:alert(1)",
+    ]) {
+      const ok = await g.ajaxTinyUrl(bloqueada, "", "setinput");
+      checar(`tiny-url ${v}: bloqueia URL interna/sensivel (${bloqueada})`, ok === false);
+    }
+    igual(`tiny-url ${v}: bloqueios nao acionam confirmacao nem rede`, [confirmar.vezes, chamadas.length], [0, 0]);
+
+    // cancelar confirmacao impede envio
+    confirmar.permitir = false;
+    checar(
+      `tiny-url ${v}: recusar confirmacao cancela envio de URL publica`,
+      (await g.ajaxTinyUrl("https://public.example/x", "meu-alias", "setinput")) === false && chamadas.length === 0 && confirmar.vezes === 1,
+    );
+    confirmar.permitir = true;
+
+    // sucesso: chama o TinyURL com isolamento de rede e insere o link; o dialogo fecha
     digitar(campo(d, "aliasTiny"), "meu-alias");
     respostas.push({ status: 200, corpo: "https://tinyurl.com/meu-alias\n" });
     clicar(d, "Inserir");
@@ -96,7 +130,12 @@ export async function verificarTinyUrl(): Promise<void> {
     igual(
       `tiny-url ${v}: pede ao TinyURL com url e alias codificados`,
       chamadas.at(-1)?.url,
-      "https://tinyurl.com/api-create.php?url=https%3A%2F%2Fsei.antaq.gov.br%2Fx&alias=meu-alias",
+      "https://tinyurl.com/api-create.php?url=https%3A%2F%2Fpublic.example%2Fx&alias=meu-alias",
+    );
+    igual(
+      `tiny-url ${v}: fetch envia sem credenciais, sem Referer e sem seguir redirecionamento`,
+      chamadas.at(-1)?.init,
+      { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" },
     );
     igual(
       `tiny-url ${v}: insere o link curto como ancora`,
@@ -104,6 +143,13 @@ export async function verificarTinyUrl(): Promise<void> {
       '<a href="https://tinyurl.com/meu-alias" class="ancoraSei" target="_blank">https://tinyurl.com/meu-alias</a>',
     );
     checar(`tiny-url ${v}: o dialogo fecha`, !dialogoAberto(c.doc));
+
+    // selecao com URL interna SEI.Rio nao e autopreenchida no dialogo
+    (c.win as unknown as Record<string, unknown>).getSelection = () => "https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_trabalhar";
+    g.getTinyUrl(null);
+    const dInterno = dialogoAberto(c.doc) as HTMLElement;
+    igual(`tiny-url ${v}: selecao de URL interna sei.rio nao preenche o campo`, campo(dInterno, "urlTiny").value, "");
+    (dInterno as unknown as HTMLDialogElement).close();
 
     // erros do servico
     for (const [status, mensagem] of [
@@ -113,7 +159,7 @@ export async function verificarTinyUrl(): Promise<void> {
       c.doc.body.querySelector(".spro-aviso")?.remove();
       respostas.push({ status, corpo: "" });
       const antes = ultimoInserido(c);
-      await g.ajaxTinyUrl("https://sei.antaq.gov.br/y", "", "insert");
+      await g.ajaxTinyUrl("https://public.example/y", "", "insert");
       checar(
         `tiny-url ${v}: HTTP ${status} avisa "${mensagem}" e nao insere`,
         (c.doc.body.textContent ?? "").includes(mensagem) && ultimoInserido(c) === antes,
@@ -121,27 +167,28 @@ export async function verificarTinyUrl(): Promise<void> {
     }
     c.doc.body.querySelector(".spro-aviso")?.remove();
     respostas.push(new Error("rede fora"));
-    await g.ajaxTinyUrl("https://sei.antaq.gov.br/y", "", "insert");
+    await g.ajaxTinyUrl("https://public.example/y", "", "insert");
     checar(`tiny-url ${v}: falha de rede avisa e nao lanca`, /não foi possível gerar o link curto/.test(c.doc.body.textContent ?? ""));
 
-    // resposta hostil: so link do proprio TinyURL entra no documento
+    // resposta hostil: so link HTTPS do proprio TinyURL entra no documento
     const antes = ultimoInserido(c);
     for (const hostil of [
       "javascript:alert(1)",
+      "http://tinyurl.com/downgrade",
       'https://tinyurl.com/x"><img src=x onerror=alert(1)>',
       "https://evil.example/x",
       "<b>oi</b>",
     ]) {
       respostas.push({ status: 200, corpo: hostil });
-      await g.ajaxTinyUrl("https://sei.antaq.gov.br/y", "", "insert");
+      await g.ajaxTinyUrl("https://public.example/y", "", "insert");
     }
-    checar(`tiny-url ${v}: resposta hostil (esquema executavel, marcacao, outro dominio) nao e inserida`, ultimoInserido(c) === antes);
+    checar(`tiny-url ${v}: resposta hostil (esquema executavel, http, marcacao, outro dominio) nao e inserida`, ultimoInserido(c) === antes);
 
     // modo setinput: entrega ao campo do QR Code
     const recebido: string[] = [];
     (c.win as unknown as Record<string, unknown>).setInputTinyUrl = (u: string) => recebido.push(u);
     respostas.push({ status: 200, corpo: "https://tinyurl.com/qr-1" });
-    await g.ajaxTinyUrl("https://sei.antaq.gov.br/z", "", "setinput");
+    await g.ajaxTinyUrl("https://public.example/z", "", "setinput");
     igual(`tiny-url ${v}: modo setinput entrega ao setInputTinyUrl`, recebido, ["https://tinyurl.com/qr-1"]);
   });
 
@@ -160,7 +207,7 @@ export async function verificarTinyUrl(): Promise<void> {
       (...a: unknown[]) => unknown
     >;
     f.focar("txaEditor_1");
-    (f.win as unknown as Record<string, unknown>).getSelection = () => "https://sei.antaq.gov.br/x";
+    (f.win as unknown as Record<string, unknown>).getSelection = () => "https://public.example/x";
     g.getTinyUrl(null);
     f.focar("txaEditor_2");
     clicar(dialogoAberto(f.doc) as HTMLElement, "Inserir");

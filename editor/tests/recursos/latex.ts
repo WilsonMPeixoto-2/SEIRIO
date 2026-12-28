@@ -24,6 +24,16 @@ function contexto(c: CasoEditor, conversoes: Conversao[]): Contexto {
 const texto = (d: HTMLElement) => d.querySelector("#MathText") as HTMLTextAreaElement;
 const img = (d: HTMLElement) => d.querySelector("#latexPreview img") as HTMLImageElement | null;
 
+/** Dispara clique autentico (`isTrusted: true`) no botao "Gerar previa externa". */
+function clicarPreviaAutentica(d: HTMLElement): void {
+  const b = [...d.querySelectorAll("button")].find((x) => (x.textContent ?? "").trim() === "Gerar prévia externa");
+  if (!b) throw new Error('botao "Gerar prévia externa" nao encontrado');
+  const Ev = (b.ownerDocument.defaultView as unknown as { Event: typeof Event }).Event;
+  const ev = new Ev("click", { bubbles: true });
+  Object.defineProperty(ev, "isTrusted", { value: true });
+  b.dispatchEvent(ev);
+}
+
 export async function verificarLatex(): Promise<void> {
   secao("recurso latex");
   await nosDoisEditores("latex", async (c: CasoEditor) => {
@@ -33,6 +43,7 @@ export async function verificarLatex(): Promise<void> {
     const g = latex.globais(contexto(c, conversoes)) as Record<string, (...a: unknown[]) => unknown>;
     igual(`latex ${v}: globais do contrato`, Object.keys(g).sort(), ["getDialogLatex", "openDialogLatex", "updatePreviewLatex"]);
 
+    // abrir com texto selecionado preenche o campo, MAS nao envia nada ao servico externo
     selecionarTexto(c, primeiroP(c), "x");
     (c.win as unknown as Record<string, unknown>).getSelection = () => "x^2";
     g.openDialogLatex(null);
@@ -48,29 +59,53 @@ export async function verificarLatex(): Promise<void> {
       [...d.querySelectorAll("a")].length === 2 &&
         [...d.querySelectorAll("a")].every((a) => a.getAttribute("target") === "_blank" && /noopener/.test(a.getAttribute("rel") ?? "")),
     );
-    igual(`latex ${v}: a selecao ja gera o preview (imagem remota enquanto converte)`, img(d)?.getAttribute("src"), `${BASE}x%5E2`);
+    checar(`latex ${v}: exibe aviso explicito de envio ao CodeCogs`, /CodeCogs/.test(d.textContent ?? ""));
+    igual(`latex ${v}: abrir dialogo com selecao NAO envia rede nem mostra imagem remota`, [conversoes.length, img(d)], [0, null]);
 
-    // digitar: preview com encodeURI e conversao para data URI
-    digitar(texto(d), "\\frac{a}{b}");
-    igual(`latex ${v}: preview usa encodeURI da formula`, img(d)?.getAttribute("src"), `${BASE}${encodeURI("\\frac{a}{b}")}`);
-    const ultima = conversoes.at(-1) as Conversao;
-    ultima.resolve("data:image/png;base64,FAKE");
+    // digitar ou chamar o global legado updatePreviewLatex NAO envia dados a terceiros
+    digitar(texto(d), "x+y&z");
+    g.updatePreviewLatex();
+    igual(`latex ${v}: input e updatePreviewLatex legado nao disparam rede`, conversoes.length, 0);
+
+    // clique sintetico (isTrusted=false) nao envia dados
+    clicar(d, "Gerar prévia externa");
+    igual(`latex ${v}: clique sintetico (isTrusted=false) nao dispara rede`, conversoes.length, 0);
+
+    // clique autentico gera previa com encodeURIComponent e so exibe imagem apos conversao PNG
+    clicarPreviaAutentica(d);
+    igual(`latex ${v}: previa usa encodeURIComponent da formula`, conversoes.at(-1)?.src, `${BASE}${encodeURIComponent("x+y&z")}`);
+    igual(`latex ${v}: antes da conversao nao ha img remota no DOM`, img(d), null);
+    conversoes.at(-1)?.resolve("data:image/png;base64,FAKE");
     await tique();
     igual(
-      `latex ${v}: depois de converter, o preview vira data URI`,
+      `latex ${v}: depois de converter, o preview mostra o data URI PNG`,
       [img(d)?.getAttribute("src"), img(d)?.getAttribute("class")],
       ["data:image/png;base64,FAKE", "img-base64"],
     );
 
-    // resposta atrasada de uma digitacao antiga nao sobrescreve a atual
+    // digitar novamente invalida a previa anterior sem enviar rede
+    digitar(texto(d), "nova");
+    igual(`latex ${v}: digitar invalida a previa anterior sem disparar rede`, [img(d), conversoes.length], [null, 1]);
+
+    // resposta atrasada de uma geracao antiga nao sobrescreve a atual
     conversoes.length = 0;
     digitar(texto(d), "a");
+    clicarPreviaAutentica(d);
     digitar(texto(d), "ab");
+    clicarPreviaAutentica(d);
     conversoes[1]?.resolve("data:image/png;base64,NOVA");
     await tique();
     conversoes[0]?.resolve("data:image/png;base64,VELHA");
     await tique();
-    igual(`latex ${v}: conversao atrasada da digitacao antiga e ignorada`, img(d)?.getAttribute("src"), "data:image/png;base64,NOVA");
+    igual(`latex ${v}: conversao atrasada de solicitacao antiga e ignorada`, img(d)?.getAttribute("src"), "data:image/png;base64,NOVA");
+
+    // resposta que nao e data:image/png;base64, e rejeitada
+    conversoes.length = 0;
+    digitar(texto(d), "c");
+    clicarPreviaAutentica(d);
+    conversoes[0]?.resolve("data:image/svg+xml,<svg onload=alert(1)>");
+    await tique();
+    igual(`latex ${v}: resposta nao PNG nao e aceita na previa`, img(d), null);
 
     // limpar apaga o preview
     digitar(texto(d), "");
@@ -86,6 +121,7 @@ export async function verificarLatex(): Promise<void> {
     // inserir enquanto converte
     conversoes.length = 0;
     digitar(texto(d), "E=mc^2");
+    clicarPreviaAutentica(d);
     c.doc.body.querySelector(".spro-aviso")?.remove();
     clicar(d, "Inserir");
     await tique();
@@ -111,6 +147,7 @@ export async function verificarLatex(): Promise<void> {
     conversoes.length = 0;
     g.openDialogLatex(null);
     const d2 = dialogoAberto(c.doc) as HTMLElement;
+    clicarPreviaAutentica(d2);
     conversoes[0]?.resolve("data:image/png;base64,H");
     await tique();
     clicar(d2, "Inserir");
@@ -128,6 +165,7 @@ export async function verificarLatex(): Promise<void> {
     g.openDialogLatex(null);
     const d3 = dialogoAberto(c.doc) as HTMLElement;
     digitar(texto(d3), "z");
+    clicarPreviaAutentica(d3);
     conversoes[0]?.reject(new Error("CORS"));
     await tique();
     c.doc.body.querySelector(".spro-aviso")?.remove();
@@ -164,9 +202,11 @@ export async function verificarLatex(): Promise<void> {
     (f.win as unknown as Record<string, unknown>).getSelection = () => "x";
     g.openDialogLatex(null);
     f.focar("txaEditor_2"); // o foco foi para outra secao editavel
+    const d = dialogoAberto(f.doc) as HTMLElement;
+    clicarPreviaAutentica(d);
     conv[0]?.resolve("data:image/png;base64,Z");
     await tique();
-    clicar(dialogoAberto(f.doc) as HTMLElement, "Inserir");
+    clicar(d, "Inserir");
     await tique();
     igual(
       "latex: a equacao vai para a secao onde o dialogo foi aberto",
