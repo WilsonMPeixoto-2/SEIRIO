@@ -8,6 +8,7 @@ Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trab
 
 | Edição | Alterações municipais e data de publicação em Brasília | Versão e fontes gratuitas |
 | --- | --- | --- |
+| **Plus 1.5.13** | Identidade visual municipal alinhada ao portal: novos ícones SEIRIO, cabeçalhos em azul-marinho e ciano, e revisão de nomes e rótulos visíveis em toda a extensão. Sem alteração de permissões, dados, formatos ou temas escolhidos pelo usuário. Publicada em **28/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.13) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.13/SEI_RIO_ESSENCIAL_1_5_13_FONTE_TESTES.zip) |
 | **Plus 1.5.12** | Integra Gemini fase 3, exportação DOCX local fiel a tabelas, numeração e estilos, 29 atualizações transitivas, Node 26.15.1, Chart.js 4.6.4 e Dropzone 6.3.5. Sem alteração de permissões no lote de manutenção. Publicada em **28/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.12) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.12/SEI_RIO_ESSENCIAL_1_5_12_FONTE_TESTES.zip) |
 | **Plus 1.5.11** | Manutenção das bibliotecas locais de sanitização HTML (DOMPurify 3.5.2), leitura CSV (Papa Parse 5.7.2) e conversão DOCX (html-to-docx 1.25.0), com dependências e ferramentas de testes dos 28 módulos atualizadas. Publicada em **26/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.11) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.11/SEI_RIO_ESSENCIAL_1_5_11_FONTE_TESTES.zip) |
 | **Plus 1.5.10** | Proteção de sessão com confirmação e navegação por teclado, preservação de nomes de downloads com porcentagem e impressão fiel ao documento original, sem os controles da extensão. Publicada em **23/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.10) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.10/SEI_RIO_ESSENCIAL_1_5_10_FONTE_TESTES.zip) |
@@ -114,3 +115,10 @@ No **Login 1.3.3**, a tag `acesso-legivel-v1.3.3` inclui `acesso-legivel/assembl
 
 - Instalador: SHA-256 `b902e8fd8f420a554994159ef9dc04d4dcf1203d9509d5930cd451a4aac58eaf`.
 - ZIP de fontes e testes: SHA-256 `2827d4cbdcd7806aa98dc54a4e510ee3f303f9fd386e62baa0e80aadfeb97d3f`.
+
+## Evidência Plus 1.5.13 (28/12/2026)
+
+[Build de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52239698782), commit 961bb875b139b6fbda8f295dbf8f12cd2180d2ba. [PR #81](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/81). Ícones derivados da arte própria do portal, incorporados sem nova dependência. Autoria upstream e AGPL preservadas.
+
+- Instalador: SHA-256 `513df8eefb3e0ed25d997ebc9566a03d8d579442d86a7c107be62d1763796b21`.
+- ZIP de fontes e testes: SHA-256 `2a4c133517d6eafdc50b2b253db7d5761835f9ba368d7814e5578272b341c0df`.
