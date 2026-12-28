@@ -669,6 +669,24 @@ dialog.modal[open]::backdrop { background: rgba(12, 16, 24, .42); backdrop-filte
 .grupo > summary:hover strong { color: var(--acento); }
 .grupo-corpo { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e3); }
 .rodape-modal { margin-top: var(--e2); }
+.restaurar-modelos-box { display: inline-flex; }
+.opcoes-avancadas { border: 1px dashed var(--linha-forte); border-radius: var(--r2); background: var(--superficie-2); }
+.opcoes-avancadas > summary {
+  cursor: pointer; padding: 11px var(--e3); list-style: none;
+  display: flex; flex-direction: column; gap: 2px; position: relative; padding-right: 32px;
+}
+.opcoes-avancadas > summary::-webkit-details-marker { display: none; }
+.opcoes-avancadas > summary strong { font-size: 13px; color: var(--ink); }
+.opcoes-avancadas > summary small { font-size: 11.5px; color: var(--ink-2); }
+.opcoes-avancadas > summary::after {
+  content: ""; position: absolute; right: var(--e3); top: 18px;
+  width: 7px; height: 7px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2);
+  transform: rotate(45deg); transition: transform .15s ease;
+}
+.opcoes-avancadas[open] > summary::after { transform: rotate(-135deg); top: 21px; }
+.opcoes-avancadas[open] > summary { border-bottom: 1px solid var(--linha); }
+.opcoes-avancadas-corpo { display: flex; flex-direction: column; gap: var(--e2); padding: var(--e3); }
+.creditos-agpl { font-size: 11.5px; color: var(--ink-2); text-align: center; padding: 6px var(--e2) 2px; border-top: 1px solid var(--linha); }
 
 /* Configuração rápida opcional do Google Gemini: cartão expansível acima dos seletores multiprovedor. */
 button.plana.atalho-gemini-rapido { font-size: 12px; color: var(--acento); }

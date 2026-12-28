@@ -47,6 +47,7 @@ import {
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
 import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
+import { rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "./config-ui";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -1574,10 +1575,18 @@ class App {
 
     // ------------------------------------------------- skills do usuário
     const listaSkills = h("div", { class: "skills" });
-    const novaSkill = h("button", {}, "Nova skill");
-    const novaColecao = h("button", { title: "Trazer as skills de uma pasta do GitHub" }, "Skills da equipe");
-    const sincronizarAgora = h("button", { title: "Conferir agora os arquivos no GitHub" }, "Sincronizar agora");
+    const novaSkill = h("button", { type: "button" }, "Novo modelo");
+    const restaurarProntos = h("button", { type: "button", class: "plana" }, "Restaurar modelos prontos");
+    const linhaRestaurar = h("div", { class: "restaurar-modelos-box" }, restaurarProntos);
+    const novaColecao = h("button", { type: "button", title: "Trazer os modelos de uma pasta do GitHub" }, "Importar pasta do GitHub");
+    const sincronizarAgora = h("button", { type: "button", title: "Conferir agora os arquivos no GitHub" }, "Sincronizar agora");
     const listaColecoes = h("div", { class: "skills" });
+    const atualizarRestaurar = () => {
+      linhaRestaurar.hidden = this.config.modelosOcultos.length === 0;
+    };
+    restaurarProntos.addEventListener("click", () => {
+      void this.salvarPreferenciaPainel({ modelosOcultos: restaurarModelos() });
+    });
     const desenharSkills = () => {
       listaColecoes.replaceChildren(
         ...this.colecoes.map((col) =>
@@ -1648,8 +1657,9 @@ class App {
                     ),
               ),
             )
-          : [h("div", { class: "ajuda" }, "Nenhuma skill ainda. Uma skill \u00E9 um texto com as regras da sua unidade \u2014 como \u00E9 um despacho de encaminhamento, o que a nota t\u00E9cnica precisa ter \u2014 que o agente carrega s\u00F3 quando o pedido \u00E9 daquele assunto.")]),
+          : [h("div", { class: "ajuda" }, "Nenhum modelo personalizado salvo ainda. Você pode criar um modelo próprio ou clicar em Personalizar nos modelos prontos da 4ª CRE/GAD.")]),
       );
+      atualizarRestaurar();
       atualizarResumos();
     };
     desenharSkills();
@@ -1670,17 +1680,24 @@ class App {
     const secaoSkills = h(
       "div",
       { class: "campo" },
-      h("label", {}, "Skills (instru\u00E7\u00F5es da sua unidade)"),
+      h("label", {}, "Meus modelos da rotina"),
       listaSkills,
-      listaColecoes,
-      h("div", { class: "com-botao" }, novaSkill, novaColecao, this.skills.some((x) => x.url && x.sincronizar) || this.colecoes.length ? sincronizarAgora : null),
+      h("div", { class: "com-botao" }, novaSkill, linhaRestaurar),
       h(
         "div",
         { class: "ajuda" },
-        "Na conversa, digite ",
+        "Seus modelos aparecem no botão Modelos da caixa de mensagem e na tela inicial (ou digitando ",
         h("code", {}, "/"),
-        " para escolher uma skill; o agente tamb\u00E9m carrega sozinho quando o assunto bate. O conte\u00FAdo pode ser colado ou vir de um arquivo .md do GitHub.",
+        "). Os 4 modelos prontos da 4ª CRE/GAD ficam disponíveis sem alterar seus modelos salvos.",
       ),
+    );
+    const secaoColecoesGitHub = h(
+      "div",
+      { class: "campo" },
+      h("label", {}, "Pasta de modelos da equipe (GitHub)"),
+      listaColecoes,
+      h("div", { class: "com-botao" }, novaColecao, this.skills.some((x) => x.url && x.sincronizar) || this.colecoes.length ? sincronizarAgora : null),
+      h("div", { class: "ajuda" }, "Opcional: importe e sincronize modelos compartilhados em uma pasta pública do GitHub."),
     );
 
     // ------------------------------------------------- rotinas
@@ -1690,9 +1707,25 @@ class App {
     const arquivoUI = opcoesArquivo ? secaoArquivo(opcoesArquivo) : null;
     this.redesenharArquivo = arquivoUI ? () => arquivoUI.redesenhar() : null;
     const secaoArquivoEl = arquivoUI?.elemento ?? null;
+
+    // ------------------------------------------------- aparência
+    const aparenciaUI = secaoAparencia({
+      valorInicial: this.config.tema,
+      efetivoAuto: resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro()),
+      aoMudar: (valor) => {
+        void this.salvarPreferenciaPainel({ tema: valor });
+      },
+    });
     // Enquanto a configuração está aberta, o que chega do sync redesenha as
     // listas; ao fechar, os redesenhos saem (o DOM deixou de existir).
-    this.redesenharConfig = [() => rotinasUI.redesenhar(), () => conectoresUI.redesenhar(), ...(arquivoUI ? [() => arquivoUI.redesenhar()] : [])];
+    this.redesenharConfig = [
+      () => aparenciaUI.atualizar(this.config.tema, resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro())),
+      () => atualizarRestaurar(),
+      () => atualizarResumos(),
+      () => rotinasUI.redesenhar(),
+      () => conectoresUI.redesenhar(),
+      ...(arquivoUI ? [() => arquivoUI.redesenhar()] : []),
+    ];
 
     // ------------------------------------------------- memória da unidade
     const usarMemoria = h("input", { type: "checkbox", class: "switch", ...(this.config.memoria ? { checked: true } : {}) });
@@ -1909,10 +1942,16 @@ class App {
 
     const resumos = {
       ia: h("small", {}),
+      aparencia: h("small", {}),
       sabe: h("small", {}),
-      pode: h("small", {}),
+      privacidade: h("small", {}),
+      avancadas: h("small", {}),
+      modeloOpcoes: h("small", {}),
+      regras: h("small", {}),
+      conectores: h("small", {}),
       gasto: h("small", {}),
       conversas: h("small", {}),
+      github: h("small", {}),
     };
     let primeiroGrupo = true;
     const grupo = (titulo: string, resumo: HTMLElement, ...filhos: Array<Node | null>) => {
@@ -1926,26 +1965,40 @@ class App {
         h("div", { class: "grupo-corpo" }, ...filhos),
       );
     };
+    const grupoAvancado = (titulo: string, resumo: HTMLElement, ...filhos: Array<Node | null>) =>
+      h(
+        "details",
+        { class: "grupo", name: "configuracao-avancada" },
+        h("summary", {}, h("strong", {}, titulo), resumo),
+        h("div", { class: "grupo-corpo" }, ...filhos),
+      );
     const qtd2 = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
     atualizarResumos = () => {
       const svc = SERVICOS[(servico.value as Servico) ?? this.config.servico];
       const nomeModelo = (campoModeloEhSelect(servico.value as Servico, temCatalogo(), modeloOutro) ? modelo.value : modeloLivre.value);
       resumos.ia.textContent = `${svc.nome.replace(/ \(.*\)$/, "")} \u00B7 ${nomeModelo || "sem modelo"}`;
-      const colecoes = this.colecoes.length ? `, ${qtd2(this.colecoes.length, "cole\u00E7\u00E3o", "cole\u00E7\u00F5es")}` : "";
-      resumos.sabe.textContent = `${qtd2(this.skills.length, "skill", "skills")}${colecoes} \u00B7 mem\u00F3ria ${usarMemoria.checked ? `com ${qtd2(this.memoria.length, "lembran\u00E7a", "lembran\u00E7as")}` : "desligada"}`;
+      const prefTema = normalizarTema(aparenciaUI.select.value);
+      const efetivoAuto = resolverTemaPainel("auto", this.temaSeiBruto, this.sistemaEstaEscuro());
+      resumos.aparencia.textContent = rotuloTema(prefTema, efetivoAuto);
+      resumos.sabe.textContent = `${qtd2(this.skills.length, "modelo salvo", "modelos salvos")} \u00B7 prefer\u00EAncias ${usarMemoria.checked ? `com ${qtd2(this.memoria.length, "nota", "notas")}` : "desligadas"}`;
+      resumos.privacidade.textContent = `${nomes.checked ? "nomes mascarados" : "nomes vis\u00EDveis"} \u00B7 ${cnpj.checked ? "CNPJ mascarado" : "CPF/e-mail protegidos"}`;
       const ativas = this.regras.filter((r) => r.ativa).length;
       const ligados = this.conectores.filter((c) => c.ativo).length;
-      resumos.pode.textContent = `${ativas ? qtd2(ativas, "regra ativa", "regras ativas") : "sem regras"} \u00B7 ${ligados ? qtd2(ligados, "conector", "conectores") : "sem conector"} \u00B7 ${nomes.checked ? "nomes mascarados" : "nomes vis\u00EDveis"}`;
+      resumos.regras.textContent = ativas ? qtd2(ativas, "regra ativa", "regras ativas") : "nenhuma regra";
+      resumos.conectores.textContent = ligados ? qtd2(ligados, "conector ativo", "conectores ativos") : "nenhum conector";
+      resumos.modeloOpcoes.textContent = `${auxiliarAtual ? `auxiliar ${auxiliarAtual}` : "mesmo modelo"} \u00B7 cache ${usarCache.checked ? "ligado" : "desligado"}`;
       const teto = [
         Number(limiteConversa.value) > 0 ? `R$ ${limiteConversa.value}/conversa` : "",
         Number(limiteDia.value) > 0 ? `R$ ${limiteDia.value}/dia` : "",
       ].filter(Boolean);
-      resumos.gasto.textContent = `${teto.length ? `teto ${teto.join(" e ")}` : "sem teto"} \u00B7 cache ${usarCache.checked ? "ligado" : "desligado"}`;
+      resumos.gasto.textContent = `${teto.length ? `teto ${teto.join(" e ")}` : "sem teto"} \u00B7 ${emReais.checked ? "em reais" : "em d\u00F3lares"}`;
       const ativa = this.rotinas.filter((r) => r.ativa).length;
       resumos.conversas.textContent = `${guardar.checked ? `guarda ${dias.value === "0" ? "sem limite" : `${dias.value} dias`}` : "n\u00E3o guarda"} \u00B7 ${ativa ? qtd2(ativa, "rotina", "rotinas") : "sem rotina"}`;
+      resumos.github.textContent = this.colecoes.length ? qtd2(this.colecoes.length, "pasta ligada", "pastas ligadas") : "opcional";
+      resumos.avancadas.textContent = "Ajustes do modelo, regras, conectores MCP, gasto, rotinas, GitHub e backup";
     };
     atualizarResumos();
-    for (const el of [servico, modelo, modeloLivre, nomes, cnpj, usarCache, usarMemoria, guardar, dias, limiteConversa, limiteDia])
+    for (const el of [servico, modelo, modeloLivre, aparenciaUI.select, nomes, cnpj, usarCache, usarMemoria, guardar, dias, limiteConversa, limiteDia, emReais])
       el.addEventListener("change", atualizarResumos);
 
     // A config que os campos mostram; quando ela muda fora do diálogo (o
@@ -1983,6 +2036,7 @@ class App {
       texto(maxTokens.campo, (c) => fino(c.ajustes.maxTokens)),
       texto(penFrequencia.campo, (c) => fino(c.ajustes.penalidadeFrequencia)),
       texto(penPresenca.campo, (c) => fino(c.ajustes.penalidadePresenca)),
+      { ler: () => aparenciaUI.select.value, escrever: (v) => aparenciaUI.definir(normalizarTema(v)), de: (c) => normalizarTema(c.tema) },
     ];
     this.recarregarCamposConfig = () => {
       const destinoAntes = enderecoDoServico(servico.value as Servico, url.value);
@@ -2064,12 +2118,52 @@ class App {
       aindaAberto: () => Boolean(modal?.open),
     });
 
+    const blocoOpcoesModelo = h(
+      "div",
+      { class: "campo" },
+      h(
+        "div",
+        { class: "campo-fino" },
+        h("label", {}, "Modelo das tarefas auxiliares"),
+        linhaAux,
+        h(
+          "small",
+          {},
+          "Quando o Assistente delega leituras pesadas, elas podem rodar num modelo mais barato (mini, flash, haiku). Precisa ser um modelo que saiba usar ferramentas.",
+        ),
+      ),
+      controleDoModelo,
+      h(
+        "label",
+        { class: "linha-switch" },
+        usarCache,
+        h(
+          "span",
+          {},
+          "Reaproveitar o pedido no cache do servi\u00E7o",
+          h("small", {}, "Marca o trecho que se repete (instru\u00E7\u00F5es, ferramentas, modelos) para o provedor cobrar menos por ele. Alguns modelos ignoram; nenhum perde qualidade."),
+        ),
+      ),
+    );
+    const blocoBaixados = secaoBaixados({
+      listar: async () => (this.baixados = await listarBaixados()),
+      apagar: async () => {
+        // O clique no botão é o gesto que o navegador exige para pedir a permissão.
+        await pedirPermissaoDeDownloads();
+        const r = await apagarBaixados();
+        this.baixados = [];
+        return r;
+      },
+      permitido: temPermissaoDeDownloads,
+      pedirPermissao: pedirPermissaoDeDownloads,
+    }).elemento;
+
     const salvar = h("button", { class: "primario" }, soServico ? "Salvar configuração" : "Salvar");
     const dlg = this.abrirModal({
       titulo: soServico ? "Chave e modelo" : "Configura\u00E7\u00E3o",
       corpo: [
         grupo(
-          "Servi\u00E7o de IA",
+          "Chave e modelo",
           resumos.ia,
           geminiRapido.elemento,
           h("div", { class: "campo" }, h("label", {}, "Serviço de IA"), servico, ajudaServico),
@@ -2090,116 +2184,90 @@ class App {
             ajudaModelo,
             notaCompativel,
           ),
-          h("details", { class: "ajustes-modelo", ...(!soServico ? { open: true } : {}) },
-            h("summary", {}, "Opções do modelo"),
-            h(
-              "div",
-              { class: "campo-fino" },
-              h("label", {}, "Modelo das tarefas auxiliares"),
-              linhaAux,
-              h(
-                "small",
-                {},
-                "Quando o agente delega leituras pesadas, elas podem rodar num modelo mais barato (mini, flash, haiku). Precisa ser um modelo que saiba usar ferramentas.",
-              ),
-            ),
-            controleDoModelo,
-          ),
+          soServico
+            ? h("details", { class: "ajustes-modelo" }, h("summary", {}, "Opções do modelo"), blocoOpcoesModelo)
+            : null,
         ),
-        grupo("O que o agente sabe", resumos.sabe, secaoSkills, secaoMemoria, campoInstrucoes),
+        grupo("Apar\u00EAncia", resumos.aparencia, aparenciaUI.elemento),
+        grupo("Modelos da rotina e prefer\u00EAncias", resumos.sabe, secaoSkills, secaoMemoria, campoInstrucoes),
         grupo(
-          "O que o agente pode",
-          resumos.pode,
-          secaoRegras,
-          conectoresUI.elemento,
+          "Privacidade e seguran\u00E7a",
+          resumos.privacidade,
           h(
             "div",
             { class: "campo" },
-            h("label", {}, "Privacidade"),
             h("label", { class: "linha-switch" }, nomes, h("span", {}, "Mascarar nomes de pessoas", h("small", {}, "Interessados e nomes ap\u00F3s \u201CSr.\u201D, \u201Crequerente\u201D, \u201Cfilho de\u201D..."))),
             h("label", { class: "linha-switch" }, cnpj, h("span", {}, "Mascarar tamb\u00E9m CNPJ", h("small", {}, "Empresas; CPF, e-mail e telefone s\u00E3o sempre mascarados."))),
             h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, PRIVACIDADE)),
           ),
-          secaoBaixados({
-            listar: async () => (this.baixados = await listarBaixados()),
-            apagar: async () => {
-              // O clique no botão é o gesto que o navegador exige para pedir a permissão.
-              await pedirPermissaoDeDownloads();
-              const r = await apagarBaixados();
-              this.baixados = [];
-              return r;
-            },
-            permitido: temPermissaoDeDownloads,
-            pedirPermissao: pedirPermissaoDeDownloads,
-          }).elemento,
         ),
-        grupo(
-          "Gasto",
-          resumos.gasto,
-          h(
-            "div",
-            { class: "campo" },
-            h(
-              "label",
-              { class: "linha-switch" },
-              emReais,
-              h("span", {}, "Mostrar o gasto em reais", h("small", {}, "Convertido pela cota\u00E7\u00E3o do dia (PTAX do Banco Central). Desligado, o painel mostra em d\u00F3lares.")),
-            ),
-            h(
-              "div",
-              { class: "finos" },
-              h("div", { class: "campo-fino" }, h("label", {}, "Limite por conversa (R$)"), limiteConversa, h("small", {}, "Ao chegar no teto, a conversa para de aceitar perguntas. Em branco = sem limite.")),
-              h("div", { class: "campo-fino" }, h("label", {}, "Limite por dia (R$)"), limiteDia, h("small", {}, "Soma o que foi gasto hoje, em todas as conversas. Zera \u00E0 meia-noite.")),
-            ),
-            h("div", { class: "ajuda" }, gastoHoje),
-            h(
-              "label",
-              { class: "linha-switch" },
-              usarCache,
-              h(
-                "span",
-                {},
-                "Reaproveitar o pedido no cache do servi\u00E7o",
-                h("small", {}, "Marca o trecho que se repete (instru\u00E7\u00F5es, ferramentas, skills) para o provedor cobrar menos por ele. Alguns modelos ignoram; nenhum perde qualidade."),
+        soServico
+          ? null
+          : secaoOpcoesAvancadas(
+              resumos.avancadas,
+              grupoAvancado("Op\u00E7\u00F5es do modelo", resumos.modeloOpcoes, blocoOpcoesModelo),
+              grupoAvancado("Regras autom\u00E1ticas da unidade", resumos.regras, secaoRegras),
+              grupoAvancado("Conectores externos (MCP)", resumos.conectores, conectoresUI.elemento),
+              grupoAvancado(
+                "Limites de gasto e cota\u00E7\u00E3o",
+                resumos.gasto,
+                h(
+                  "div",
+                  { class: "campo" },
+                  h(
+                    "label",
+                    { class: "linha-switch" },
+                    emReais,
+                    h("span", {}, "Mostrar o gasto em reais", h("small", {}, "Convertido pela cota\u00E7\u00E3o do dia (PTAX do Banco Central). Desligado, o painel mostra em d\u00F3lares.")),
+                  ),
+                  h(
+                    "div",
+                    { class: "finos" },
+                    h("div", { class: "campo-fino" }, h("label", {}, "Limite por conversa (R$)"), limiteConversa, h("small", {}, "Ao chegar no teto, a conversa para de aceitar perguntas. Em branco = sem limite.")),
+                    h("div", { class: "campo-fino" }, h("label", {}, "Limite por dia (R$)"), limiteDia, h("small", {}, "Soma o que foi gasto hoje, em todas as conversas. Zera \u00E0 meia-noite.")),
+                  ),
+                  h("div", { class: "ajuda" }, gastoHoje),
+                ),
               ),
-            ),
-          ),
-        ),
-        grupo(
-          "Conversas e rotinas",
-          resumos.conversas,
-          h(
-            "div",
-            { class: "campo" },
-            h("label", { class: "linha-switch" }, guardar, h("span", {}, "Guardar as conversas neste navegador", h("small", {}, "Para reler e exportar depois, pelo rel\u00F3gio no topo do painel."))),
-            h("div", { class: "com-botao" }, h("span", { class: "ajuda" }, "Apagar depois de"), dias),
-            h(
-              "div",
-              { class: "nota" },
-              icone("baixar", 15),
-              h(
-                "span",
-                {},
-                "A configura\u00E7\u00E3o do agente acompanha a sua conta do navegador: instru\u00E7\u00F5es, regras, rotinas, mem\u00F3ria, conectores e fluxos aparecem nos seus outros computadores. Ficam S\u00D3 aqui a chave do servi\u00E7o de IA, os tokens dos conectores, o texto das skills coladas \u00E0 m\u00E3o (as do GitHub viajam pelo endere\u00E7o) e as conversas. Se o backup em arquivo estiver ligado, tudo isso vai para o arquivo (a chave e os tokens s\u00F3 se voc\u00EA marcar essa op\u00E7\u00E3o).",
+              grupoAvancado(
+                "Conversas guardadas e tarefas agendadas",
+                resumos.conversas,
+                h(
+                  "div",
+                  { class: "campo" },
+                  h("label", { class: "linha-switch" }, guardar, h("span", {}, "Guardar as conversas neste navegador", h("small", {}, "Para reler e exportar depois, pelo rel\u00F3gio no topo do painel."))),
+                  h("div", { class: "com-botao" }, h("span", { class: "ajuda" }, "Apagar depois de"), dias),
+                  h(
+                    "div",
+                    { class: "nota" },
+                    icone("baixar", 15),
+                    h(
+                      "span",
+                      {},
+                      "A configura\u00E7\u00E3o acompanha a sua conta do navegador: instru\u00E7\u00F5es, regras, rotinas, conectores e fluxos aparecem nos seus outros computadores. Ficam S\u00D3 aqui a chave do servi\u00E7o de IA, os tokens dos conectores, o texto dos modelos colados \u00E0 m\u00E3o (os do GitHub viajam pelo endere\u00E7o), as notas locais e as conversas.",
+                    ),
+                  ),
+                  h(
+                    "div",
+                    { class: "nota" },
+                    icone("escudo", 15),
+                    h(
+                      "span",
+                      {},
+                      "Fica guardada s\u00F3 a transcri\u00E7\u00E3o \u2014 o que apareceu na tela. O hist\u00F3rico que vai ao modelo e a tabela que liga [PESSOA_1] ao nome real morrem quando o navegador fecha, e por isso uma conversa guardada abre para ler e exportar, n\u00E3o para continuar.",
+                    ),
+                  ),
+                ),
+                secaoRotinasEl,
               ),
+              grupoAvancado("Pasta de modelos da equipe (GitHub)", resumos.github, secaoColecoesGitHub),
+              secaoArquivoEl ? grupoAvancado("Backup em arquivo", h("small", {}, "Opcional"), secaoArquivoEl) : null,
+              grupoAvancado("Arquivos baixados", h("small", {}, "Downloads feitos nas conversas"), blocoBaixados),
             ),
-            h(
-              "div",
-              { class: "nota" },
-              icone("escudo", 15),
-              h(
-                "span",
-                {},
-                "Fica guardada s\u00F3 a transcri\u00E7\u00E3o \u2014 o que apareceu na tela. O hist\u00F3rico que vai ao modelo e a tabela que liga [PESSOA_1] ao nome real morrem quando o navegador fecha, e por isso uma conversa guardada abre para ler e exportar, n\u00E3o para continuar.",
-              ),
-            ),
-          ),
-          secaoRotinasEl,
-        ),
-        secaoArquivoEl ? grupo("Backup em arquivo", h("small", {}, "Opcional"), secaoArquivoEl) : null,
         soServico ? null : h("div", { class: "nota atencao rodape-modal" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
+        soServico ? null : rodapeCreditosAgpl(),
       ],
-      acoes: [status, h("button", { onclick: () => dlg.close() }, "Cancelar"), salvar],
+      acoes: [status, h("button", { type: "button", onclick: () => dlg.close() }, "Cancelar"), salvar],
     });
 
     modal = dlg;
@@ -2307,7 +2375,7 @@ class App {
         cache: usarCache.checked,
         memoria: usarMemoria.checked,
         modeloAuxiliar: aux,
-        tema: this.config.tema,
+        tema: normalizarTema(aparenciaUI.select.value),
         modelosOcultos: this.config.modelosOcultos,
       };
       try {

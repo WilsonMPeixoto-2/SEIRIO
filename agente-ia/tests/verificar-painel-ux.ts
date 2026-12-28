@@ -5,6 +5,9 @@
 
 import { DOMParser as DOMParserLinkedom } from "linkedom";
 import type { TelaAtual } from "../src/motor/motor";
+import { recarregarIntocados, type CampoDaConfig } from "../src/painel/campos-config";
+import { configPadrao } from "../src/painel/config";
+import { rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "../src/painel/config-ui";
 import { MODELOS_ROTINA_GAD } from "../src/painel/modelos-rotina";
 import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
 import type { SkillUsuario } from "../src/painel/skills";
@@ -137,5 +140,53 @@ export function verificarPainelUx(): void {
     checar("guia rapido e um <details> recolhido por padrao", guia.tagName === "DETAILS" && !guia.hasAttribute("open"));
     checar("summary nao contem heading h1-h6 (acessibilidade Modern Web Guidance)", sumario !== null && sumario.querySelector("h1,h2,h3,h4,h5,h6") === null);
     checar("explica claramente que nunca assina nem tramita sem aprovacao", /nunca assino|n[ãa]o assino|aprova[çc][aã]o/i.test(guia.textContent ?? ""));
+  });
+
+  secao("painel-ux: configuracoes em 2 niveis, aparencia e creditos AGPL");
+  comDom((doc) => {
+    let escolhido = "";
+    const ap = secaoAparencia({
+      valorInicial: "auto",
+      efetivoAuto: "claro",
+      aoMudar: (v) => {
+        escolhido = v;
+      },
+    });
+    doc.body.append(ap.elemento);
+    const label = ap.elemento.querySelector<HTMLLabelElement>('label[for="campo-aparencia-painel"]');
+    const opts = [...ap.select.querySelectorAll("option")];
+    checar("aparencia tem label explicito conectado ao select com 3 opcoes", label !== null && ap.select.id === "campo-aparencia-painel" && opts.length === 3);
+    checar("opcao auto anuncia tema efetivo atual", opts[0]?.textContent === "Automático (atualmente claro)", opts[0]?.textContent);
+    ap.definir("escuro");
+    ap.select.dispatchEvent(new doc.defaultView!.Event("change", { bubbles: true }));
+    checar("mudanca no select chama aoMudar com escuro", escolhido === "escuro", escolhido);
+
+    ap.atualizar("auto", "escuro");
+    checar("atualizar sincroniza valor e rotulo do auto", ap.select.value === "auto" && opts[0]?.textContent === "Automático (atualmente escuro)");
+
+    const base = configPadrao();
+    const campoTema: CampoDaConfig = {
+      ler: () => ap.select.value,
+      escrever: (v) => ap.definir(v as "auto" | "claro" | "escuro"),
+      de: (c) => c.tema,
+    };
+    const trocados = recarregarIntocados([campoTema], base, { ...base, tema: "claro" });
+    checar("recarregarIntocados atualiza select de aparencia quando nao editado", trocados === 1 && ap.select.value === "claro");
+
+    const resumo = doc.createElement("small");
+    resumo.textContent = "Regras, conectores e gasto";
+    const filho = doc.createElement("div");
+    filho.textContent = "Conectores externos";
+    const avancadas = secaoOpcoesAvancadas(resumo, filho);
+    doc.body.append(avancadas);
+    const sumAv = avancadas.querySelector("summary");
+    checar("opcoes avancadas nasce recolhida e sem heading no summary", avancadas.tagName === "DETAILS" && !avancadas.hasAttribute("open") && sumAv !== null && sumAv.querySelector("h1,h2,h3,h4,h5,h6") === null);
+    checar("opcoes avancadas preserva os grupos avancados internos", Boolean(avancadas.textContent?.includes("Conectores externos")));
+
+    const creditos = rodapeCreditosAgpl();
+    checar(
+      "rodape preserva creditos SEIRIO Plus, SEI Pro Lab, Pedro Soares e GNU AGPL-3.0",
+      /SEIRIO Plus/.test(creditos.textContent ?? "") && /SEI Pro Lab/.test(creditos.textContent ?? "") && /Pedro Soares/.test(creditos.textContent ?? "") && /AGPL-3\.0/.test(creditos.textContent ?? ""),
+    );
   });
 }
