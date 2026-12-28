@@ -132,6 +132,11 @@ UPSTREAM_3_9_7_LIBS = {
         'f96c99024c4c8a43c5ff4fcd840c3a2d84fdefba5b1f6f1454caf72ef5e2a9ba',
     ),
 }
+ATUALIZADAS_1_5_12 = {
+    'chart-4.6.4.umd.min.js': ('js/lib/chart.min.js', '372b48e7d4d88925b6209150e6089664f6fa8665bddf265d9996498c4d9f1f2f'),
+    'dropzone-6.3.5.min.js': ('js/lib/dropzone.min.js', 'dfeb042263220907e9106f00fcc19629246d0d00ac32a4edd3f9c47156df43d8'),
+    'dropzone-6.3.5.css': ('css/dropzone.min.css', '641de3e703311234facbaa80f55e008d10bd1d934d263efbcba77cbafa319130'),
+}
 ATUALIZADAS_1_5_1 = {
     'moment-2.31.0.min.js': (
         'js/lib/moment.min.js',
@@ -697,6 +702,7 @@ def install_updates(out, manifest):
     copy_checked_vendor(out, NOVAS_BIBLIOTECAS)
     copy_checked_vendor(out, UPSTREAM_3_9_7_LIBS)
     copy_checked_vendor(out, ATUALIZADAS_1_5_1)
+    copy_checked_vendor(out, ATUALIZADAS_1_5_12)
     # Atualiza Leaflet CSS para 1.9.4 preservando os estilos concatenados do leaflet-control-geocoder.
     lf_name, lf_sha = LEAFLET_1_9_4_CSS
     lf_bytes = (VENDOR_DIR / lf_name).read_bytes()
@@ -709,7 +715,7 @@ def install_updates(out, manifest):
         raise ValueError('Marcador .leaflet-control-geocoder ausente em css/leaflet.css')
     geo_tail = lf_old[lf_old.index(geo_marker):].lstrip()
     write(lf_path, lf_bytes.decode('utf-8').rstrip() + '\n\n' + geo_tail)
-    for project in ('jquery-migrate', 'lucide', 'tablesorter', 'moment', 'papaparse', 'leaflet', 'mammoth', 'html-to-docx'):
+    for project in ('jquery-migrate', 'lucide', 'tablesorter', 'moment', 'papaparse', 'leaflet', 'mammoth', 'html-to-docx', 'chartjs', 'dropzone'):
         filename = f'{project}-LICENSE.txt'
         shutil.copyfile(VENDOR_DIR / filename, out / 'licenses' / 'essencial' / filename)
     shutil.copyfile(VENDOR_DIR / 'jquery4-LICENSE.txt', out / 'licenses' / 'essencial' / 'jquery-LICENSE.txt')
@@ -2630,8 +2636,8 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         m.pop('options_page', None)
         if 'action' in m:
             m['action']['default_title'] = 'SEIRIO Plus — Configurações'
-        m['version'] = '3.9.5.23'
-        m['version_name'] = '1.5.11 (núcleo 3.9.5)'
+        m['version'] = '3.9.5.24'
+        m['version_name'] = '1.5.12 (núcleo 3.9.5)'
     pwd=[c for c in m['content_scripts'] if 'js/init_pwd.js' in c.get('js',[])]
     if len(pwd)!=1:raise ValueError('Manifest original inesperado')
     if HOST+'/sip/*login.php*' not in pwd[0].setdefault('exclude_matches',[]):
@@ -2661,15 +2667,15 @@ def assemble(base,legacy,out,archive,license_path=None, *, modernizar=False, pdf
         license_path = license_path or Path(__file__).resolve().parent.parent / 'LICENSE.txt'
         if atualizado:
             source_note = (
-                'SEIRIO Plus (SEI.RIO Essencial) 1.5.11 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
+                'SEIRIO Plus (SEI.RIO Essencial) 1.5.12 — versão modificada do SEI Pro Lab para o SEI.Rio\n'
                 'Adaptação independente do SEI Pro Lab (criado por Pedro Soares e colaboradores), autoria original preservada.\n'
                 'Base municipal: v3.9.5-rio.1 (cd9d0d31d85b1a3d651ac33405fe560074a221dd) + endurecimento próprio de segurança/privacidade/confiabilidade operacional + correções seletivas 3.9.6/3.9.7/3.9.8 + atualização completa de dependências e bibliotecas.\n'
                 'Licença: GNU Affero General Public License v3.0 (AGPL-3.0) — texto integral em LICENSE.txt.\n'
                 'Código-fonte exato, receita de montagem reproduzível e testes:\n'
-                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.11\n'
+                'https://github.com/WilsonMPeixoto-2/SEIRIO/tree/v3.9.5-rio.essencial-1.5.12\n'
                 'Central pública e política de privacidade: https://sei-rio-extensoes.vercel.app/\n'
                 'Projeto original: https://github.com/SEI-Pro/sei-pro\n'
-                'Licenças de terceiros (DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'
+                'Licenças de terceiros (Chart.js, Dropzone, DOMPurify, Font Awesome Free 5.15.4, html-to-docx, jQuery 4, jQuery Migrate, jQuery UI, JSZip, Leaflet, Lucide, Mammoth, Moment, Papa Parse, Tablesorter) em licenses/essencial.\n'
             )
     elif modernizar:
         source_note = source_note.replace('1.4 RC2', '1.4 RC3')

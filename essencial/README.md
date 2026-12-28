@@ -1,5 +1,7 @@
 # SEIRIO Plus — SEI.RIO Essencial 1.5.11
 
+> **Candidata 1.5.12** (manifesto `3.9.5.24`): manutenção de locks e Node, integração Gemini fase 3 e DOCX local. [Notas candidatas](https://github.com/WilsonMPeixoto-2/SEIRIO/blob/sei-rio-essencial-1-4/docs/continuity/NOTAS_PLUS_1_5_12.md). Até publicação verificada, a versão pública abaixo permanece 1.5.11.
+
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
 
 ## Novidades da 1.5.11 (manifesto `3.9.5.23`)

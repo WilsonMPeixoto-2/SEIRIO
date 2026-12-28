@@ -20,7 +20,7 @@ class TestAssembly(unittest.TestCase):
         if ATUALIZADO:
             self.assertEqual(m['name'], 'SEIRIO Plus — SEI.RIO Essencial')
             self.assertEqual(m['short_name'], 'SEIRIO Plus')
-            self.assertEqual((m['version'], m['version_name']), ('3.9.5.23', '1.5.11 (núcleo 3.9.5)'))
+            self.assertEqual((m['version'], m['version_name']), ('3.9.5.24', '1.5.12 (núcleo 3.9.5)'))
             self.assertNotIn('options_page', m)
             self.assertEqual(m['options_ui']['page'], 'html/options.html')
             self.assertLessEqual(len(m['description']), 132)
@@ -315,6 +315,64 @@ class TestBrowser(unittest.TestCase):
             self.add_library('jquery-migrate-4.0.2.min.js')
         else:
             self.add_library('jquery-3.4.1.min.js')
+
+    @unittest.skipUnless(ATUALIZADO, 'Bibliotecas atuais e contrato de fila de upload')
+    def test_chart_and_dropzone_local_contract(self):
+        # A rota sintética intercepta o único POST; tráfego real segue bloqueado.
+        requests = []
+        def fixture(route):
+            requests.append((route.request.method, route.request.post_data or ''))
+            route.fulfill(status=200, headers={'access-control-allow-origin': '*'},
+                          body='codigo#arquivo#ok')
+        self.page.route('https://fixture.invalid/upload', fixture)
+        self.page.set_content('<canvas id="chart" width="300" height="150"></canvas>'
+                              '<div id="u"><button id="dz-infoupload">Add</button></div>'
+                              '<div id="uploadListPro"></div>')
+        self.add_library('chart.min.js')
+        self.assertEqual(self.page.evaluate('''() => {
+            const plot = new Chart(document.querySelector('#chart'), {
+                type: 'bar', data: {labels: ['A','B'], datasets: [{label:'fixture',data:[1,3]}]},
+                options: {animation:false,responsive:false}
+            });
+            const result = [Chart.version, plot.data.labels, plot.data.datasets[0].data];
+            plot.destroy(); return result;
+        }'''), ['4.6.4', ['A','B'], [1,3]])
+        self.add_library('dropzone.min.js')
+        self.assertEqual(self.page.evaluate('Dropzone.version'), '6.3.5')
+        self.page.evaluate(r'''() => {
+            window.events = [];
+            window.dz = new Dropzone('#u', {
+              url:'https://fixture.invalid/upload', createImageThumbnails:false,
+              autoProcessQueue:false, parallelUploads:1, clickable:'#dz-infoupload',
+              previewsContainer:'#uploadListPro', timeout:900000, paramName:'filArquivo',
+              renameFile: f => f.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[&/\#+()$~%'":*?<>{}]/g,'_'),
+              acceptedFiles:'.pdf',
+              previewTemplate:'<div class="dz-preview"><span data-dz-name></span><span data-dz-size></span><span data-dz-errormessage></span><span data-dz-uploadprogress></span><button data-dz-remove>Excluir</button></div>'
+            });
+            dz.on('addedfiles', f=>events.push(['addedfiles',f.length,dz.getQueuedFiles().length]));
+            dz.on('success', f=>events.push(['success',f.xhr.response,f.upload.filename]));
+        }''')
+        self.page.locator('input[type=file]').set_input_files([
+            {'name':'Ata & reunião.pdf','mimeType':'application/pdf','buffer':b'fixture A'},
+            {'name':'B.pdf','mimeType':'application/pdf','buffer':b'fixture B'},
+        ])
+        self.assertEqual(self.page.evaluate('dz.getQueuedFiles().map(f=>f.name)'), ['Ata & reunião.pdf','B.pdf'])
+        self.assertEqual(self.page.evaluate('events'), [['addedfiles',2,2]])
+        self.assertEqual(self.page.locator('.dz-preview').count(), 2)
+        self.assertEqual(requests, [])
+        self.page.evaluate('dz.processQueue()')
+        self.page.wait_for_function("events.some(e=>e[0]==='success')")
+        self.assertEqual(self.page.evaluate('events[-1] || events[events.length-1]'),
+                         ['success','codigo#arquivo#ok','Ata _ reuniao.pdf'])
+        self.assertEqual(self.page.evaluate('dz.getQueuedFiles().map(f=>f.name)'), ['B.pdf'])
+        self.assertEqual(self.page.locator('[data-dz-name]').first.text_content(), 'Ata & reunião.pdf')
+        self.assertEqual(len(requests),1)
+        self.assertEqual(requests[0][0],'POST')
+        self.assertIn('name="filArquivo"',requests[0][1])
+        self.assertIn('Ata _ reuniao.pdf',requests[0][1])
+        self.page.evaluate('dz.destroy()')
+        self.assertFalse(self.page.evaluate("!!document.querySelector('#u').dropzone"))
+        self.assertEqual(self.page.locator('input[type=file]').count(),0)
 
     @unittest.skipUnless(ATUALIZADO, 'Proteção de sessão e navegação por teclado')
     def test_session_warning_confirmation_and_keyboard(self):
