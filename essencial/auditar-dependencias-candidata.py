@@ -3,6 +3,7 @@ import concurrent.futures
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -10,17 +11,41 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path(os.environ["RUNNER_TEMP"]) / "auditoria-dependencias"
 OUT.mkdir(parents=True, exist_ok=True)
 REGISTRY = "https://registry.npmjs.org"
-TARGETS = {"@types/node": "26.6.12", "tsx": "4.23.16", "puppeteer-core": "26.1.0", "fflate": "0.8.4"}
-VENDORS = {
-    "dompurify": "3.5.1", "jquery": "4.1.0", "jquery-migrate": "4.0.2",
-    "jquery-ui": "1.14.2", "jszip": "3.10.2", "leaflet": "1.9.4",
-    "@turbodocx/html-to-docx": "1.24.0", "mammoth": "1.13.1",
-    "moment": "2.31.0", "papaparse": "5.7.1", "tablesorter": "2.32.0",
-    "@fortawesome/fontawesome-free": "5.15.4", "filerobot-image-editor": "4.2.0",
-    "chosen-js": None, "crypto-js": None, "dropzone": None, "jkanban": None,
-    "jmespath": None, "jquery-mask-plugin": None, "jszip-utils": None,
-    "leaflet-control-geocoder": None, "moment-duration-format": None,
+VENDOR_ROOT = ROOT / "essencial" / "vendor"
+# As identificacoes vem dos arquivos reais, nunca de uma lista de versoes antigas.
+VENDOR_FILES = {
+    "dompurify": ("purify.min.js", r"DOMPurify\s+([\d.]+)"),
+    "jquery": ("jquery-*.min.js", r"jQuery v([\d.]+)"),
+    "jquery-migrate": ("jquery-migrate-*.min.js", r"jQuery Migrate v([\d.]+)"),
+    "jquery-ui": ("jquery-ui.min.js", r"jQuery UI - v([\d.]+)"),
+    "jszip": ("jszip.min.js", r"JSZip v([\d.]+)"),
+    "leaflet": ("leaflet-*.js", r"Leaflet ([\d.]+)"),
+    "@turbodocx/html-to-docx": ("html-to-docx-*.browser.js", r"html-to-docx-([\d.]+)\.browser\.js"),
+    "mammoth": ("mammoth-*.browser.min.js", r"mammoth-([\d.]+)\.browser\.min\.js"),
+    "moment": ("moment-*.min.js", r"moment-([\d.]+)\.min\.js"),
+    "papaparse": ("papaparse-*.min.js", r"papaparse-([\d.]+)\.min\.js"),
+    "tablesorter": ("jquery.tablesorter-*.min.js", r"tablesorter-([\d.]+)\.min\.js"),
 }
+
+def vendor_versions():
+    result = {name: None for name in (
+        "@fortawesome/fontawesome-free", "filerobot-image-editor", "chosen-js",
+        "crypto-js", "dropzone", "jkanban", "jmespath", "jquery-mask-plugin",
+        "jszip-utils", "leaflet-control-geocoder", "moment-duration-format",
+        "chart.js", "jquery-qrcode", "html2canvas", "buffer", "frappe-gantt",
+        "jschardet", "favico.js",
+    )}
+    for name, (pattern, expression) in VENDOR_FILES.items():
+        versions = set()
+        for path in VENDOR_ROOT.glob(pattern):
+            data = path.name + " " + path.read_bytes()[:4096].decode("utf-8", errors="replace")
+            match = re.search(expression, data)
+            if match:
+                versions.add(match.group(1))
+        result[name] = next(iter(versions)) if len(versions) == 1 else None
+    return result
+
+VENDORS = vendor_versions()
 DEFINITIONS = sorted(ROOT.glob("*/package.json"))
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -55,26 +80,18 @@ def prepare(definition):
         shutil.copyfile(definition.parent / filename, dst / filename)
     old_manifest, old_lock = read(dst / "package.json"), read(dst / "package-lock.json")
     before = audit(dst, module + "-before")
-    direct = {**old_manifest.get("dependencies", {}), **old_manifest.get("devDependencies", {})}
-    commands = []
-    for group in ("devDependencies", "dependencies"):
-        selected = [f"{n}@{v}" for n,v in TARGETS.items() if n in old_manifest.get(group, {})]
-        if not selected:
-            continue
-        command = ["install", "--package-lock-only", "--no-audit", "--no-fund",
-                   "--save-dev" if group == "devDependencies" else "--save-prod",
-                   "--save-exact", *selected]
-        p = npm(command, dst)
-        commands.append({"packages": selected, "returncode": p.returncode, "stderr": p.stderr[-1000:]})
-        if p.returncode:
-            return {"module": module, "commands": commands, "before": before, "failed": True}
+    # Atualiza apenas a resolucao compatível com os manifests da copia.
+    command = ["update", "--package-lock-only", "--no-audit", "--no-fund"]
+    p = npm(command, dst)
+    commands = [{"command": command, "returncode": p.returncode, "stderr": p.stderr[-1000:]}]
+    if p.returncode:
+        return {"module": module, "commands": commands, "before": before, "failed": True}
     new_manifest, new_lock = read(dst / "package.json"), read(dst / "package-lock.json")
     after = audit(dst, module + "-after")
     changed = {k: v for k,v in new_lock["packages"].items() if old_lock["packages"].get(k) != v}
     deleted = sorted(set(old_lock["packages"]) - set(new_lock["packages"]))
-    for name, version in TARGETS.items():
-        if name in direct and new_lock["packages"].get("node_modules/" + name, {}).get("version") != version:
-            raise ValueError(f"{module}: versao nao resolvida {name}")
+    if new_manifest != old_manifest:
+        raise ValueError(f"{module}: npm update alterou manifest; revisar antes de publicar")
     return {"module": module, "before": before, "after": after, "commands": commands,
             "manifest": new_manifest if old_manifest != new_manifest else None,
             "changed": changed, "deleted": deleted,
