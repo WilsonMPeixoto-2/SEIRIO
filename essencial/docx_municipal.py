@@ -451,7 +451,12 @@ async function prepararHtmlDocxMunicipal(origDoc, opcoesEntrada) {
     var cfg = opcoesEntrada || {};
     var origHtml = origDoc && origDoc.documentElement;
     if (!origHtml) { throw new Error('Documento HTML indisponivel para exportacao DOCX.'); }
-    var htmlEl = origHtml.cloneNode(true);
+    // Clona em documento inerte (sem browsing context) para impedir que o navegador
+    // dispare fetch especulativo de <img src="https://..."> externos durante a clonagem.
+    var docInerte = (origDoc.implementation && origDoc.implementation.createHTMLDocument)
+        ? origDoc.implementation.createHTMLDocument('')
+        : null;
+    var htmlEl = docInerte ? docInerte.importNode(origHtml, true) : origHtml.cloneNode(true);
     var origBase = (origDoc.baseURI || (origDoc.location && origDoc.location.href) || window.location.href);
     var origemPermitida = cfg.origemPermitida;
     if (!origemPermitida) {
