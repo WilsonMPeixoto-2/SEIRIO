@@ -55,5 +55,17 @@ def aplicar_identidade_municipal(out, patch):
           r"extens\u00F5es incompat\u00EDveis ativas neste navegador")
     patch(out, "js/sei-functions-pro.js",
           '"label": "SEI Pro Lab"', '"label": "SEIRIO Plus"')
+    # Rótulos do CKEditor/visualização comprovados no ZIP efetivo.
+    # Identificadores, seletores, funções e rotuloMenu continuam iguais.
+    patch(out, "js/modules/editor/image-background.js",
+          r"r\u00F3tulo recuperado pelo SEI Pro)",
+          r"r\u00F3tulo recuperado pelo SEIRIO Plus)")
+    patch(out, "js/modules/editor/image-editor.js",
+          "label: 'Formatar imagem (SEI Pro)'", "label: 'Formatar imagem (SEIRIO Plus)'")
+    patch(out, "js/modules/editor/image-editor.js",
+          "label: 'Editar imagem (SEI Pro)'", "label: 'Editar imagem (SEIRIO Plus)'")
+    patch(out, "js/sei-pro-editor.js",
+          "grupo.setAttribute('aria-label', 'Tabela (SEI Pro)');",
+          "grupo.setAttribute('aria-label', 'Tabela (SEIRIO Plus)');")
     # CSS próprio sem escopo institucional; os HTML compilados já o referenciam.
     (out / "css" / "seirio-brand.css").write_bytes((BRAND_DIR / "seirio-brand.css").read_bytes())
