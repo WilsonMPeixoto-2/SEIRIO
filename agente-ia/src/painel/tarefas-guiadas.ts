@@ -11,7 +11,7 @@ export const TAREFAS_GUIADAS = {
   analise: { titulo: "Analisar processo", ajuda: "Ler árvore e documentos citando nº SEI, valores, prazos e pendências." },
 };
 
-export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaAtual | null, abrir: AbrirModal, usar: (pedido: string) => void): void {
+export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaAtual | null, abrir: AbrirModal, usar: (pedido: string) => void, executarBlocos?: (args: Record<string, unknown>) => void): void {
   const campos: HTMLElement[] = [];
   const campo = (nome: string, placeholder: string, valor = "") => {
     const entrada = h("input", { type: "text", placeholder, value: valor });
@@ -19,6 +19,7 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
     return entrada;
   };
   let pedido: () => string;
+  let blocos: (() => Record<string, unknown> | null) | null = null;
   if (tarefa === "pesquisa") {
     const assunto = campo("O que você procura?", "Assunto ou trecho do documento");
     assunto.required = true;
@@ -42,6 +43,13 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
     const enviar = h("input", { type: "checkbox" });
     campos.push(h("label", { class: "linha-switch" }, enviar, "Disponibilizar às unidades após minha aprovação"));
     enviar.addEventListener("change", () => { destino.required = enviar.checked; });
+    blocos = () => {
+      const numeros = documentos.value.trim().split(/[,;\s]+/).filter(Boolean);
+      if (!numeros.length || numeros.some(n => !/^\d+$/.test(n))) return null;
+      return { assunto: assunto.value.trim(), conjuntos: [{ documentos: [...new Set(numeros)] }],
+        unidades: destino.value.trim().split(/[,;\s]+/).filter(Boolean),
+        tamanho_bloco: Number(tamanho.value || 500), disponibilizar: enviar.checked };
+    };
     pedido = () => [
       "Prepare blocos de assinatura com a descrição “" + assunto.value.trim() + "”.",
       "Documentos ou critérios de pesquisa: " + documentos.value.trim() + ". Confira a elegibilidade e mostre as exclusões.",
@@ -100,7 +108,7 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
   const dialogo = abrir({
     titulo: TAREFAS_GUIADAS[tarefa].titulo, corpo: [formulario],
     acoes: [h("button", { type: "button", onclick: () => dialogo.close() }, "Cancelar"),
-      h("button", { class: "primario", type: "submit", form: formulario.id }, "Revisar pedido")],
+      h("button", { class: "primario", type: "submit", form: formulario.id }, tarefa === "blocos" && executarBlocos ? "Conferir e preparar" : "Revisar pedido")],
   });
   formulario.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -110,6 +118,11 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
         entrada.reportValidity();
         return;
       }
+    }
+    if (blocos && executarBlocos) {
+      const dados = blocos();
+      if (dados) { dialogo.close(); executarBlocos(dados); return; }
+      // Critérios em linguagem livre continuam sendo pesquisa assistida.
     }
     dialogo.close();
     usar(pedido());

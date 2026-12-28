@@ -304,7 +304,7 @@ export const TOOLS_SEI: DefTool[] = [
     rotulo: () => "Listar processos da unidade",
     executar: async (a, ctx) => {
       let cache = ctx.estado?.cacheCaixa ?? null;
-      if (!cache || a.atualizar === true || Date.now() - cache.quando > 120_000) {
+      if (!cache || a.atualizar === true || a.apenas_novos === true || Date.now() - cache.quando > 120_000) {
         cache = { quando: Date.now(), dados: await ctx.sei("caixa.listar", {}) };
         if (ctx.estado) ctx.estado.cacheCaixa = cache;
       }
@@ -317,6 +317,10 @@ export const TOOLS_SEI: DefTool[] = [
         const f = norm(a.filtro);
         lista = lista.filter((p) => norm([p.tipo, p.especificacao, ...((p.sinais as string[]) ?? [])].join(" ")).includes(f));
       }
+      const completos = cache.dados.completa !== false && cache.dados.total === cache.dados.processos.length;
+      const cobertura = { filtro_ativo: cache.dados.filtro ?? null, total_fonte: cache.dados.total, lidos: cache.dados.processos.length,
+        consultado_em: new Date(cache.quando).toISOString(),
+        estado_leitura: completos ? (lista.length ? "concluida" : "sem_resultado") : "parcial" };
       if (a.agrupar_por) {
         const cont = new Map<string, number>();
         for (const p of lista) {
@@ -326,11 +330,11 @@ export const TOOLS_SEI: DefTool[] = [
               : [String((a.agrupar_por === "atribuido" ? p.atribuido : a.agrupar_por === "grupo" ? p.grupo : p.tipo) || "(nenhum)")];
           for (const k of chaves.length ? chaves : ["(nenhum)"]) cont.set(k, (cont.get(k) ?? 0) + 1);
         }
-        return { total: lista.length, grupos: [...cont].sort((x, y) => y[1] - x[1]).map(([nome, quantidade]) => ({ nome, quantidade })) };
+        return { ...cobertura, total: lista.length, grupos: [...cont].sort((x, y) => y[1] - x[1]).map(([nome, quantidade]) => ({ nome, quantidade })) };
       }
       const limite = Number(a.limite ?? 100);
       const pagina = Number(a.pagina ?? 1);
-      return { total: lista.length, pagina, paginas: Math.ceil(lista.length / limite), processos: lista.slice((pagina - 1) * limite, pagina * limite) };
+      return { ...cobertura, total: lista.length, pagina, paginas: Math.ceil(lista.length / limite), processos: lista.slice((pagina - 1) * limite, pagina * limite) };
     },
   }),
 

@@ -162,6 +162,7 @@ export async function verificarCatalogoFase2(): Promise<void> {
         id: keyof typeof TAREFAS_GUIADAS,
         tela: TelaAtual | null,
         preencher: (form: HTMLFormElement) => void,
+        executarBlocos?: (args: Record<string, unknown>) => void,
       ): { pedido: string; fechou: boolean; form: HTMLFormElement } => {
         let pedido = "";
         let fechou = false;
@@ -174,7 +175,7 @@ export async function verificarCatalogoFase2(): Promise<void> {
           formRef = dlg.querySelector("form") as HTMLFormElement;
           return dlg;
         };
-        prepararTarefa(id, tela, abrir, (p) => { pedido = p; });
+        prepararTarefa(id, tela, abrir, (p) => { pedido = p; }, executarBlocos);
         const form = formRef!;
         preencher(form);
         form.dispatchEvent(new EvCtor("submit", { cancelable: true }));
@@ -211,6 +212,21 @@ export async function verificarCatalogoFase2(): Promise<void> {
           inputs[2].value = "Encaminhar resposta";
         },
       );
+
+      let blocoDireto: Record<string, unknown> | null = null;
+      const rBlocos = rodarTarefa("blocos", { documento: { numero: "101" } }, form => {
+        const inputs = [...form.querySelectorAll<HTMLInputElement>("input")];
+        inputs[0].value = "Bloco teste";
+        inputs[1].value = "101, 102, 101";
+        inputs[2].value = "SME-AJ";
+        inputs[3].value = "20";
+        inputs[4].checked = true;
+      }, dados => { blocoDireto = dados; });
+      checar("bloco guiado usa dados estruturados sem gerar pedido para modelo",
+        rBlocos.fechou && !rBlocos.pedido && JSON.stringify(blocoDireto) === JSON.stringify({
+          assunto: "Bloco teste", conjuntos: [{ documentos: ["101", "102"] }],
+          unidades: ["SME-AJ"], tamanho_bloco: 20, disponibilizar: true,
+        }), blocoDireto);
 
       const rTramitacao = rodarTarefa(
         "tramitacao",

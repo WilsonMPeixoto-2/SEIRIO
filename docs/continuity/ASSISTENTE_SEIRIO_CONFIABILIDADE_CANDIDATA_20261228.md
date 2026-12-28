@@ -1,0 +1,20 @@
+# Assistente SEIRIO — candidata de confiabilidade, 28/12/2026
+
+Base: `e216a6b62e20346d3b8d5e4b7dcd2e0bd60e1c1b` (Plus 1.5.13). Esta é uma proposta isolada, não uma publicação estável. A versão instalada, release e portal não foram alterados.
+
+## Mudanças
+- A caixa é relida a cada pedido; usa limites explícitos e distingue cobertura integral, filtrada e parcial. Paginação interrompe páginas repetidas e preserva o total declarado. O módulo Favoritos só usa a caixa como trava quando a cobertura está integral.
+- Sessão/unidade é confirmada localmente e as operações são vinculadas ao contexto antes e depois da chamada. A mudança de contexto após aprovação impede novas operações; resultados parciais exigem conferência, não repetição automática.
+- Prompt com contexto minimizado e anonimizado. Atalhos de leitura deliberadamente estreitos, sem interpretação de pedidos de escrita.
+- Painel com estados do SEI e do modelo separados, consulta direta da caixa e teste opcional de duas chamadas com dados sintéticos. O teste não prova homologação institucional nem garante a capacidade de todos os modelos.
+- Formulário de blocos com números SEI explícitos executa o fluxo local existente: conferência individual, plano validado, aprovação, criação, inclusão e disponibilização (somente se marcada). Nenhuma assinatura é efetuada por esse atalho; critérios textuais continuam sob pesquisa assistida. Reusa regras, recibo e confirmação de estado já implementados no núcleo.
+
+## Verificações locais
+Node 24.24.0; instalações npm com lockfiles preservados. Testes sem acesso a dados institucionais.
+- agente-ia: `npm run tipos` e `node --import tsx tests/verificar.ts`: **2097** verificações, zero falhas.
+- sei-nucleo: `node --import tsx tests/verificar.ts`: **634**, zero falhas.
+- favoritos: `npm run tipos` e `node --import tsx tests/verificar.ts`: **631**, zero falhas.
+- Novos testes: mudança de unidade, cobertura parcial, paginação repetida/limite/filtro/vazia, teste de provedor sem ferramenta, escolha e recusa da aprovação, números exatos fornecidos pelo formulário, alteração de unidade pós-aprovação, atalho que não intercepta escrita.
+- Gate restante: CI oficial (28 módulos, montagem e Chromium), não substituído pelas verificações locais. Teste real com API Gemini/serviço configurado e homologação institucional separados. Usar somente dados sintéticos no teste externo do modelo. A aprovação de operações reais depende do usuário.
+
+Não alterar versão, permissões ou créditos durante esta fase. Só promover depois de validação, decisão de release e homologação adequada.

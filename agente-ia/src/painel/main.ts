@@ -1,3 +1,5 @@
+import { atalhoDeCaixa } from "./atalhos-locais";
+import { testarModeloComFerramenta } from "../motor/teste-conexao";
 /**
  * Painel lateral do Agente de IA.
  *
@@ -439,6 +441,8 @@ class App {
   /** Tela do SEI ao lado, para as sugestões combinarem com o que o usuário vê. */
   private tela: TelaAtual | null = null;
   private chaveTela = "";
+  private leituraTela = 0;
+  private estadoTela: "pendente" | "ok" | "falha" = "pendente";
   /** Cotação do dólar para o medidor; `null` enquanto não chega (ou sem rede). */
   private cambio: Cotacao | null = null;
   /** Conversa antiga aberta para leitura (sem como continuar: ver `historico.ts`). */
@@ -766,10 +770,17 @@ class App {
   private async lerTelaDoSei(): Promise<void> {
     const aba = this.ponte.atual();
     const chave = aba ? `${aba.id}|${aba.contexto ?? aba.titulo}` : "";
-    if (chave === this.chaveTela) return;
-    this.chaveTela = chave;
-    this.tela = aba ? ((await this.ponte.executar("tela", {}).catch(() => null)) as TelaAtual | null) : null;
+    if (chave === this.chaveTela && this.estadoTela === "ok") return;
+    const seq = ++this.leituraTela;
+    this.estadoTela = "pendente";
+    const tela = aba ? ((await this.ponte.executar("tela", {}).catch(() => null)) as TelaAtual | null) : null;
+    if (seq !== this.leituraTela || aba?.porta !== this.ponte.atual()?.porta ||
+        chave !== (this.ponte.atual() ? `${this.ponte.atual()!.id}|${this.ponte.atual()!.contexto ?? this.ponte.atual()!.titulo}` : "")) return;
+    this.tela = tela;
+    this.estadoTela = tela?.unidade && tela?.usuario ? "ok" : "falha";
+    this.chaveTela = this.estadoTela === "ok" ? chave : "";
     if (this.tela) this.tela.editores = this.ponte.editores();
+    this.mostrarEstadoAba();
     // A sugestão dos projetos depende da opção "Gerenciar Projetos": relida a cada tela (só no pacote com o módulo).
     await atualizarOpcaoProjetos();
     if (!this.transcricao.length && !this.arquivada) this.redesenhar();
@@ -930,10 +941,15 @@ class App {
   private atualizarAba(): void {
     if (!this.elAba) return;
     void this.lerTelaDoSei();
+    this.mostrarEstadoAba();
+  }
+
+  private mostrarEstadoAba(): void {
+    if (!this.elAba) return;
     const aba = this.ponte.atual();
     this.elAba.replaceChildren(
-      h("span", { class: `ponto${aba ? " on" : ""}` }),
-      aba ? `${aba.host} \u2014 ${aba.titulo.replace(/^SEI\s*-\s*/, "")}` : "Nenhuma aba do SEI conectada",
+      h("span", { class: `ponto${aba && this.estadoTela === "ok" ? " on" : ""}` }),
+      aba ? (this.estadoTela === "ok" ? `SEI conectado · ${this.tela?.unidade || aba.host}` : this.estadoTela === "pendente" ? "SEI: verificando tela…" : "SEI: tela não confirmada") : "Nenhuma aba do SEI conectada",
     );
     this.elAba.title = aba ? (this.elAba.textContent ?? "") : "Abra ou recarregue uma aba do SEI para o agente trabalhar nela.";
   }
@@ -2437,7 +2453,9 @@ class App {
       tools: new RegistroTools(soLeitura),
       filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
       privacidade: this.privacidade,
-      sei: (op, args, s2) => this.ponte.executar(op, args, s2),
+      sei: (op, args, s2, escopo) => this.ponte.executar(op, args, s2, escopo),
+      conexaoSei: () => this.ponte.atual()?.porta,
+      escopoSei: sinal => this.escopoDaSessao(sinal),
       limitePassos: 14,
       sistema: (tela, nonce) =>
         `${promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), "", nonce)}
@@ -2960,6 +2978,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     });
   }
 
+  private async escopoDaSessao(sinal: AbortSignal): Promise<string> {
+    const c = await this.ponte.executar("sessao.escopo", {}, sinal) as { host?: string; login?: string; unidade?: { id?: string; sigla?: string } };
+    if (!c.host || !c.login || !c.unidade?.id) throw new Error("Não foi possível confirmar a unidade e a sessão do SEI.");
+    return JSON.stringify([c.host, c.login, c.unidade.id]);
+  }
+
   private criarMotor(mapa?: Pseudonimos): Motor {
     this.privacidade = mapa ?? new Pseudonimos({ nomes: this.config.nomes, cnpj: this.config.cnpj });
     return new Motor({
@@ -2973,8 +2997,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       ]),
       ui: this.interfaceMotor(),
       conexaoSei: () => this.ponte.atual()?.porta,
+      escopoSei: sinal => this.escopoDaSessao(sinal),
       privacidade: this.privacidade,
-      sei: (op, args, sinal) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal)),
+      sei: (op, args, sinal, escopo) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal, escopo)),
       sistema: (tela, nonce) => promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), linhasDeConectores(this.conectores), nonce),
       delegar: (tarefa, sinal) => this.delegar(tarefa, sinal),
       // Só a conversa principal vê figuras: é ela que mostra o cartão ao usuário.
@@ -2995,6 +3020,13 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     // Enviar agora iria sem o PDF que ainda está sendo lido — e cancelaria a leitura sem avisar.
     if (this.lendoAnexo) {
       this.adicionar({ tipo: "aviso", texto: "Aguarde a leitura do PDF terminar (ou cancele) antes de enviar." });
+      return;
+    }
+    const atalho = !this.anexo ? atalhoDeCaixa(t) : null;
+    if (atalho) {
+      this.elEntrada.value = "";
+      this.elEntrada.style.height = "auto";
+      await this.executarTarefaLocal("processos_listar", atalho, t);
       return;
     }
     if (this.motorDesatualizado) this.refazerMotor();
@@ -3192,6 +3224,47 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     else requestAnimationFrame(() => (this.elConversa.scrollTop = 0));
   }
 
+  private async testarModeloAtual(botao: HTMLButtonElement, status: HTMLElement): Promise<void> {
+    if (!this.config.chave) { this.abrirConfig(true); return; }
+    if (this.motor?.ocupado) return;
+    const config = this.config;
+    botao.disabled = true;
+    status.textContent = "Testando duas chamadas com dados fictícios (podem consumir cota do provedor)…";
+    try {
+      await testarModeloComFerramenta(criarProvedor({ servico: config.servico, url: config.url, chave: config.chave,
+        modelo: config.modelo, ajustes: config.ajustes }), AbortSignal.timeout(45_000));
+      status.textContent = "Teste de ferramentas aprovado (dados fictícios).";
+    } catch {
+      status.textContent = "Teste de ferramentas não confirmado. Revise o modelo, a chave ou a conexão.";
+    } finally { botao.disabled = false; }
+  }
+
+  private async executarTarefaLocal(nome: "processos_listar" | "blocos_criar_lote", args: Record<string, unknown>, rotulo: string): Promise<void> {
+    if (this.arquivada || this.motor?.ocupado) return;
+    if (!this.ponte.atual()) {
+      this.adicionar({ tipo: "aviso", texto: "Abra o SEI nesta janela para realizar a tarefa." });
+      return;
+    }
+    if (this.motorDesatualizado) this.refazerMotor();
+    this.motor ??= this.criarMotor();
+    const conversa = this.idConversa;
+    this.adicionar({ tipo: "usuario", texto: rotulo });
+    try {
+      const p = this.motor.tarefaLocal(nome, args);
+      this.estadoEnvio();
+      this.pensar(true);
+      await p;
+    } catch (e) {
+      if (this.idConversa === conversa) this.adicionar({ tipo: "aviso", texto: (e as Error).message });
+    } finally {
+      if (this.idConversa === conversa) {
+        this.pensar(false);
+        this.estadoEnvio();
+        await this.salvarSessao();
+      }
+    }
+  }
+
   private botoesDeTarefa(role?: "menuitem"): HTMLButtonElement[] {
     return (Object.keys(TAREFAS_GUIADAS) as Array<keyof typeof TAREFAS_GUIADAS>).map(id => {
       const tarefa = TAREFAS_GUIADAS[id];
@@ -3201,7 +3274,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
           this.elEntrada.dispatchEvent(new Event("input"));
           this.elEntrada.focus();
-        });
+        }, args => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura"));
       };
       return role
         ? h("button", { role, disabled: Boolean(this.arquivada), onclick: abrir }, tarefa.titulo)
@@ -3222,9 +3295,24 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       });
       const dialogo = this.abrirModal({ titulo: "Tarefas agendadas", corpo: [painel.elemento], acoes: [] });
     };
+    const statusModelo = h("span", {}, this.config.chave ? "Modelo configurado · não testado nesta tela" : "Não configurada");
+    const testarModelo = h("button", { class: "plana", onclick: () => void this.testarModeloAtual(testarModelo, statusModelo) }, "Testar modelo (2 chamadas fictícias)");
     return h(
       "div", { class: "vazio" },
-      h("h2", {}, "O que você precisa fazer?"),
+      h("h2", {}, "Assistente SEIRIO"),
+      h("p", {}, "Consulte processos, prepare blocos e acompanhe seu trabalho. Você aprova as operações antes de executar."),
+      h("div", { class: "assistente-conexoes", role: "status" },
+        h("div", {}, h("b", {}, "SEI"), h("span", {}, this.estadoTela === "ok" ? "Tela confirmada" : "Tela ainda não confirmada")),
+        h("div", {}, h("b", {}, "Inteligência artificial"), statusModelo),
+        this.config.chave ? testarModelo : null,
+        h("button", { class: "plana", onclick: () => { this.chaveTela = ""; void this.lerTelaDoSei(); } }, "Verificar conexão com o SEI")),
+      h("h3", { class: "assistente-titulo" }, "Ações diretas no SEI"),
+      h("div", { class: "sugestoes" },
+        h("button", { class: "sugestao", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
+          h("span", {}, h("b", {}, "Ver processos novos recebidos"), h("small", {}, "Consulta direta, sem depender do modelo."))),
+        h("button", { class: "sugestao", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
+          h("span", {}, h("b", {}, "Ver caixa de entrada"), h("small", {}, "Primeiros 20 processos e cobertura da consulta.")))),
+      h("h3", { class: "assistente-titulo" }, "Tarefas guiadas"),
       h("div", { class: "entrada-config" },
         h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
           this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
