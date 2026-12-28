@@ -24,3 +24,5 @@ A marca de referência é o SVG `base-hero-plus` da central pública SEIRIO na V
 Testes de montagem conferem os PNGs, integridade, títulos, recursos de marca, identidade upstream/atribuição, e script de login. Testes Chromium com rede institucional bloqueada exercitam os cabeçalhos de quatro páginas em modo claro/escuro, o nome, o título e os ícones carregados. A CI completa deve certificar os 28 módulos; não houve homologação de tela real no SEI.Rio.
 
 Razões de contraste dos tokens do portal (WCAG sRGB): texto sobre navy 17,55:1; texto secundário 12,40:1; ciano 10,80:1; texto escuro em botão ciano 9,59:1; borda em navy 3,59:1. A borda é usada no contorno do cabeçalho, não como única delimitação de controles no painel2.
+
+O primeiro pipeline 52237342713 recompilou todos os módulos e passou os testes até `sei-comum`, onde uma asserção de cópia ainda esperava o texto anterior. Foi atualizada para validar a mesma mensagem e comportamento com a marca municipal; o teste de bloqueio permanece integral. O inventário residual é emitido no log (`MARCA_RESIDUAL*`) a partir do ZIP efetivo e separa ocorrências técnicas, de autoria, armazenamento e revisão.

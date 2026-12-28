@@ -174,6 +174,11 @@ class TestAssembly(unittest.TestCase):
             png = (ROOT / caminho).read_bytes()
             self.assertEqual(hashlib.sha256(png).hexdigest(), BRAND_PNG_SHA[tamanho], caminho)
             self.assertEqual(struct.unpack('>II', png[16:24]), (tamanho, tamanho))
+        for tamanho, esperado in BRAND_PNG_SHA.items():
+            for diretorio in ('icons', 'icons/lab'):
+                caminho = ROOT / diretorio / f'icon-{tamanho}.png'
+                if caminho.is_file():
+                    self.assertEqual(hashlib.sha256(caminho.read_bytes()).hexdigest(), esperado, str(caminho))
         for caminho in (ROOT / 'html').glob('*.html'):
             html = caminho.read_text(encoding='utf-8')
             self.assertNotRegex(html, r'<title>[^<]*SEI Pro[^<]*</title>', caminho.name)
@@ -195,6 +200,57 @@ class TestAssembly(unittest.TestCase):
         self.assertIn('AGPL-3.0', credito)
         self.assertEqual((ROOT / 'essencial/login.js').read_bytes(),
                          (pathlib.Path(__file__).parent / 'overlay/login.js').read_bytes())
+
+    @unittest.skipUnless(ATUALIZADO, 'Inventário das referências residuais à marca upstream')
+    def test_report_residual_upstream_branding(self):
+        from collections import Counter
+        # Inventário de auditoria, não uma substituição cega. Os contratos,
+        # diagnósticos e créditos devem continuar reconhecíveis. As ocorrências
+        # ambíguas são enviadas para revisão humana no log do ZIP efetivo.
+        marcador = re.compile(r'\bSEI(?:[ -]|\\u0020|&nbsp;)Pro(?: Lab)?\b', re.IGNORECASE)
+        totais = Counter()
+        revisar = []
+        for pasta, sufixos in (('html', {'.html', '.js'}), ('js', {'.js'}), ('css', {'.css'})):
+            for caminho in sorted((ROOT / pasta).rglob('*')):
+                if not caminho.is_file() or caminho.suffix not in sufixos:
+                    continue
+                relativo = caminho.relative_to(ROOT).as_posix()
+                if relativo.startswith('js/lib/'):
+                    continue  # distribuições externas; não são produto municipal
+                texto = caminho.read_text(encoding='utf-8', errors='replace')
+                by_file = Counter()
+                for match in marcador.finditer(texto):
+                    antes = texto[max(0, match.start() - 100):match.start()]
+                    depois = texto[match.end():match.end() + 100]
+                    trecho = antes + match.group() + depois
+                    categoria = 'revisar'
+                    if re.search(r'Downloads[/\\\\]|SEI Pro/|sei-pro-agente\.json', trecho, re.IGNORECASE):
+                        categoria = 'caminho_ou_nome_legado'
+                    elif re.search(r'NAMESPACE_SPRO|IDS_LOJA_SEIPRO|short_name|clientInfo|===|!==|==|!=', trecho):
+                        categoria = 'contrato_compatibilidade'
+                    elif re.search(r'console\.(?:warn|log|error|info|debug)', antes):
+                        categoria = 'diagnostico'
+                    elif re.search(r'github\.com/SEI-Pro/|seipro\.app|AGPL|autoria', trecho, re.IGNORECASE):
+                        categoria = 'documentacao_autoria'
+                    elif re.search(r'Dados internos do SEI Pro|gerada pelo SEI Pro|gerado pelo SEI Pro|regrava este texto|Gerado automaticamente', trecho, re.IGNORECASE):
+                        categoria = 'metadado_sincronizacao'
+                    else:
+                        linha = texto.rfind('\n', 0, match.start()) + 1
+                        prefixo = texto[linha:match.start()].lstrip()
+                        if prefixo.startswith(('//', '*', '/*')):
+                            categoria = 'comentario'
+                    by_file[categoria] += 1
+                    totais[categoria] += 1
+                    if categoria == 'revisar' and len(revisar) < 60:
+                        claro = ' '.join(trecho.split())
+                        revisar.append({'arquivo': relativo, 'trecho': claro[:200]})
+                if by_file:
+                    print('MARCA_RESIDUAL', relativo, json.dumps(dict(by_file), ensure_ascii=False, sort_keys=True))
+        print('MARCA_RESIDUAL_TOTAL', json.dumps(dict(totais), ensure_ascii=False, sort_keys=True))
+        for item in revisar:
+            print('MARCA_RESIDUAL_REVISAR', json.dumps(item, ensure_ascii=False))
+        # O inventário informativo é complementar aos guards estritos de
+        # títulos, ícones, créditos e contrato Lab testados acima.
 
     def test_overlays_use_versioned_files_without_legacy_zip(self):
         from assemble import OVERLAY_FILES, install_current_overlays

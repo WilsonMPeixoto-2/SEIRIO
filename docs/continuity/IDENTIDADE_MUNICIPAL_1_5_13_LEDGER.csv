@@ -143,3 +143,4 @@
 "projetos/estatico/projetos.html","title","título","<title>Projetos do SEI Pro</title>","<title>Projetos do SEIRIO Plus</title>"
 "essencial/branding_municipal.py","LEGACY_TITLES","título legado","Configurações; Ferramentas de PDF | SEI Pro; Escolher arquivo - SEI Pro","Configurações | SEIRIO Plus; Ferramentas de PDF | SEIRIO Plus; Escolher arquivo - SEIRIO Plus"
 "essencial/branding_municipal.py","patch legado","aviso / QR","cópias do SEI Pro ativas neste navegador; label SEI Pro Lab","extensões incompatíveis ativas neste navegador; label SEIRIO Plus"
+"sei-comum/tests/verificar-copias.ts","140","asserção de conteúdo","""rejeitou:O banco de cópias deste navegador está ocupado por outra janela do SEI Pro. Feche as outras abas do SEI e tente de novo."",","""rejeitou:O banco de cópias deste navegador está ocupado por outra janela do SEIRIO Plus. Feche as outras abas do SEI e tente de novo."","
