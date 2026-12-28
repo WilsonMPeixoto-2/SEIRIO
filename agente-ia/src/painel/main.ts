@@ -34,7 +34,19 @@ import { sugestoesPara } from "./sugestoes";
 import { inversaDe, motivoSemDesfazer, type AcaoFeita, type ResultadoDeEscrita } from "./desfazer";
 import { avaliarRegras, guardarRegras, listarRegras, recadoDoBloqueio, REGRAS_SUGERIDAS, type Regra } from "./regras";
 import { CHAVE_CONFIG, configPadrao } from "./config";
-import type { TemaPainel } from "./tema";
+import {
+  alternarTemaRapido,
+  aplicarTemaNoDocumento,
+  CHAVE_TEMA,
+  lerTemaDoSei,
+  normalizarModelosOcultos,
+  normalizarTema,
+  resolverTemaPainel,
+  rotuloTema,
+  type TemaPainel,
+} from "./tema";
+import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
+import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -361,10 +373,50 @@ class App {
    * algo que ele lê, e nunca no meio de um pedido.
    */
   private configMudouDeFora(antes: Config): void {
+    this.aplicarTemaAtual();
     this.recarregarCamposConfig?.();
+    if (JSON.stringify(antes.modelosOcultos) !== JSON.stringify(this.config.modelosOcultos)) this.redesenhar();
     if (!this.motor || !mudouParaOMotor(antes, this.config)) return;
     if (this.motor.ocupado || this.rotinaEmCurso) this.motorDesatualizado = true;
     else this.refazerMotor();
+  }
+
+  private sistemaEstaEscuro(): boolean {
+    return Boolean(this.mqlEscuro?.matches);
+  }
+
+  private aplicarTemaAtual(): void {
+    const pref = normalizarTema(this.config.tema);
+    const efetivo = resolverTemaPainel(pref, this.temaSeiBruto, this.sistemaEstaEscuro());
+    aplicarTemaNoDocumento(document, efetivo, pref);
+    if (!this.elBtnTema) return;
+    const acao = efetivo === "escuro" ? "Mudar para modo claro" : "Mudar para modo escuro";
+    const estadoAtual = rotuloTema(pref, efetivo);
+    this.elBtnTema.setAttribute("aria-label", acao);
+    this.elBtnTema.title = `${acao} (atual: ${estadoAtual})`;
+    this.elBtnTema.replaceChildren(icone(efetivo === "escuro" ? "sol" : "lua", 17));
+  }
+
+  private async salvarPreferenciaPainel(parcial: Partial<Pick<Config, "tema" | "modelosOcultos">>): Promise<void> {
+    const nova: Config = {
+      ...this.config,
+      ...parcial,
+      tema: normalizarTema(parcial.tema ?? this.config.tema),
+      modelosOcultos: normalizarModelosOcultos(parcial.modelosOcultos ?? this.config.modelosOcultos),
+    };
+    await chrome.storage.local.set({ [CHAVE_CONFIG]: nova });
+    this.config = nova;
+    void espelharConfig(this.config);
+    this.aplicarTemaAtual();
+    this.recarregarCamposConfig?.();
+    for (const redesenhar of this.redesenharConfig) redesenhar();
+    if ("modelosOcultos" in parcial) this.redesenhar();
+  }
+
+  private prepararNoCompositor(texto: string): void {
+    this.elEntrada.value = juntarComRascunho(this.elEntrada.value, texto);
+    this.elEntrada.dispatchEvent(new Event("input"));
+    this.elEntrada.focus();
   }
 
   /** Backup em arquivo: o que a seção da configuração chama. */
@@ -457,6 +509,9 @@ class App {
   private elFluxo!: HTMLElement;
   private elEntrada!: HTMLTextAreaElement;
   private elEnviar!: HTMLButtonElement;
+  private elBtnTema!: HTMLButtonElement;
+  private temaSeiBruto: unknown = null;
+  private readonly mqlEscuro = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
   private elAnexo!: HTMLElement;
   private elMenu!: HTMLElement;
   private elPensando!: HTMLElement;
@@ -472,7 +527,15 @@ class App {
   async iniciar(): Promise<void> {
     await this.ponte.iniciar();
     const salvo = (await chrome.storage.local.get(CHAVE_CONFIG))[CHAVE_CONFIG] as Partial<Config> | undefined;
-    this.config = { ...this.config, ...salvo };
+    this.config = {
+      ...this.config,
+      ...salvo,
+      tema: normalizarTema(salvo?.tema ?? this.config.tema),
+      modelosOcultos: normalizarModelosOcultos(salvo?.modelosOcultos ?? this.config.modelosOcultos),
+    };
+    this.temaSeiBruto = await lerTemaDoSei();
+    this.aplicarTemaAtual();
+    this.mqlEscuro?.addEventListener("change", () => this.aplicarTemaAtual());
     this.skills = await listarSkills();
     this.colecoes = await listarColecoes();
     this.regras = await listarRegras();
@@ -511,10 +574,14 @@ class App {
           void this.avaliarFluxos();
           return;
         }
+        if (area === "sync" && CHAVE_TEMA in mud) {
+          this.temaSeiBruto = mud[CHAVE_TEMA].newValue ?? null;
+          this.aplicarTemaAtual();
+        }
         // Outro computador mudou a configuração: traz para cá sem recarregar.
         // O `espelhar` deste navegador também dispara isto; `aplicarDoSync` é
         // idempotente, então o pior caso é uma leitura a mais.
-        if (area === "sync" && Object.keys(mud).some((k) => k.startsWith("spro_"))) void this.aplicarSincronizacao();
+        if (area === "sync" && Object.keys(mud).some((k) => k.startsWith("spro_") && k !== CHAVE_TEMA)) void this.aplicarSincronizacao();
       });
     } catch {
       /* contexto invalidado: nada a ouvir */
@@ -551,8 +618,51 @@ class App {
     this.elPensando = h("div", { class: "pensando", role: "status" }, icone("estrela", 16), h("span", { class: "palavra" }), h("span", { class: "tempo" }));
 
     const arquivo = h("input", { type: "file", accept: ".pdf,.csv,.txt,.md,.json,.tsv", class: "sr-only" });
+    const btnModelos = h(
+      "button",
+      {
+        type: "button",
+        class: "plana btn-modelos",
+        title: "Escolher um modelo da rotina (4ª CRE/GAD) ou um modelo seu",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+      },
+      icone("livro", 15),
+      h("span", {}, "Modelos"),
+    );
     const anexar = h("button", { class: "icone", title: "Anexar PDF, planilha CSV ou texto", "aria-label": "Anexar arquivo" }, icone("clipe"));
     const sugerir = h("button", { class: "icone", title: "Sugest\u00F5es de pedido", "aria-label": "Sugest\u00F5es de pedido" }, icone("lampada"));
+
+    const fecharMenus = () => {
+      this.elMenu.hidden = true;
+      btnModelos.setAttribute("aria-expanded", "false");
+    };
+
+    btnModelos.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const jaAberto = !this.elMenu.hidden && this.elMenu.dataset.tipo === "modelos";
+      if (jaAberto) {
+        fecharMenus();
+        return;
+      }
+      this.elMenu.dataset.tipo = "modelos";
+      const conteudo = menuDeModelos({
+        skills: this.skills,
+        ocultos: this.config.modelosOcultos,
+        aoUsarSkill: (sk) => {
+          fecharMenus();
+          this.prepararNoCompositor(`/${sk.slug} `);
+        },
+        aoUsarModelo: (m) => {
+          fecharMenus();
+          this.prepararNoCompositor(montarPedidoModelo(m, this.tela));
+        },
+      });
+      this.elMenu.replaceChildren(conteudo);
+      this.elMenu.hidden = false;
+      btnModelos.setAttribute("aria-expanded", "true");
+      conteudo.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    });
 
     anexar.addEventListener("click", () => arquivo.click());
     arquivo.addEventListener("change", async () => {
@@ -596,17 +706,20 @@ class App {
 
     sugerir.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      if (this.elMenu.hidden || this.elMenu.dataset.tipo === "skills") {
+      if (this.elMenu.hidden || this.elMenu.dataset.tipo !== "sugestoes") {
         this.elMenu.dataset.tipo = "sugestoes";
+        btnModelos.setAttribute("aria-expanded", "false");
         this.elMenu.replaceChildren(
           ...this.botoesDeTarefa("menuitem"),
-          ...sugestoesPara(this.tela, 8).map((a) => h("button", { role: "menuitem", onclick: () => ((this.elMenu.hidden = true), void this.enviar(a.prompt)) }, a.rotulo)),
+          ...sugestoesPara(this.tela, 8).map((a) => h("button", { role: "menuitem", onclick: () => (fecharMenus(), void this.enviar(a.prompt)) }, a.rotulo)),
         );
+        this.elMenu.hidden = false;
+      } else {
+        fecharMenus();
       }
-      this.elMenu.hidden = this.elMenu.dataset.tipo === "sugestoes" ? !this.elMenu.hidden : false;
     });
-    document.addEventListener("click", () => (this.elMenu.hidden = true));
-    document.addEventListener("keydown", (ev) => ev.key === "Escape" && (this.elMenu.hidden = true));
+    document.addEventListener("click", () => fecharMenus());
+    document.addEventListener("keydown", (ev) => ev.key === "Escape" && fecharMenus());
 
     this.elEntrada.addEventListener("keydown", (ev) => {
       // Com a lista de skills aberta, as setas e o Enter são dela.
@@ -639,13 +752,26 @@ class App {
       else void this.enviar(this.elEntrada.value);
     });
 
+    this.elBtnTema = h("button", {
+      type: "button",
+      class: "icone btn-tema",
+      title: "Alternar modo claro e escuro",
+      "aria-label": "Mudar para modo escuro",
+      onclick: () => {
+        const proximo = alternarTemaRapido(this.config.tema, this.temaSeiBruto, this.sistemaEstaEscuro());
+        void this.salvarPreferenciaPainel({ tema: proximo });
+      },
+    });
+    this.aplicarTemaAtual();
+
     this.raiz.replaceChildren(
       h(
         "header",
         { class: "topo" },
         marca(28),
-        h("span", { class: "marca" }, h("strong", {}, "Agente de IA"), h("span", {}, "SEIRIO Plus")),
+        h("span", { class: "marca" }, h("strong", {}, "Assistente de IA"), h("span", {}, "SEIRIO Plus")),
         this.elCusto,
+        this.elBtnTema,
         h("button", { class: "icone", title: "Conversas guardadas", "aria-label": "Conversas guardadas", onclick: () => void this.abrirHistorico() }, icone("relogio")),
         h("button", { class: "icone", title: "Nova conversa", "aria-label": "Nova conversa", onclick: () => void this.novaConversa() }, icone("mais")),
         h("button", { class: "icone", title: "Configura\u00E7\u00E3o", "aria-label": "Configura\u00E7\u00E3o", onclick: () => this.abrirConfig() }, icone("ajustes")),
@@ -669,7 +795,7 @@ class App {
           "div",
           { class: "caixa" },
           this.elEntrada,
-          h("div", { class: "caixa-acoes" }, anexar, arquivo, sugerir, h("span", { class: "espaco" }, "Enter envia"), this.elEnviar),
+          h("div", { class: "caixa-acoes" }, btnModelos, anexar, arquivo, sugerir, h("span", { class: "espaco" }, "Enter envia"), this.elEnviar),
         ),
         h("div", { class: "aviso-ia", title: RESPONSABILIDADE }, "A IA pode errar: confira as respostas antes de usar."),
       ),
@@ -963,11 +1089,12 @@ class App {
    * configuração, sem chave, que não faz sentido dispensar.
    */
   private abrirModal(o: { titulo: string; corpo: Array<Node | string | null | false>; acoes: Array<Node | string | null | false>; obrigatorio?: boolean }): HTMLDialogElement {
-    const fechar = h("button", { class: "icone", title: "Fechar", "aria-label": "Fechar" }, icone("fechar"));
+    const fechar = h("button", { type: "button", class: "icone", title: "Fechar", "aria-label": "Fechar" }, icone("fechar"));
+    const idTitulo = `modal-titulo-${crypto.randomUUID().slice(0, 8)}`;
     const dlg = h(
       "dialog",
-      { class: "modal", "aria-label": o.titulo, closedby: o.obrigatorio ? "none" : "any" },
-      h("div", { class: "modal-topo" }, h("h2", {}, o.titulo), o.obrigatorio ? null : fechar),
+      { class: "modal", "aria-labelledby": idTitulo, closedby: o.obrigatorio ? "none" : "any" },
+      h("div", { class: "modal-topo" }, h("h2", { id: idTitulo }, o.titulo), o.obrigatorio ? null : fechar),
       h("div", { class: "modal-corpo" }, ...o.corpo),
       h("div", { class: "modal-acoes" }, ...o.acoes),
     );
@@ -2740,12 +2867,17 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
    * o texto é baixado e GUARDADO: a conversa não pode depender de a rede
    * alcançar o GitHub no meio do pedido.
    */
-  private editarSkill(skill: SkillUsuario | null, aoFechar: () => void): void {
-    const nome = h("input", { type: "text", value: skill?.nome ?? "", placeholder: "Despacho de encaminhamento", "aria-label": "Nome da skill" });
-    const slug = h("input", { type: "text", value: skill?.slug ?? "", placeholder: "despacho-encaminhamento", spellcheck: "false", "aria-label": "Atalho" });
-    const descricao = h("input", { type: "text", value: skill?.descricao ?? "", placeholder: "Quando usar: encaminhar processo a outra unidade", "aria-label": "Descri\u00E7\u00E3o" });
+  private editarSkill(
+    skill: SkillUsuario | null,
+    aoFechar: () => void,
+    modeloBase?: ModeloRotina,
+  ): void {
+    const inicial = modeloBase ? paraSkillEditavel(modeloBase, this.skills) : null;
+    const nome = h("input", { type: "text", value: skill?.nome ?? inicial?.nome ?? "", placeholder: "Despacho de encaminhamento", "aria-label": "Nome do modelo" });
+    const slug = h("input", { type: "text", value: skill?.slug ?? inicial?.slug ?? "", placeholder: "despacho-encaminhamento", spellcheck: "false", "aria-label": "Atalho" });
+    const descricao = h("input", { type: "text", value: skill?.descricao ?? inicial?.descricao ?? "", placeholder: "Quando usar: encaminhar processo a outra unidade", "aria-label": "Quando usar" });
     const url = h("input", { type: "url", value: skill?.url ?? "", placeholder: "https://github.com/orgao/repo/blob/main/despacho.md", spellcheck: "false", "aria-label": "Arquivo .md no GitHub" });
-    const texto = h("textarea", { rows: "8", spellcheck: "true", "aria-label": "Conte\u00FAdo da skill" }, skill?.texto ?? "");
+    const texto = h("textarea", { rows: "8", spellcheck: "true", "aria-label": "Instruções do modelo" }, skill?.texto ?? inicial?.texto ?? "");
     const buscar = h("button", {}, "Buscar do GitHub");
     const sincronizar = h("input", { type: "checkbox", class: "switch", ...(skill?.sincronizar ? { checked: true } : {}) });
     const linhaSync = h(
@@ -2816,23 +2948,29 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       }
     });
 
+    const tituloModal = skill ? "Editar modelo" : modeloBase ? "Personalizar cópia do modelo" : "Novo modelo da rotina";
     const dlg = this.abrirModal({
-      titulo: skill ? "Editar skill" : "Nova skill",
+      titulo: tituloModal,
       corpo: [
-        h("div", { class: "campo" }, h("label", {}, "Nome"), nome),
-        h("div", { class: "campo" }, h("label", {}, "Atalho"), h("div", { class: "com-botao" }, h("span", { class: "ajuda" }, "/"), slug), h("div", { class: "ajuda" }, "\u00C9 assim que voc\u00EA chama a skill na conversa: digite / e escolha na lista.")),
-        h("div", { class: "campo" }, h("label", {}, "Quando usar"), descricao, h("div", { class: "ajuda" }, "Uma linha. O agente l\u00EA isto para decidir sozinho se a skill serve ao pedido.")),
+        h("div", { class: "campo" }, h("label", {}, "Nome do modelo"), nome),
+        h("div", { class: "campo" }, h("label", {}, "Quando usar"), descricao, h("div", { class: "ajuda" }, "Uma frase curta. O Assistente também lê isto para reconhecer quando o modelo ajuda.")),
+        h("div", { class: "campo" }, h("label", {}, "Instruções passo a passo"), texto, h("div", { class: "ajuda" }, `Texto livre ou markdown, até ${LIMITE_SKILL.toLocaleString("pt-BR")} caracteres. Você pode colar normas, checklists ou roteiros da sua unidade.`)),
         h(
-          "div",
-          { class: "campo" },
-          h("label", {}, "Arquivo no GitHub (opcional)"),
-          h("div", { class: "com-botao" }, url, buscar),
-          h("div", { class: "ajuda" }, "Link do arquivo .md em reposit\u00F3rio p\u00FAblico. O conte\u00FAdo \u00E9 copiado para c\u00E1, e \u00E9 esse texto que o agente usa."),
-          linhaSync,
+          "details",
+          { class: "avancado" },
+          h("summary", {}, "Atalho rápido e arquivo do GitHub (opcional)"),
+          h("div", { class: "campo" }, h("label", {}, "Atalho por barra (/)"), h("div", { class: "com-botao" }, h("span", { class: "ajuda" }, "/"), slug), h("div", { class: "ajuda" }, "Opcional: além do botão Modelos, você pode digitar / e escolher na lista.")),
+          h(
+            "div",
+            { class: "campo" },
+            h("label", {}, "Arquivo no GitHub (opcional)"),
+            h("div", { class: "com-botao" }, url, buscar),
+            h("div", { class: "ajuda" }, "Link do arquivo .md em repositório público. O conteúdo é copiado para cá."),
+            linhaSync,
+          ),
         ),
-        h("div", { class: "campo" }, h("label", {}, "Conte\u00FAdo"), texto, h("div", { class: "ajuda" }, `Texto ou markdown, at\u00E9 ${LIMITE_SKILL.toLocaleString("pt-BR")} caracteres. Vale escrever como se fosse uma instru\u00E7\u00E3o para um colega novo.`)),
       ],
-      acoes: [status, h("button", { onclick: () => dlg.close() }, "Cancelar"), salvar],
+      acoes: [status, h("button", { type: "button", onclick: () => dlg.close() }, "Cancelar"), salvar],
     });
 
     salvar.addEventListener("click", async () => {
@@ -2895,7 +3033,10 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           await chrome.storage.local.set({ [CHAVE_MIGRADO]: Date.now() });
         }
         const cfg = await aplicarConfigDoSync(this.config);
-        if (cfg.mudou) this.config = cfg.config;
+        if (cfg.mudou) {
+          this.config = cfg.config;
+          this.aplicarTemaAtual();
+        }
       });
     } catch {
       /* sem sincronização (Firefox sem conta, API ausente): segue só com o local */
@@ -2911,6 +3052,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     this.config = nova;
     // A configuração acompanha a conta do navegador; a chave do serviço, não.
     void espelharConfig(this.config);
+    this.aplicarTemaAtual();
     this.refazerMotor();
     void this.atualizarCambio();
     this.redesenhar();
@@ -3229,9 +3371,20 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       });
       const dialogo = this.abrirModal({ titulo: "Tarefas agendadas", corpo: [painel.elemento], acoes: [] });
     };
+    const prateleiraModelos = secaoModelosRotina({
+      skills: this.skills,
+      ocultos: this.config.modelosOcultos,
+      tela: this.tela,
+      aoUsarTexto: (texto) => this.prepararNoCompositor(texto),
+      aoUsarSkill: (sk) => this.prepararNoCompositor(`/${sk.slug} `),
+      aoPersonalizar: (modelo) => this.editarSkill(null, () => this.redesenhar(), modelo),
+      aoOcultar: (id) => void this.salvarPreferenciaPainel({ modelosOcultos: ocultarModelo(this.config.modelosOcultos, id) }),
+      aoCriar: () => this.editarSkill(null, () => this.redesenhar()),
+      aoRestaurar: () => void this.salvarPreferenciaPainel({ modelosOcultos: restaurarModelos() }),
+    });
     return h(
       "div", { class: "vazio" },
-      h("h2", {}, "O que você precisa fazer?"),
+      h("h2", {}, "Olá! Como posso ajudar agora?"),
       h("div", { class: "entrada-config" },
         h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
           this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
@@ -3244,13 +3397,20 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
             )
           : null,
         this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo) : null),
-      h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
-        h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
-      this.config.chave ? h("details", { class: "pedidos-contextuais" },
-        h("summary", {}, "Sugestões para a tela atual"),
+      prateleiraModelos,
+      this.config.chave ? h("details", { class: "pedidos-contextuais", open: true },
+        h("summary", {}, h("strong", {}, "Sugestões para a tela atual")),
         h("div", { class: "sugestoes" }, ...sugestoesPara(this.tela).map(a =>
           h("button", { class: "sugestao", onclick: () => void this.enviar(a.prompt) },
             h("span", {}, h("b", {}, a.rotulo), h("small", {}, a.descricao)))))) : null,
+      h(
+        "section",
+        { class: "acoes-guiadas-bloco", "aria-label": "Ações guiadas do SEI" },
+        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "Ações guiadas do SEI")),
+        h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
+          h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
+      ),
+      cartaoGuiaRapido(),
       h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, PRIVACIDADE_CURTA)),
       h("div", { class: "nota atencao" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
     );
