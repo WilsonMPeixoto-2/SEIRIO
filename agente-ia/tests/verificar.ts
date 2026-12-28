@@ -50,6 +50,7 @@ import { verificarAnexoUi } from "./verificar-anexo-ui";
 import { verificarCatalogoFase2 } from "./verificar-catalogo-fase2";
 import { verificarEvalsFase3 } from "./verificar-evals-fase3";
 import { verificarTema } from "./verificar-tema";
+import { verificarAtalhoTopo } from "./verificar-atalho-topo";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -136,4 +137,5 @@ verificarAnexoUi();
 await verificarCatalogoFase2();
 await verificarEvalsFase3();
 verificarTema();
+verificarAtalhoTopo();
 resumo();

@@ -322,6 +322,10 @@ function iniciar(): void {
     return r;
   });
   instalarEntradaNoMenu();
+  instalarAtalhoNoTopo();
+  window.addEventListener("pageshow", () => {
+    if (contextoAtivo()) instalarAtalhoNoTopo();
+  });
   vigiarFluxo(sei);
 }
 
@@ -409,6 +413,85 @@ function iconeDoMenu(): SVGSVGElement {
   );
   svg.append(path);
   return svg;
+}
+
+export const ID_ATALHO_TOPO = "seiRioAssistenteTopo";
+
+function urlDoPainel(): string {
+  try {
+    return typeof chrome !== "undefined" && chrome.runtime?.getURL ? chrome.runtime.getURL("html/agente.html") : "";
+  } catch {
+    return "";
+  }
+}
+
+function iconeDoAtalhoTopo(doc: Document): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  const path = doc.createElementNS(ns, "path");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.flex = "none";
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute("d", "M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z");
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Atalho de 1 clique na barra superior do SEI ("Assistente").
+ * Idempotente: chamadas repetidas devolvem o elemento já inserido sem duplicar.
+ */
+export function instalarAtalhoNoTopo(doc: Document = document, aoClicar?: () => void): HTMLElement | null {
+  const existente = doc.getElementById(ID_ATALHO_TOPO);
+  if (existente) return existente;
+  const barra = doc.querySelector<HTMLElement>("#divInfraBarraSistemaPadraoD, #divInfraBarraSistemaDireita, #divInfraBarraSistemaD");
+  if (!barra) return null;
+
+  const titulo = "Abrir o Assistente de IA do SEIRIO Plus no painel lateral";
+  const painel = urlDoPainel();
+  let controle: HTMLElement;
+  if (painel.startsWith("moz-extension://") && !aoClicar) {
+    const a = doc.createElement("a");
+    a.href = painel;
+    a.target = "seiProAgente";
+    a.rel = "noopener";
+    controle = a;
+  } else {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      (aoClicar ?? abrirPainel)();
+    });
+    controle = b;
+  }
+  controle.id = ID_ATALHO_TOPO;
+  controle.className = "sr-assistente-topo";
+  controle.title = titulo;
+  controle.setAttribute("aria-label", titulo);
+
+  const rotulo = doc.createElement("span");
+  rotulo.className = "sr-assistente-topo-rotulo";
+  rotulo.textContent = "Assistente";
+  controle.append(iconeDoAtalhoTopo(doc), rotulo);
+
+  const alvo: HTMLElement =
+    barra.id === "divInfraBarraSistemaPadraoD"
+      ? (() => {
+          const wrap = doc.createElement("div");
+          wrap.className = "nav-item d-flex align-items-center infraAcaoBarraSistema sr-assistente-topo-wrap";
+          wrap.append(controle);
+          return wrap;
+        })()
+      : controle;
+
+  const primeiroIcone = [...barra.children].find((el) => el.classList.contains("infraAcaoBarraSistema"));
+  if (primeiroIcone) barra.insertBefore(alvo, primeiroIcone);
+  else barra.append(alvo);
+  return controle;
 }
 
 /** O item do menu pede ao service worker que abra o painel do Assistente de IA. */
@@ -640,4 +723,4 @@ function vigiarFluxo(sei: Sei): void {
   }
 }
 
-iniciar();
+if (typeof window !== "undefined" && typeof document !== "undefined") iniciar();
