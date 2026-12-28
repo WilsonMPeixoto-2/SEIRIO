@@ -2933,8 +2933,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     this.motorDesatualizado = false;
     this.motor?.parar();
     const historico = this.motor?.mensagens() ?? [];
+    const escopo = this.motor?.escopoDoHistorico() ?? null;
     this.motor = this.criarMotor(Pseudonimos.importar(this.privacidade.exportar(), { nomes: this.config.nomes, cnpj: this.config.cnpj }));
-    if (historico.length) this.motor.restaurar([...historico]);
+    if (historico.length) this.motor.restaurar([...historico], escopo);
   }
 
   // ------------------------------------------------------------- conversa
@@ -3274,7 +3275,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
           this.elEntrada.dispatchEvent(new Event("input"));
           this.elEntrada.focus();
-        }, args => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura"));
+        }, this.ponte.atual() ? args => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura") : undefined);
       };
       return role
         ? h("button", { role, disabled: Boolean(this.arquivada), onclick: abrir }, tarefa.titulo)
@@ -3832,6 +3833,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     const dados = this.motor ? {
       idConversa: this.idConversa,
       historico: this.motor.mensagens(),
+      escopo: this.motor.escopoDoHistorico(),
       transcricao,
       uso: this.uso,
       modelos: this.contador.modelos,
@@ -3849,12 +3851,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   private async restaurarSessao(): Promise<void> {
     const bruto: Record<string, unknown> = (await chrome.storage.session?.get(CHAVE_SESSAO).catch(() => ({}))) ?? {};
     const d = bruto[CHAVE_SESSAO] as
-      | { idConversa?: string; historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
+      | { idConversa?: string; historico: Mensagem[]; escopo?: string | null; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
       | undefined;
     if (!d || !this.motor || this.transcricao.length) return;
     if (typeof d.idConversa === "string") this.idConversa = d.idConversa;
     this.motor = this.criarMotor(Pseudonimos.importar(d.pseudonimos, { nomes: this.config.nomes, cnpj: this.config.cnpj }));
-    this.motor.restaurar(d.historico);
+    this.motor.restaurar(d.historico, d.escopo ?? null);
     this.transcricao = d.transcricao.map((i) => (i.tipo === "tool" && i.estado === "rodando" ? { ...i, estado: "falha", detalhe: "interrompido" } : i));
     this.contador.recomecar(d.uso, d.modelos);
     this.tarefas = d.tarefas ?? [];

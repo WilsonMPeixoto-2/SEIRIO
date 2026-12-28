@@ -561,6 +561,7 @@ class InstalledExtension(unittest.TestCase):
         # Só as respostas externas são simuladas. DOM, cliques, recarga e storage são do Chromium.
         page.add_init_script("""(() => {
             window.gravacoes = [];
+            window.unidadeFixture = 'A';
             const buscar = window.fetch.bind(window);
             window.fetch = (url, init) => {
                 if (window.aguardarRespostaFinal && String(url).endsWith('/chat/completions') &&
@@ -584,6 +585,9 @@ class InstalledExtension(unittest.TestCase):
                             if (!receber || m.tipo !== 'pedido') return;
                             const a = m.args;
                             let dados = {}, ok = true;
+                            if (m.op === 'sessao.escopo') dados = {host:'fixture',login:'teste',unidade:{id:window.unidadeFixture,sigla:'UNIDADE-TESTE'}};
+                            if (m.op === 'tela') dados = {unidade:'UNIDADE-TESTE',usuario:'Teste',acao:'procedimento_controlar'};
+                            if (m.op === 'caixa.listar') dados = {total:3,completa:false,processos:[{protocolo:'SINTETICO-101',grupo:'recebidos',novo:true,tipo:'Teste'}]};
                             if (m.op === 'bloco.candidatos') dados = a.documentos.map(numero => ({numero, elegivel:true}));
                             if (['bloco.criar','bloco.incluir','bloco.mudar'].includes(m.op)) {
                                 if (a.aplicar) gravacoes.push(m.op);
@@ -715,6 +719,33 @@ class InstalledExtension(unittest.TestCase):
                 expect(resultado).to_have_text(texto)
                 self.conferir_continuidade_do_lote(pedidos)
                 self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Atalhos locais do assistente e aprovação com escopo')
+    def test_agent_local_tasks_no_model_and_scope_switch(self):
+        pedidos = self.preparar_agente_com_lote()
+        page = self.page
+        expect(page.get_by_text('Tela confirmada', exact=True)).to_be_visible()
+        page.get_by_role('button', name=re.compile('^Ver processos novos recebidos')).click()
+        expect(page.get_by_text('Consulta parcial', exact=True)).to_be_visible()
+        expect(page.get_by_text(re.compile('SINTETICO-101'))).to_be_visible()
+        self.assertEqual(len(pedidos), 0)
+        page.get_by_role('button', name='Nova conversa', exact=True).click()
+        page.get_by_role('button', name=re.compile('^Preparar blocos de assinatura')).click()
+        dlg = page.get_by_role('dialog', name='Preparar blocos de assinatura')
+        dlg.get_by_label('Descrição do bloco', exact=True).fill('Termos')
+        dlg.get_by_label('Documentos a incluir', exact=True).fill('101, 102')
+        dlg.get_by_label('Unidades de destino', exact=True).fill('UNIDADE-TESTE')
+        dlg.get_by_role('checkbox').check()
+        dlg.get_by_role('button', name='Conferir e preparar').click()
+        aprovar = page.get_by_role('button', name='Aprovar e executar')
+        expect(aprovar).to_be_visible()
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        page.evaluate("window.unidadeFixture = 'B'")
+        aprovar.click()
+        expect(page.get_by_text(re.compile('Plano com pendências'))).to_be_visible()
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(len(pedidos), 0)
         self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')

@@ -435,6 +435,20 @@ export async function verificarEvalsFase3(): Promise<void> {
       retornoB.includes('"estado_leitura":"parcial"') && estados.join(",") === "true,false", { retornoB, estados });
     checar("prompt de sistema sai anonimizado", !JSON.stringify(pedidos).includes("audit@example.invalid"));
 
+    const fingerprint = motorEscopo.escopoDoHistorico();
+    const historicoSessao = [...motorEscopo.mensagens()];
+    const novosPedidos: PedidoLLM[] = [];
+    const retomado = new Motor({
+      provedor: provedorRoteiro([() => ({ texto: "continuação", fim: "stop", chamadas: [] })], novosPedidos),
+      tools: new RegistroTools(TOOLS_SEI), privacidade: new Pseudonimos({ nomes: false, cnpj: false }),
+      ui: uiNula(), sistema: () => "sys", conexaoSei: () => "outra-porta após recarga",
+      escopoSei: async () => unidade, sei: async () => ({}),
+    });
+    retomado.restaurar(historicoSessao, fingerprint);
+    await retomado.enviar("continue");
+    checar("recarregar painel na mesma unidade preserva histórico verificado sem login em claro",
+      fingerprint?.length === 64 && JSON.stringify(novosPedidos).includes("SINTETICO-B"));
+
     let chamadasTeste = 0;
     await testarModeloComFerramenta({ modelo: "falso", conversar: async pedido => {
       chamadasTeste++;

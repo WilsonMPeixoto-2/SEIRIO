@@ -149,9 +149,13 @@ export class Motor {
    * mesmo gastou, desde que foi criado, e quem soma a conversa inteira é o
    * painel (`ContadorDeUso`). Recomeçar daqui do gasto antigo o contaria duas vezes.
    */
-  restaurar(historico: Mensagem[]): void {
+  restaurar(historico: Mensagem[], escopo: string | null = null): void {
     this.historico = historico;
+    this.escopoAnterior = escopo;
   }
+
+  /** Somente para chrome.storage.session; não inclui identificação em claro. */
+  escopoDoHistorico(): string | null { return this.escopoAnterior; }
 
   /** Acumula o gasto de uma chamada e informa o total deste motor. */
   private somarUso(u: Uso): void {
@@ -276,7 +280,8 @@ export class Motor {
     this.estado.cacheCaixa = null;
     this.portaRodada = this.o.conexaoSei?.();
     this.escopoRodada = this.o.escopoSei ? await this.o.escopoSei(sinal).catch(() => null) : null;
-    if (this.o.escopoSei && this.escopoAnterior !== this.escopoRodada) {
+    const fingerprint = this.escopoRodada ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(this.escopoRodada)))).map(b => b.toString(16).padStart(2, "0")).join("") : null;
+    if (this.o.escopoSei && (this.escopoAnterior !== fingerprint || (!fingerprint && this.historico.length))) {
       if (this.historico.length) {
         // Não reinicie o contador de uso: mudar de unidade não devolve cota.
         this.historico = [];
@@ -286,7 +291,7 @@ export class Motor {
         this.restritoPendente = null;
         this.o.ui.aviso("A sessão ou unidade do SEI mudou. O contexto anterior não será reutilizado.");
       }
-      this.escopoAnterior = this.escopoRodada;
+      this.escopoAnterior = fingerprint;
     }
   }
 
