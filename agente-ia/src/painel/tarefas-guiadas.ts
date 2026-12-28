@@ -20,6 +20,10 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
   };
   let pedido: () => string;
   let blocos: (() => Record<string, unknown> | null) | null = null;
+  let modoBlocos: HTMLSelectElement | null = null;
+  let atualizarModo: (() => void) | null = null;
+  let rotuloBotao = "Revisar pedido";
+  let botao: HTMLButtonElement;
   if (tarefa === "pesquisa") {
     const assunto = campo("O que você procura?", "Assunto ou trecho do documento");
     assunto.required = true;
@@ -32,29 +36,81 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
   } else if (tarefa === "blocos") {
     const assunto = campo("Descrição do bloco", "Como o bloco deve aparecer no SEI");
     assunto.required = true;
-    const documentos = campo("Documentos a incluir", "Números SEI ou critérios para localizar os documentos",
+    // O caminho de execução é escolhido explicitamente: entradas inválidas
+    // jamais mudam silenciosamente a tarefa local para uma conversa com IA.
+    const modo = h("select", { id: "bloco-modo" },
+      h("option", { value: "local", selected: Boolean(executarBlocos), disabled: !executarBlocos }, "Informar números SEI (sem IA)"),
+      h("option", { value: "ia", selected: !executarBlocos }, "Pesquisar com IA"));
+    modoBlocos = modo;
+    campos.push(h("label", { class: "campo" }, "Como localizar os documentos?", modo));
+    const ajudaModo = h("small", { class: "ajuda", id: "bloco-ajuda-modo", "aria-live": "polite" });
+    campos.push(ajudaModo);
+    const documentos = campo("Documentos a incluir", "Ex.: 0000123, 0000456",
       tela?.sigiloso ? "" : tela?.documento?.numero);
     documentos.required = true;
-    const destino = campo("Unidades de destino", "Siglas, obrigatórias para disponibilizar");
+    documentos.setAttribute("aria-describedby", "bloco-ajuda-modo bloco-erro");
+    const erro = h("small", { class: "status erro", id: "bloco-erro", role: "alert" });
+    campos.push(erro);
+    documentos.addEventListener("input", () => {
+      documentos.removeAttribute("aria-invalid");
+      erro.textContent = "";
+    });
+    const enviar = h("input", { type: "checkbox" });
+    campos.push(h("label", { class: "linha-switch" }, enviar, "Disponibilizar a outra unidade após minha aprovação"));
+    const destino = campo("Unidades de destino", "Siglas exatas (ex.: SME-AJ)");
+    destino.disabled = true;
+    const notaDestino = h("small", { class: "ajuda", "aria-live": "polite" },
+      "O bloco ficará na sua unidade. Se necessário, atribua-o a uma pessoa no SEI. Nenhum documento será assinado.");
+    campos.push(notaDestino);
+    enviar.addEventListener("change", () => {
+      destino.required = enviar.checked;
+      destino.disabled = !enviar.checked;
+      notaDestino.textContent = enviar.checked
+        ? "Após a conferência, você poderá aprovar a criação, inclusão e disponibilização. Nenhum documento será assinado."
+        : "O bloco ficará na sua unidade. Se necessário, atribua-o a uma pessoa no SEI. Nenhum documento será assinado.";
+    });
     const tamanho = campo("Documentos por bloco (opcional)", "Até 500");
     tamanho.type = "number";
     tamanho.min = "1";
     tamanho.max = "500";
-    const enviar = h("input", { type: "checkbox" });
-    campos.push(h("label", { class: "linha-switch" }, enviar, "Disponibilizar às unidades após minha aprovação"));
-    enviar.addEventListener("change", () => { destino.required = enviar.checked; });
+    atualizarModo = () => {
+      const local = modo.value === "local" && Boolean(executarBlocos);
+      ajudaModo.textContent = local
+        ? "Consulta diretamente no SEI, sem enviar dados ao modelo. Informe números de documentos, separados por vírgulas. Não use protocolos de processos."
+        : (executarBlocos ? "" : "Conecte-se ao SEI para habilitar a conferência sem IA. ") +
+          "Prepara um pedido na conversa, sem consultar ou enviar nada automaticamente. Você revisará antes de enviar à IA.";
+      documentos.placeholder = local ? "Ex.: 0000123, 0000456" : "Ex.: termos de janeiro ainda sem assinatura";
+      documentos.removeAttribute("aria-invalid");
+      erro.textContent = "";
+      rotuloBotao = local ? "Conferir e preparar" : "Revisar pedido";
+      if (botao) botao.textContent = rotuloBotao;
+    };
+    modo.addEventListener("change", atualizarModo);
+    atualizarModo();
     blocos = () => {
-      const numeros = documentos.value.trim().split(/[,;\s]+/).filter(Boolean);
-      if (!numeros.length || numeros.some(n => !/^\d+$/.test(n))) return null;
-      return { assunto: assunto.value.trim(), conjuntos: [{ documentos: [...new Set(numeros)] }],
-        unidades: destino.value.trim().split(/[,;\s]+/).filter(Boolean),
-        tamanho_bloco: Number(tamanho.value || 500), disponibilizar: enviar.checked };
+      const texto = documentos.value.trim().replace(/(?:^|(?<=[,;\s]))(?:n[º°.]|número)\s*(?=\d)/gi, "");
+      const numeros = [...new Set(texto.split(/[,;\s]+/).filter(Boolean))];
+      const falha = !numeros.length || numeros.length > 500 || numeros.some(n => !/^\d+$/.test(n));
+      if (falha) {
+        documentos.setAttribute("aria-invalid", "true");
+        erro.textContent = "Informe até 500 números de documentos SEI, separados por vírgula. Para pesquisar por critérios, escolha Pesquisar com IA.";
+        documentos.focus();
+        return null;
+      }
+      const limite = Number(tamanho.value || 500);
+      if (!Number.isInteger(limite) || limite < 1 || limite > 500) {
+        tamanho.reportValidity();
+        return null;
+      }
+      return { assunto: assunto.value.trim(), conjuntos: [{ documentos: numeros }],
+        unidades: enviar.checked ? destino.value.trim().split(/[,;\s]+/).filter(Boolean) : [],
+        tamanho_bloco: limite, disponibilizar: Boolean(enviar.checked) };
     };
     pedido = () => [
       "Prepare blocos de assinatura com a descrição “" + assunto.value.trim() + "”.",
       "Documentos ou critérios de pesquisa: " + documentos.value.trim() + ". Confira a elegibilidade e mostre as exclusões.",
       tamanho.value && "Divida em até " + tamanho.value + " documentos por bloco.",
-      destino.value.trim() && "Unidades de destino: " + destino.value.trim() + ".",
+      enviar.checked && destino.value.trim() && "Unidades de destino: " + destino.value.trim() + ".",
       enviar.checked ? "Inclua a disponibilização no plano para minha aprovação." : "Prepare apenas a criação e a inclusão dos documentos. Mantenha os blocos na unidade.",
     ].filter(Boolean).join(" ");
   } else if (tarefa === "assinaturas") {
@@ -105,10 +161,11 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
     ].filter(Boolean).join(" ");
   }
   const formulario = h("form", { id: "tarefa-guiada", class: "tarefa-guiada" }, ...campos);
+  botao = h("button", { class: "primario", type: "submit", form: formulario.id }, rotuloBotao);
   const dialogo = abrir({
     titulo: TAREFAS_GUIADAS[tarefa].titulo, corpo: [formulario],
     acoes: [h("button", { type: "button", onclick: () => dialogo.close() }, "Cancelar"),
-      h("button", { class: "primario", type: "submit", form: formulario.id }, tarefa === "blocos" && executarBlocos ? "Conferir e preparar" : "Revisar pedido")],
+      botao],
   });
   formulario.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -119,10 +176,10 @@ export function prepararTarefa(tarefa: keyof typeof TAREFAS_GUIADAS, tela: TelaA
         return;
       }
     }
-    if (blocos && executarBlocos) {
+    if (blocos && executarBlocos && modoBlocos?.value === "local") {
       const dados = blocos();
       if (dados) { dialogo.close(); executarBlocos(dados); return; }
-      // Critérios em linguagem livre continuam sendo pesquisa assistida.
+      return; // Mantenha o formulário aberto; nunca troque de modo automaticamente.
     }
     dialogo.close();
     usar(pedido());

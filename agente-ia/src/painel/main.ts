@@ -3592,7 +3592,15 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
             item.confirmado = true;
             aviso.replaceChildren(icone("check", 14), h("span", {}, item.texto));
             const retomar = !recibo.completo && p.passos.some(passo => passo.documentosLote);
-            const texto = retomar ? recibo.texto + "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : recibo.texto;
+            const somentePreparacao = p.passos.length > 0 && p.passos.every(passo =>
+              ["bloco_criar", "bloco_incluir", "bloco_disponibilizar"].includes(passo.tool));
+            const destinoExterno = p.passos.some(passo => passo.tool === "bloco_disponibilizar");
+            const notaBloco = somentePreparacao
+              ? "\nNenhum documento foi assinado por este plano." +
+                (recibo.completo && !destinoExterno ? " O plano não atribuiu o bloco a uma pessoa; se necessário, faça a atribuição no SEI." : "")
+              : "";
+            const texto = recibo.texto + notaBloco +
+              (retomar ? "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : "");
             const resultado: Item = { tipo: "decisao", texto, confirmado: recibo.completo };
             const salvo = await this.salvarSessao([...this.transcricao, resultado]);
             if (!this.transcricao.includes(item)) return;

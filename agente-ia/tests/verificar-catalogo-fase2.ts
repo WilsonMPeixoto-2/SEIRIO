@@ -218,15 +218,56 @@ export async function verificarCatalogoFase2(): Promise<void> {
         const inputs = [...form.querySelectorAll<HTMLInputElement>("input")];
         inputs[0].value = "Bloco teste";
         inputs[1].value = "101, 102, 101";
-        inputs[2].value = "SME-AJ";
-        inputs[3].value = "20";
-        inputs[4].checked = true;
+        const enviar = form.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        enviar.checked = true;
+        enviar.dispatchEvent(new EvCtor("change"));
+        inputs[3].value = "SME-AJ";
+        inputs[4].value = "20";
       }, dados => { blocoDireto = dados; });
       checar("bloco guiado usa dados estruturados sem gerar pedido para modelo",
         rBlocos.fechou && !rBlocos.pedido && JSON.stringify(blocoDireto) === JSON.stringify({
           assunto: "Bloco teste", conjuntos: [{ documentos: ["101", "102"] }],
           unidades: ["SME-AJ"], tamanho_bloco: 20, disponibilizar: true,
         }), blocoDireto);
+
+      let dadosLocais: Record<string, unknown> | null = null;
+      const rotulado = rodarTarefa("blocos", null, form => {
+        const inputs = [...form.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+        inputs[0].value = "Bloco de termos";
+        inputs[1].value = "Nº 0000123, 0000456; 0000123";
+        inputs[2].value = "IGNORAR"; // destino não escolhido
+      }, dados => { dadosLocais = dados; });
+      checar("números rotulados preservam zeros e não disponibilizam por padrão",
+        rotulado.fechou && !rotulado.pedido && JSON.stringify(dadosLocais) === JSON.stringify({
+          assunto: "Bloco de termos", conjuntos: [{ documentos: ["0000123", "0000456"] }],
+          unidades: [], tamanho_bloco: 500, disponibilizar: false,
+        }), dadosLocais);
+      for (const entrada of ["0000123 / 0000456", "12345.000001/2026-11", "termos de janeiro"]) {
+        const invalido = rodarTarefa("blocos", null, form => {
+          const inputs = [...form.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+          inputs[0].value = "Bloco de termos";
+          inputs[1].value = entrada;
+        }, () => { throw new Error("Entrada ambígua não pode executar"); });
+        checar("entrada inválida fica no modo local: " + entrada,
+          !invalido.fechou && !invalido.pedido && Boolean(invalido.form.querySelector("#bloco-erro")?.textContent));
+      }
+      const pesquisaIa = rodarTarefa("blocos", null, form => {
+        const inputs = [...form.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+        inputs[0].value = "Bloco de termos";
+        inputs[1].value = "termos de janeiro";
+        form.querySelector<HTMLOptionElement>('option[value="ia"]')!.selected = true;
+        form.querySelector("select")!.dispatchEvent(new EvCtor("change"));
+      }, () => { throw new Error("Não pode executar no modo IA"); });
+      checar("modo IA explícito prepara pedido sem executar",
+        pesquisaIa.fechou && pesquisaIa.pedido.includes("termos de janeiro"), pesquisaIa.pedido);
+      const semConexao = rodarTarefa("blocos", null, form => {
+        const inputs = [...form.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+        inputs[0].value = "Bloco de termos";
+        inputs[1].value = "termos de janeiro";
+      });
+      checar("sem SEI conectado, modo local indisponível e apenas rascunho",
+        semConexao.fechou && semConexao.pedido.includes("termos de janeiro") &&
+        Boolean(semConexao.form.querySelector('option[value="local"]')?.hasAttribute("disabled")));
 
       const rTramitacao = rodarTarefa(
         "tramitacao",
