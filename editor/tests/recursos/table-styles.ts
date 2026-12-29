@@ -132,6 +132,11 @@ export async function verificarTableStyles(): Promise<void> {
       [10, 21],
     );
     checar(`table-styles ${v}: sem botao Cancelar`, ![...d.querySelectorAll("button")].some((b) => /cancelar/i.test(b.textContent ?? "")));
+    checar(
+      `table-styles ${v}: dialogo usa tokens de tema (--spro-*) para contraste em modo claro e escuro`,
+      (d.querySelector(".dialogBoxDiv")?.getAttribute("style") ?? "").includes("--spro-texto") &&
+        (d.querySelector("#addEstiloTableWidth")?.getAttribute("style") ?? "").includes("--spro-fundo-2"),
+    );
     igual(
       `table-styles ${v}: cabecalho marcado e largura preenchida`,
       [d.querySelector("#addEstiloTableHeader:checked") !== null, (d.querySelector("#addEstiloTableWidth") as HTMLInputElement).value],
@@ -186,7 +191,7 @@ export async function verificarTableStyles(): Promise<void> {
       c.versao === 4 ? /width:80%/.test(t0.getAttribute("style") ?? "") : chamadas.some((x) => x[1] === "table"),
     );
 
-    // sem "primeira linha como cabecalho": nao cria thead
+    // sem "primeira linha como cabecalho": nao cria thead e remove cabecalho anterior
     corpo.replaceChildren(...htmlParaNos(corpo.ownerDocument, TABELA));
     const t2 = corpo.querySelector("table") as HTMLElement;
     cursorEm(c, t2.querySelector("p"));
@@ -195,6 +200,42 @@ export async function verificarTableStyles(): Promise<void> {
     desmarcar(d2.querySelector("#addEstiloTableHeader"));
     clicar(d2, "Aplicar");
     if (c.versao === 4) checar(`table-styles ${v}: sem a opcao de cabecalho nao cria thead`, !t2.querySelector("thead"));
+
+    // CK5: larguraAtual le largura de <figure class="table"> (tanto inline % quanto computada contra o pai do figure)
+    if (c.versao === 5) {
+      corpo.replaceChildren(
+        ...htmlParaNos(corpo.ownerDocument, `<figure class="table" style="width: 65%;">${TABELA}</figure>`),
+      );
+      cursorEm(c, corpo.querySelector("table p"));
+      g.getSyleSelectedTable(null);
+      const dFig = dialogoAberto(c.doc) as HTMLElement;
+      igual(
+        "table-styles [CK5]: larguraAtual le width % do <figure class=table>",
+        (dFig.querySelector("#addEstiloTableWidth") as HTMLInputElement).value,
+        "65",
+      );
+      (dFig as unknown as HTMLDialogElement).close();
+
+      corpo.replaceChildren(...htmlParaNos(corpo.ownerDocument, `<figure class="table">${TABELA}</figure>`));
+      const fig = corpo.querySelector("figure.table") as HTMLElement;
+      const tabFig = fig.querySelector("table") as HTMLElement;
+      const origGcs = c.win.getComputedStyle;
+      c.win.getComputedStyle = ((el: Element) => {
+        if (el === tabFig || el === fig) return { width: "300px" };
+        if (el === corpo) return { width: "500px" };
+        return { width: "" };
+      }) as typeof c.win.getComputedStyle;
+      cursorEm(c, tabFig.querySelector("p"));
+      g.getSyleSelectedTable(null);
+      const dMed = dialogoAberto(c.doc) as HTMLElement;
+      igual(
+        "table-styles [CK5]: larguraAtual mede tabela contra o pai do <figure.table> (60%, nao 100%)",
+        (dMed.querySelector("#addEstiloTableWidth") as HTMLInputElement).value,
+        "60",
+      );
+      (dMed as unknown as HTMLDialogElement).close();
+      c.win.getComputedStyle = origGcs;
+    }
 
     // tabela dentro de tabela: a mais proxima do cursor
     corpo.replaceChildren(

@@ -23,7 +23,7 @@ function brilho(hex: string): number {
 
 /** Texto claro ou escuro por cima do fundo, para o modo escuro do SEI Pro (`setBgTableColor` do legado). */
 function marcarContraste(tabela: Element): void {
-  for (const el of tabela.querySelectorAll("tr, td")) {
+  for (const el of tabela.querySelectorAll("tr, td, th")) {
     const fundo = /background-color:\s*(#[0-9a-fA-F]{6})\b/.exec(el.getAttribute("style") ?? "")?.[1];
     if (!fundo) continue;
     el.classList.remove(`${ESCURO}black`, `${ESCURO}white`);
@@ -88,6 +88,7 @@ export const recurso: Recurso = {
               type: "radio",
               name: "colorStyle",
               "data-colorid": id,
+              "aria-label": `Variação de cor ${i + 1}`,
               id: `colorStyle${i + 1}`,
               value: `colorStyle${i + 1}`,
               ...(i === 0 ? { checked: "checked" } : {}),
@@ -113,6 +114,7 @@ export const recurso: Recurso = {
             h("input", {
               type: "radio",
               name: "tableStyle",
+              "aria-label": `Estilo de tabela ${id}`,
               id: `tableStyle${id}`,
               value: `tableStyle${id}`,
               ...(i === 0 ? { checked: "checked" } : {}),
@@ -122,7 +124,7 @@ export const recurso: Recurso = {
       });
       return h(
         "div",
-        { class: "dialogBoxDiv", style: "font-size:11pt;line-height:14pt;color:#616161;" },
+        { class: "dialogBoxDiv", style: "font-size:11pt;line-height:14pt;color:var(--spro-texto, #1b1f24);" },
         h("div", { style: "padding-bottom: 10px;" }, "Selecione a variação de cores da tabela:"),
         cores,
         h("div", { style: "padding-bottom: 10px;" }, "Selecione o estilo da tabela:"),
@@ -130,11 +132,12 @@ export const recurso: Recurso = {
         h(
           "div",
           { style: "padding: 10px 0;" },
-          "Selecione a largura da tabela: ",
+          h("label", { for: "addEstiloTableWidth" }, "Selecione a largura da tabela: "),
           h("input", {
             type: "number",
             id: "addEstiloTableWidth",
-            style: "background: #f5f5f5; padding: 5px; border-radius: 5px; width: 50px; border: 1px solid #ccc;",
+            style:
+              "background: var(--spro-fundo-2, #f6f7f9); color: var(--spro-texto, #1b1f24); padding: 5px; border-radius: 5px; width: 64px; border: 1px solid var(--spro-fraco, #57606a);",
             max: "100",
             step: "5",
             min: "5",
@@ -151,11 +154,24 @@ export const recurso: Recurso = {
       );
     }
 
-    /** A largura atual da tabela em % do pai (80 se nao der para medir), dentro de 5..100. */
+    /**
+     * A largura atual da tabela em % do pai (80 se nao der para medir), dentro de 5..100.
+     * No CK5 a tabela fica dentro de `<figure class="table">`: mede contra o pai do `<figure>`,
+     * senao `tabela.width / figure.width` sempre daria 100%.
+     */
     function larguraAtual(tabela: Element | null): number {
       try {
+        const figura = tabela?.closest("figure.table") ?? null;
+        const pctInline =
+          /\bwidth\s*:\s*([\d.]+)\s*%/i.exec(figura?.getAttribute("style") ?? "")?.[1] ??
+          /\bwidth\s*:\s*([\d.]+)\s*%/i.exec(tabela?.getAttribute("style") ?? "")?.[1];
+        if (pctInline) {
+          const n = Math.round(Number.parseFloat(pctInline));
+          if (Number.isFinite(n)) return Math.min(100, Math.max(5, n));
+        }
         const medida = (el: Element | null) => Number.parseFloat(el ? c.win.getComputedStyle(el).width : "");
-        const pct = Math.round((100 * medida(tabela)) / medida(tabela?.parentElement ?? null));
+        const conteiner = figura?.parentElement ?? tabela?.parentElement ?? null;
+        const pct = Math.round((100 * medida(tabela)) / medida(conteiner));
         return Number.isFinite(pct) ? Math.min(100, Math.max(5, pct)) : 80;
       } catch {
         return 80;

@@ -24,6 +24,12 @@ const celula = (grade: Element, linha: number, coluna: number) =>
   tds(grade).find((td) => td.getAttribute("data-row") === String(linha) && td.getAttribute("data-col") === String(coluna)) as HTMLElement;
 const evento = (el: Element, tipo: string) =>
   el.dispatchEvent(new (el.ownerDocument.defaultView as unknown as { Event: typeof Event }).Event(tipo, { bubbles: true }));
+const tecla = (el: Element, key: string) => {
+  const Ev = (el.ownerDocument.defaultView as unknown as { Event: typeof Event }).Event;
+  const ev = new Ev("keydown", { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, "key", { value: key });
+  el.dispatchEvent(ev);
+};
 
 export function verificarQuickTable(): void {
   secao("recurso quick-table");
@@ -48,29 +54,64 @@ export function verificarQuickTable(): void {
     ["4", "4", 25],
   );
   igual(
+    "abre: atributos de acessibilidade (role=grid, aria-live, aria-expanded)",
+    [
+      tabela.getAttribute("role"),
+      tabela.getAttribute("tabindex"),
+      area.querySelector(".quickTableInfo")?.getAttribute("aria-live"),
+      botao.getAttribute("aria-expanded"),
+    ],
+    ["grid", "0", "polite", "true"],
+  );
+  igual(
     "abre: legenda 'Inserir Tabela', botao on e grade visivel",
     [area.querySelector(".quickTableInfo")?.textContent, botao.className, area.style.display === "none"],
     ["Inserir Tabela", "getQuickTableButtom cke_button_on", false],
   );
   g.getQuickTable(botao);
   igual(
-    "segundo clique fecha: grade vazia e escondida, botao off",
-    [area.children.length, area.style.display, botao.className],
-    [0, "none", "getQuickTableButtom cke_button_off"],
+    "segundo clique fecha: grade vazia e escondida, botao off, aria-expanded false",
+    [area.children.length, area.style.display, botao.className, botao.getAttribute("aria-expanded")],
+    [0, "none", "getQuickTableButtom cke_button_off", "false"],
   );
 
-  // CK5: o botao nasce sem cke_button_off (nem on): o primeiro clique ja abre a grade
+  // CK5: o botao nasce sem cke_button_off (nem on) dentro de .spro-grupo-tabela: o primeiro clique ja abre a grade
   const ck5Barra = paginaFalsa(
-    '<div class="ck-toolbar__items"><a class="getQuickTableButtom"></a><div class="divQuickTable" style="display:none;"></div></div>',
+    '<div class="ck-toolbar__items"><span class="spro-grupo-tabela"><div class="divQuickTable" style="display:none;"></div><button class="ck-button getQuickTableButtom"></button></span></div>',
   );
   const g5 = globais(ck5Barra);
   const b5 = ck5Barra.doc.querySelector(".getQuickTableButtom") as HTMLElement;
   g5.getQuickTable(b5);
   igual(
-    "botao sem classe de estado (CK5): o 1o clique abre a grade",
-    [ck5Barra.doc.querySelectorAll(".divQuickTable td").length, b5.className],
-    [25, "getQuickTableButtom cke_button_on"],
+    "botao sem classe de estado no grupo CK5 (.spro-grupo-tabela): o 1o clique abre a grade",
+    [ck5Barra.doc.querySelectorAll(".divQuickTable td").length, b5.className, b5.getAttribute("aria-expanded")],
+    [25, "ck-button getQuickTableButtom cke_button_on", "true"],
   );
+
+  // navegacao por teclado na grade: setas selecionam e crescem, Esc fecha e devolve o foco ao botao
+  let focoDevolvido = 0;
+  b5.focus = () => {
+    focoDevolvido += 1;
+  };
+  const grade5 = ck5Barra.doc.querySelector(".divQuickTable table") as HTMLElement;
+  tecla(grade5, "ArrowRight"); // 1a seta seleciona (0,0) -> 1x1
+  igual("teclado: 1a seta destaca 1x1", ck5Barra.doc.querySelector(".quickTableInfo")?.textContent, "Tabela 1x1");
+  tecla(grade5, "ArrowRight");
+  tecla(grade5, "ArrowDown");
+  igual("teclado: setas direita+baixo selecionam 2x2", ck5Barra.doc.querySelector(".quickTableInfo")?.textContent, "Tabela 2x2");
+  tecla(grade5, "Escape");
+  igual(
+    "teclado: Escape fecha a grade e devolve foco ao botao",
+    [ck5Barra.doc.querySelectorAll(".divQuickTable td").length, b5.getAttribute("aria-expanded"), focoDevolvido],
+    [0, "false", 1],
+  );
+
+  // clique fora fecha a grade aberta
+  g5.getQuickTable(b5);
+  const fora = ck5Barra.doc.createElement("div");
+  ck5Barra.doc.body.append(fora);
+  evento(fora, "pointerdown");
+  igual("clique fora fecha a grade", ck5Barra.doc.querySelectorAll(".divQuickTable td").length, 0);
 
   // hover: destaque, legenda e crescimento/encolhimento da grade
   g.getQuickTable(botao);
@@ -114,7 +155,7 @@ export function verificarQuickTable(): void {
     tds(a2).filter((td) => td.classList.contains("td_hover")).length === 36,
   );
 
-  // clique: insere a tabela depois do paragrafo do cursor
+  // clique e Enter: insere a tabela depois do paragrafo do cursor
   for (const versao of [4, 5] as const) {
     const html = '<p id="a">um</p><p id="b">dois</p>';
     const f =
@@ -181,5 +222,62 @@ export function verificarQuickTable(): void {
         (f as ReturnType<typeof criarCk5>).instancia().insercoes.at(-1)?.posicao,
         { em: "main", onde: "end" },
       );
+  }
+
+  // CK5: posicionarNaPrimeira desembrulha <figure class="table"><table> e Enter na grade insere com o paragrafo capturado na abertura
+  {
+    const f = criarCk5({ secoes: [{ raiz: "main", label: "Corpo do Texto", html: '<p id="a">um</p><p id="b">dois</p>', principal: true }] });
+    f.doc.body.insertAdjacentHTML?.("beforeend", BARRA);
+    const corpo = f.elemento("main");
+    const pa = corpo.querySelector("#a") as HTMLElement;
+    const pb = corpo.querySelector("#b") as HTMLElement;
+    const faixas: Array<{ no: Node | null; offset: number }> = [];
+    const inst = f.instancia();
+    const insertOrig = inst.model.insertContent;
+    inst.model.insertContent = (conteudo: { html?: string }, posicao?: unknown) => {
+      insertOrig(conteudo, posicao);
+      if (conteudo.html?.includes("<table")) {
+        const fig = f.doc.createElement("figure");
+        fig.className = "table";
+        fig.innerHTML = conteudo.html;
+        pb.before(fig);
+      }
+    };
+    f.selecionar({ raiz: "main", elemento: pa });
+    const gv = globais(f);
+    const bt = f.doc.querySelector(".getQuickTableButtom") as HTMLElement;
+    const ar = f.doc.querySelector(".divQuickTable") as HTMLElement;
+    gv.getQuickTable(bt);
+    // simula foco saindo do editor ao abrir a grade (getSelection sem range no texto)
+    f.win.getSelection = () =>
+      ({
+        rangeCount: 0,
+        anchorNode: null,
+        removeAllRanges() {},
+        addRange(r: { startContainer: Node; startOffset: number }) {
+          faixas.push({ no: r.startContainer, offset: r.startOffset });
+        },
+      }) as unknown as Selection;
+    (f.doc as unknown as { createRange(): unknown }).createRange = () => {
+      const r = {
+        startContainer: null as Node | null,
+        startOffset: 0,
+        setStart(no: Node, offset: number) {
+          r.startContainer = no;
+          r.startOffset = offset;
+        },
+        collapse() {},
+      };
+      return r;
+    };
+    const gradeCk5 = ar.querySelector("table") as HTMLElement;
+    tecla(gradeCk5, "ArrowRight"); // 1x1
+    tecla(gradeCk5, "ArrowDown"); // 2x1
+    tecla(gradeCk5, "Enter");
+    const primeiraCelula = corpo.querySelector("figure.table table td p");
+    checar(
+      "CK5: Enter na grade insere apos o paragrafo capturado e posiciona cursor na 1a celula dentro de <figure class=table>",
+      faixas.length === 1 && (faixas[0]?.no === primeiraCelula || faixas[0]?.no?.parentNode === primeiraCelula),
+    );
   }
 }

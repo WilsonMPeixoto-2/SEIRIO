@@ -16,7 +16,7 @@ export interface EstiloDeTabela {
   tdPrimeira: string;
   pCabecalho: string;
   p: string;
-  /** A primeira linha vira cabecalho (`<thead>`). */
+  /** A primeira linha vira cabecalho (`<thead>` / `headingRows`). */
   cabecalho: boolean;
 }
 
@@ -57,10 +57,41 @@ const celulasDe = (tr: Element): Element[] => Array.from(tr.children).filter((f)
 /** As linhas da PROPRIA tabela, sem as das tabelas aninhadas. */
 const linhasDe = (tabela: Element): Element[] => Array.from(tabela.querySelectorAll("tr")).filter((tr) => tr.closest("table") === tabela);
 
+function span(el: Element, attr: string): number {
+  const n = Number.parseInt(el.getAttribute(attr) ?? "1", 10);
+  return Number.isFinite(n) && n > 1 ? n : 1;
+}
+
+/**
+ * Indice logico de coluna de cada celula DOM em cada linha, considerando `rowspan` e `colspan` de linhas
+ * anteriores. Sem isso, numa linha cuja 1a coluna e ocupada por `rowspan` de cima, a 2a coluna receberia
+ * o estilo da 1a (`tdPrimeira`).
+ */
+export function colunasPorLinha(linhas: Element[]): number[][] {
+  const ocupado: boolean[][] = linhas.map(() => []);
+  return linhas.map((tr, r) => {
+    let c = 0;
+    return celulasDe(tr).map((cel) => {
+      while (ocupado[r]?.[c]) c += 1;
+      const inicio = c;
+      const rs = span(cel, "rowspan");
+      const cs = span(cel, "colspan");
+      for (let i = r; i < Math.min(linhas.length, r + rs); i += 1) {
+        const linhaOcupada = ocupado[i];
+        if (!linhaOcupada) continue;
+        for (let j = c; j < c + cs; j += 1) linhaOcupada[j] = true;
+      }
+      c += cs;
+      return inicio;
+    });
+  });
+}
+
 /**
  * Aplica o estilo a uma tabela, num unico passo de desfazer. CK4: `style`/`class` no DOM do iframe (como o legado).
- * CK5: pelo model, via GHS direto (`table`, `tr`, `td`) e o atributo `estilo` dos paragrafos das celulas; o
- * cabecalho e `headingRows`. O elemento de model da tabela e o do `figure.table` (o `<table>` interno do DOM nao tem).
+ * CK5: pelo model, via GHS direto (`table`, `tr`, `th`/`td`) e o atributo `estilo` dos paragrafos das celulas; o
+ * cabecalho e `headingRows` (gravado ANTES das celulas para manter paridade com `th` no downcast do GHS).
+ * O elemento de model da tabela e o do `figure.table` (o `<table>` interno do DOM nao tem).
  */
 export function estilizarTabela(
   c: Contexto,
@@ -71,7 +102,9 @@ export function estilizarTabela(
 ): boolean {
   const a = c.adaptador;
   const linhas = linhasDe(tabela);
-  const plano = planoDaTabela(estilos, linhas.length, Math.max(0, ...linhas.map((tr) => celulasDe(tr).length)));
+  const grade = colunasPorLinha(linhas);
+  const maxColunas = Math.max(0, ...grade.flat().map((col) => col + 1), ...linhas.map((tr) => celulasDe(tr).length));
+  const plano = planoDaTabela(estilos, linhas.length, maxColunas);
 
   if (a.versao === 5) {
     const e = ed as Qualquer;
@@ -93,6 +126,12 @@ export function estilizarTabela(
     a.withEdit(ed, () => {
       limpar("table", tabela, mTabela);
       ghs.setModelHtmlStyles("table", estiloParaObjeto(estilos.table), mTabela);
+      const cabAntes = Number(mTabela.getAttribute?.("headingRows") ?? 0) || 0;
+      if (estilos.cabecalho) {
+        e.model.change((w: Qualquer) => w.setAttribute("headingRows", 1, mTabela));
+      } else if (cabAntes > 0) {
+        e.model.change((w: Qualquer) => w.removeAttribute?.("headingRows", mTabela));
+      }
       linhas.forEach((tr, i) => {
         const l = plano.linhas[i];
         if (!l) return;
@@ -102,13 +141,17 @@ export function estilizarTabela(
         celulasDe(tr).forEach((td, j) => {
           const mTd = modeloDe(e, td);
           if (!mTd) return;
-          limpar("td", td, mTd);
-          ghs.setModelHtmlStyles("td", estiloParaObjeto(l.celulas[j]?.td ?? ""), mTd);
+          const col = grade[i]?.[j] ?? j;
+          const cel = l.celulas[col] ?? l.celulas[j];
+          const tagAnterior = td.tagName === "TH" ? "th" : "td";
+          const tagDestino = i === 0 ? (estilos.cabecalho ? "th" : "td") : tagAnterior;
+          limpar(tagAnterior, td, mTd);
+          if (tagDestino !== tagAnterior) limpar(tagDestino, td, mTd);
+          ghs.setModelHtmlStyles(tagDestino, estiloParaObjeto(cel?.td ?? ""), mTd);
           for (const filho of mTd.getChildren())
-            if (filho.name === "paragraph") e.model.change((w: Qualquer) => w.setAttribute("estilo", l.celulas[j]?.p, filho));
+            if (filho.name === "paragraph") e.model.change((w: Qualquer) => w.setAttribute("estilo", cel?.p, filho));
         });
       });
-      if (estilos.cabecalho) e.model.change((w: Qualquer) => w.setAttribute("headingRows", 1, mTabela));
     });
     return true;
   }
@@ -125,8 +168,10 @@ export function estilizarTabela(
       if (!l) return;
       tr.setAttribute("style", l.tr);
       celulasDe(tr).forEach((td, j) => {
-        td.setAttribute("style", l.celulas[j]?.td ?? "");
-        const classe = l.celulas[j]?.p ?? "";
+        const col = grade[i]?.[j] ?? j;
+        const cel = l.celulas[col] ?? l.celulas[j];
+        td.setAttribute("style", cel?.td ?? "");
+        const classe = cel?.p ?? "";
         const ps = Array.from(td.querySelectorAll("p")).filter((p) => p.closest("td, th") === td);
         if (ps.length) for (const p of ps) p.setAttribute("class", classe);
         else {
@@ -137,10 +182,19 @@ export function estilizarTabela(
         }
       });
     });
-    if (estilos.cabecalho && linhas[0] && !tabela.querySelector("thead")) {
+    const theadExistente = tabela.querySelector("thead");
+    if (estilos.cabecalho && linhas[0] && !theadExistente) {
       const thead = doc.createElement("thead");
       thead.append(linhas[0]);
       tabela.prepend(thead);
+    } else if (!estilos.cabecalho && theadExistente) {
+      let tbody = tabela.querySelector("tbody");
+      if (!tbody) {
+        tbody = doc.createElement("tbody");
+        tabela.append(tbody);
+      }
+      tbody.prepend(...Array.from(theadExistente.children));
+      theadExistente.remove();
     }
     extras?.aoFinalCk4?.(tabela);
   });

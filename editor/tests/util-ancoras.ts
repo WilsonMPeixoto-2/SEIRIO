@@ -2,7 +2,7 @@ import { criarAdaptador } from "../src/adaptador";
 import { htmlParaNos } from "../src/adaptador/html";
 import type { Contexto } from "../src/recursos/tipos";
 import { ancorarNoInicio, nomeDaAncora } from "../src/util/ancoras";
-import { type EstiloDeTabela, estilizarTabela, estiloParaObjeto, planoDaTabela } from "../src/util/tabelas";
+import { type EstiloDeTabela, colunasPorLinha, estilizarTabela, estiloParaObjeto, planoDaTabela } from "../src/util/tabelas";
 import { type CasoEditor, criarCk4, criarCk5, type FalsoCk4, type FalsoCk5, nosDoisEditores } from "./falsos";
 import { checar, igual, secao } from "./util";
 
@@ -190,6 +190,35 @@ export async function verificarUtilAncorasETabelas(): Promise<void> {
       ["a", 1],
     );
     igual("tabela [CK4]: um passo de desfazer (2 snapshots)", ed4.snapshots, 2);
+
+    // desmarcar cabecalho devolve a linha do <thead> para <tbody>
+    estilizarTabela(ctx, ed4, tabela, { ...ESTILO, cabecalho: false });
+    igual(
+      "tabela [CK4]: cabecalho=false devolve linha do <thead> para <tbody>",
+      [tabela.querySelector("thead"), tabela.querySelectorAll("tbody tr").length],
+      [null, 3],
+    );
+
+    // celula mesclada (rowspan na 1a coluna): linha seguinte comeca na coluna 1 e NAO recebe tdPrimeira
+    ed4.corpo.replaceChildren(
+      ...htmlParaNos(
+        ed4.corpo.ownerDocument,
+        '<table><tbody><tr><td><p>h1</p></td><td><p>h2</p></td></tr><tr><td rowspan="2"><p>g</p></td><td><p>v1</p></td></tr><tr><td><p>v2</p></td></tr></tbody></table>',
+      ),
+    );
+    const tMesc = ed4.corpo.querySelector("table") as HTMLElement;
+    igual("colunasPorLinha: linha coberta por rowspan comeca na coluna 1", colunasPorLinha([...tMesc.querySelectorAll("tr")]), [
+      [0, 1],
+      [0, 1],
+      [1],
+    ]);
+    estilizarTabela(ctx, ed4, tMesc, { ...ESTILO, cabecalho: true });
+    const linhaCoberta = tMesc.querySelectorAll("tbody tr")[1];
+    igual(
+      "tabela [CK4]: rowspan na 1a coluna preserva td (nao tdPrimeira) na 2a coluna da linha de baixo",
+      linhaCoberta?.querySelector("td")?.getAttribute("style"),
+      "border:1px solid #000;",
+    );
   }
   {
     const ck5 = criarCk5({ secoes: [{ raiz: "main", label: "Corpo do Texto", html: "<p>x</p>", principal: true }] });
@@ -213,9 +242,13 @@ export async function verificarUtilAncorasETabelas(): Promise<void> {
     );
     igual("tabela [CK5]: estilo da tabela convertido em objeto", chamadas[0]?.[2], { "border-collapse": "collapse", width: "80%" });
     igual(
-      "tabela [CK5]: 3 tr e 6 td recebem estilo pelo GHS",
-      [nomes.filter((n) => n === "estilos:tr").length, nomes.filter((n) => n === "estilos:td").length],
-      [3, 6],
+      "tabela [CK5]: 3 tr, 2 th (linha de cabecalho) e 4 td recebem estilo pelo GHS",
+      [
+        nomes.filter((n) => n === "estilos:tr").length,
+        nomes.filter((n) => n === "estilos:th").length,
+        nomes.filter((n) => n === "estilos:td").length,
+      ],
+      [3, 2, 4],
     );
     const figura = corpo.querySelector("figure") as Element;
     igual("tabela [CK5]: cabecalho = headingRows 1 no model da tabela", ed.atributos.get(figura)?.headingRows, 1);
@@ -228,6 +261,26 @@ export async function verificarUtilAncorasETabelas(): Promise<void> {
     checar(
       "tabela [CK5]: todas as chamadas do GHS rodam DENTRO de um model.change (um passo de desfazer)",
       chamadas.length > 0 && chamadas.every((x) => (x.at(-1) as number) >= 1),
+    );
+
+    // desmarcar cabecalho remove headingRows do model e limpa estilos anteriores em th ao converter de volta para td
+    const tabelaComTh =
+      '<figure class="table"><table><thead><tr><th style="color:red"><p>h1</p></th></tr></thead><tbody><tr><td><p>v1</p></td></tr></tbody></table></figure>';
+    corpo.replaceChildren(...htmlParaNos(corpo.ownerDocument, tabelaComTh));
+    const figTh = corpo.querySelector("figure") as Element;
+    ed.atributos.set(figTh, { headingRows: "1" });
+    const logToggle: string[] = [];
+    const ghsToggle = {
+      setModelHtmlStyles: (nome: string) => logToggle.push(`pos:${nome}`),
+      removeModelHtmlStyles: (nome: string, props: string[]) => logToggle.push(`tira:${nome}:${props.join(",")}`),
+      setModelHtmlAttributes: () => {},
+    };
+    Object.assign(ed, { plugins: { has: (n: string) => n === "GeneralHtmlSupport", get: () => ghsToggle } });
+    estilizarTabela(ctx, ed, corpo.querySelector("table") as HTMLElement, { ...ESTILO, cabecalho: false });
+    igual("tabela [CK5]: cabecalho=false remove headingRows do model", ed.atributos.get(figTh)?.headingRows, undefined);
+    checar(
+      "tabela [CK5]: ao sair de th para td limpa htmlThAttributes antigos e grava em td",
+      logToggle.includes("tira:th:color") && logToggle.includes("pos:td"),
     );
   }
   {

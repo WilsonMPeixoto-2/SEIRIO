@@ -80,7 +80,6 @@ export class InstanciaCk5 {
 
   constructor(secoes: SecaoCk5[], doc: Document) {
     this.doc = doc;
-    this.doc = doc;
     this.roots = [...secoes.map((s) => ({ rootName: s.raiz, isAttached: () => true })), { rootName: "$graveyard", isAttached: () => true }];
     for (const s of secoes) {
       const el = doc.createElement("div");
@@ -119,6 +118,13 @@ export class InstanciaCk5 {
     },
     setAttribute: (nome: string, valor: string, modelo: ModeloFalso) => {
       this.atributos.set(modelo.elemento, { ...this.atributos.get(modelo.elemento), [nome]: valor });
+    },
+    removeAttribute: (nome: string, modelo: ModeloFalso) => {
+      const atual = this.atributos.get(modelo.elemento);
+      if (!atual) return;
+      const copia = { ...atual };
+      delete copia[nome];
+      this.atributos.set(modelo.elemento, copia);
     },
     removeMarker: (nome: string) => {
       this.marcadores.delete(nome);
