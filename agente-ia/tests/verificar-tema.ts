@@ -97,35 +97,62 @@ export function verificarTema(): void {
 }
 
 export async function verificarFilaPreferencias(): Promise<void> {
-  secao("tema: fila de preferencias evita perda de atualizacao em cliques rapidos");
+  secao("tema: fila de preferencias preserva estado pendente contra ecos do storage");
   let atual = configPadrao();
-  const gravados: string[][] = [];
-  let liberarPrimeira!: () => void;
-  let chamadas = 0;
+  const gravados: Array<{ modelosOcultos: string[]; instrucoes: string }> = [];
+  const liberadores: Array<() => void> = [];
   const fila = criarFilaPreferencias(
     () => atual,
     (c) => {
       atual = c;
     },
     async (c) => {
-      chamadas += 1;
-      if (chamadas === 1) {
-        await new Promise<void>((r) => {
-          liberarPrimeira = r;
-        });
-      }
-      gravados.push([...c.modelosOcultos]);
+      await new Promise<void>((r) => {
+        liberadores.push(r);
+      });
+      gravados.push({ modelosOcultos: [...c.modelosOcultos], instrucoes: c.instrucoes });
     },
   );
-  const p1 = fila((c) => ({ modelosOcultos: [...c.modelosOcultos, "gad-baixa-bens"] }));
-  const p2 = fila((c) => ({ modelosOcultos: [...c.modelosOcultos, "gad-minuta-despacho"] }));
+  // Sequência exata: oculta A, oculta B, entrega eco de A enquanto B está pendente, depois oculta C.
+  const p1 = fila.enfileirar((c) => ({ modelosOcultos: [...c.modelosOcultos, "modelo-a"] }));
+  const p2 = fila.enfileirar((c) => ({ modelosOcultos: [...c.modelosOcultos, "modelo-b"] }));
   await Promise.resolve();
-  liberarPrimeira();
-  await Promise.all([p1, p2]);
+  liberadores.shift()?.();
+  await p1;
+  // Simula onChanged entregando o eco da primeira escrita [A] + mudança externa em instrucoes enquanto B ainda está pendente.
+  atual = fila.mesclarExterno(atual, { ...atual, modelosOcultos: ["modelo-a"], instrucoes: "Instrucao externa" });
   checar(
-    "dois cliques rapidos em Ocultar preservam ambos os ids sem perder o primeiro",
-    JSON.stringify(atual.modelosOcultos) === '["gad-baixa-bens","gad-minuta-despacho"]' &&
-      JSON.stringify(gravados[gravados.length - 1]) === '["gad-baixa-bens","gad-minuta-despacho"]',
+    "eco da escrita anterior enquanto ha escrita pendente nao apaga B e preserva instrucoes externas",
+    JSON.stringify(atual.modelosOcultos) === '["modelo-a","modelo-b"]' && atual.instrucoes === "Instrucao externa",
+    { atual: atual.modelosOcultos, instrucoes: atual.instrucoes },
+  );
+  const p3 = fila.enfileirar((c) => ({ modelosOcultos: [...c.modelosOcultos, "modelo-c"] }));
+  await Promise.resolve();
+  liberadores.shift()?.();
+  await p2;
+  await Promise.resolve();
+  liberadores.shift()?.();
+  await p3;
+  checar(
+    "cliques rapidos A, B e C com eco intermediario preservam A, B e C e instrucoes externas",
+    fila.pendentes() === 0 &&
+      JSON.stringify(atual.modelosOcultos) === '["modelo-a","modelo-b","modelo-c"]' &&
+      JSON.stringify(gravados[gravados.length - 1]?.modelosOcultos) === '["modelo-a","modelo-b","modelo-c"]' &&
+      gravados[gravados.length - 1]?.instrucoes === "Instrucao externa",
     { atual: atual.modelosOcultos, gravados },
+  );
+  // Eco atrasado de [A, B] após a fila zerar ainda é ignorado; eco final [A, B, C] limpa e libera mudanças externas futuras.
+  atual = fila.mesclarExterno(atual, { ...atual, modelosOcultos: ["modelo-a", "modelo-b"] });
+  checar(
+    "eco atrasado de escrita intermediaria apos a fila zerar nao reverte C",
+    JSON.stringify(atual.modelosOcultos) === '["modelo-a","modelo-b","modelo-c"]',
+    { atual: atual.modelosOcultos },
+  );
+  atual = fila.mesclarExterno(atual, { ...atual, modelosOcultos: ["modelo-a", "modelo-b", "modelo-c"] });
+  atual = fila.mesclarExterno(atual, { ...atual, tema: "escuro", modelosOcultos: ["modelo-a"] });
+  checar(
+    "mudanca externa legitima apos fila ociosa e aplicada normalmente",
+    atual.tema === "escuro" && JSON.stringify(atual.modelosOcultos) === '["modelo-a"]',
+    { tema: atual.tema, modelosOcultos: atual.modelosOcultos },
   );
 }

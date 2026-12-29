@@ -97,23 +97,104 @@ export function mesclarConfigPainel<T extends { tema: TemaPainel; modelosOcultos
   };
 }
 
+export interface FilaPreferencias<T extends { tema: TemaPainel; modelosOcultos: string[] }> {
+  /** Enfileira uma alteração otimista de `tema` e/ou `modelosOcultos` em ordem. */
+  enfileirar(atualizar: (atual: T) => Partial<Pick<T, "tema" | "modelosOcultos">>): Promise<T>;
+  /**
+   * Mescla uma escrita vinda do `chrome.storage.onChanged` (ou arquivo) sem
+   * deixar ecos atrasados das próprias gravações reverterem preferências mais
+   * recentes.
+   */
+  mesclarExterno(atual: T, externo?: Partial<T>): T;
+  /** Quantidade de gravações ainda em andamento ou aguardando na fila. */
+  pendentes(): number;
+}
+
+function assinaturaPreferencias(cfg: { tema?: unknown; modelosOcultos?: unknown }): string {
+  return JSON.stringify([normalizarTema(cfg.tema), normalizarModelosOcultos(cfg.modelosOcultos)]);
+}
+
 /**
  * Serializa atualizações de preferências do painel (`tema` / `modelosOcultos`):
- * aplica a mudança otimistamente sobre o estado mais recente antes do `await`
- * e encadeia as gravações em ordem, evitando perda de atualização em cliques rápidos.
+ * aplica a mudança otimistamente sobre o estado mais recente antes do `await`,
+ * encadeia as gravações em ordem preservando demais campos atuais de `lerAtual()`
+ * e impede que ecos das próprias gravações em `chrome.storage.onChanged`
+ * sobrescrevam preferências ainda pendentes.
  */
 export function criarFilaPreferencias<T extends { tema: TemaPainel; modelosOcultos: string[] }>(
   lerAtual: () => T,
   definirAtual: (nova: T) => void,
   gravar: (nova: T) => Promise<void>,
-): (atualizar: (atual: T) => Partial<Pick<T, "tema" | "modelosOcultos">>) => Promise<T> {
+): FilaPreferencias<T> {
   let cadeia: Promise<unknown> = Promise.resolve();
-  return (atualizar) => {
-    const anterior = lerAtual();
-    const nova = mesclarConfigPainel(anterior, atualizar(anterior) as Partial<T>);
-    definirAtual(nova);
-    const tarefa = cadeia.then(() => gravar(nova));
-    cadeia = tarefa.catch(() => undefined);
-    return tarefa.then(() => nova);
+  let emAberto = 0;
+  let alvoPreferencias: Pick<T, "tema" | "modelosOcultos"> | null = null;
+  const ecosDesatualizados: string[] = [];
+
+  const registrarEcoDesatualizado = (assinatura: string) => {
+    ecosDesatualizados.push(assinatura);
+    if (ecosDesatualizados.length > 16) ecosDesatualizados.shift();
+  };
+
+  return {
+    enfileirar(atualizar) {
+      const anterior = lerAtual();
+      const prox = mesclarConfigPainel(anterior, atualizar(anterior) as Partial<T>);
+      const prefsDaVez: Pick<T, "tema" | "modelosOcultos"> = {
+        tema: prox.tema,
+        modelosOcultos: [...prox.modelosOcultos],
+      };
+      if (emAberto > 0 && alvoPreferencias) {
+        registrarEcoDesatualizado(assinaturaPreferencias(alvoPreferencias));
+      }
+      alvoPreferencias = prefsDaVez;
+      emAberto += 1;
+      definirAtual(prox);
+
+      const tarefa = cadeia.then(async () => {
+        const snapshot = mesclarConfigPainel(lerAtual(), prefsDaVez as Partial<T>);
+        try {
+          await gravar(snapshot);
+          return snapshot;
+        } finally {
+          emAberto -= 1;
+          if (emAberto === 0) alvoPreferencias = null;
+        }
+      });
+      cadeia = tarefa.catch(() => undefined);
+      return tarefa;
+    },
+    mesclarExterno(atual, externo) {
+      const mesclada = mesclarConfigPainel(atual, externo);
+      if (!externo) return mesclada;
+      const atualNorm = mesclarConfigPainel(atual);
+      const assExterno = assinaturaPreferencias(mesclada);
+      const assAtual = assinaturaPreferencias(atualNorm);
+      if (emAberto > 0) {
+        const idx = ecosDesatualizados.indexOf(assExterno);
+        if (idx >= 0) ecosDesatualizados.splice(idx, 1);
+        return {
+          ...mesclada,
+          tema: atualNorm.tema,
+          modelosOcultos: [...atualNorm.modelosOcultos],
+        };
+      }
+      if (assExterno === assAtual) {
+        ecosDesatualizados.length = 0;
+        return mesclada;
+      }
+      const idx = ecosDesatualizados.indexOf(assExterno);
+      if (idx >= 0) {
+        ecosDesatualizados.splice(0, idx + 1);
+        return {
+          ...mesclada,
+          tema: atualNorm.tema,
+          modelosOcultos: [...atualNorm.modelosOcultos],
+        };
+      }
+      ecosDesatualizados.length = 0;
+      return mesclada;
+    },
+    pendentes: () => emAberto,
   };
 }

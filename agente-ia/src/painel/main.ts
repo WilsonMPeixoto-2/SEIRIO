@@ -354,7 +354,7 @@ class App {
     if (m.config) {
       const salvo = (await chrome.storage.local.get(CHAVE_CONFIG))[CHAVE_CONFIG] as Partial<Config> | undefined;
       const antes = this.config;
-      this.config = mesclarConfigPainel(this.config, salvo);
+      this.config = this.filaPreferencias.mesclarExterno(this.config, salvo);
       // A configuração do arquivo não passa por `aplicarConfig`: sem isto o
       // `sync` (velho) ganharia de volta na próxima sincronia.
       await espelharConfig(this.config);
@@ -403,7 +403,7 @@ class App {
     atualizar: (atual: Config) => Partial<Pick<Config, "tema" | "modelosOcultos">>,
   ): Promise<void> {
     const antes = this.config;
-    const nova = await this.filaPreferencias(atualizar);
+    const nova = await this.filaPreferencias.enfileirar(atualizar);
     this.aplicarTemaAtual();
     this.recarregarCamposConfig?.();
     for (const redesenhar of this.redesenharConfig) redesenhar();
@@ -567,10 +567,11 @@ class App {
           if (deveAgendar(Object.keys(mud))) this.agendarArquivo();
           if (mud[CHAVE_STATUS]) this.redesenharArquivo?.();
           const cfg = mud[CHAVE_CONFIG]?.newValue as Partial<Config> | undefined;
-          if (cfg && JSON.stringify(mesclarConfigPainel(this.config, cfg)) !== JSON.stringify(this.config)) {
+          const combinada = cfg ? this.filaPreferencias.mesclarExterno(this.config, cfg) : null;
+          if (combinada && JSON.stringify(combinada) !== JSON.stringify(this.config)) {
             // A configuração mudou fora deste painel (o arquivo a trouxe, ou outra janela).
             const antes = this.config;
-            this.config = mesclarConfigPainel(this.config, cfg);
+            this.config = combinada;
             this.configMudouDeFora(antes);
             for (const redesenhar of this.redesenharConfig) redesenhar();
           }
@@ -2410,7 +2411,7 @@ class App {
       };
       try {
         await this.aplicarConfig(soServico
-          ? { ...this.config, servico: svc, url: enderecoLivre, chave: k, modelo: m, modeloAuxiliar: aux, ajustes }
+          ? { ...this.config, servico: svc, url: enderecoLivre, chave: k, modelo: m, modeloAuxiliar: aux, ajustes, cache: usarCache.checked }
           : nova);
         salvoNesteModal = true;
       } catch {

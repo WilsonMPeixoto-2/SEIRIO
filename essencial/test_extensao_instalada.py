@@ -168,6 +168,9 @@ class InstalledExtension(unittest.TestCase):
         main.select_option('gemini-teste-b')
         dlg.get_by_text('Opções do modelo', exact=True).click()
         aux.select_option('gemini-teste-a')
+        cache_toggle = dlg.locator('label.linha-switch:has-text("Reaproveitar o pedido no cache") input[type="checkbox"]')
+        expect(cache_toggle).to_be_checked()
+        cache_toggle.uncheck()
         refresh.click()
         expect(aux).to_have_value('gemini-teste-a')
         # Falha de armazenamento reproduzível. O diálogo conserva os campos e permite nova tentativa.
@@ -197,9 +200,9 @@ class InstalledExtension(unittest.TestCase):
         def escolhas():
             return page.evaluate("""async () => {
                 const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
-                return [c.servico, c.modelo, c.modeloAuxiliar];
+                return [c.servico, c.modelo, c.modeloAuxiliar, c.cache];
             }""")
-        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a'])
+        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a', False])
         page.evaluate("window.ids = ['gemini-teste-c']")
         page.get_by_role('button', name='Configuração', exact=True).click()
         group = dlg.locator('details.grupo:has(select[aria-label="Serviço de IA"])')
@@ -209,7 +212,7 @@ class InstalledExtension(unittest.TestCase):
         expect(aux.locator('option:checked')).to_contain_text('ausente do catálogo')
         save.click()
         expect(dlg.get_by_role('status')).to_contain_text('disponível')
-        self.assertEqual(escolhas()[1:], ['gemini-teste-b', 'gemini-teste-a'])
+        self.assertEqual(escolhas()[1:3], ['gemini-teste-b', 'gemini-teste-a'])
         page.evaluate('window.ids = []')
         refresh.click()
         expect(dlg.get_by_text('O catálogo não retornou modelos compatíveis.')).to_be_visible()
@@ -1099,6 +1102,7 @@ class InstalledExtension(unittest.TestCase):
             for scheme in ('light', 'dark'):
                 with self.subTest(page='agente', scheme=scheme):
                     self.page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+                    expect(self.page.locator('html')).to_have_attribute('data-tema', 'escuro' if scheme == 'dark' else 'claro')
                     ag_ratios = self.page.evaluate(f'''() => {{
                         {contrast_helper}
                         const box = document.createElement('div');
