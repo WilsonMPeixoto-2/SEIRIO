@@ -1,4 +1,4 @@
-# SEIRIO Plus 1.5.14 — candidata
+# SEIRIO Plus 1.5.14 — publicada
 
 Manifesto Chrome: `3.9.5.26`. Edição Chrome Desktop.
 
@@ -7,6 +7,6 @@ Manifesto Chrome: `3.9.5.26`. Edição Chrome Desktop.
 - **Tela inicial acolhedora e Modelos prontos para a rotina da 4ª CRE/GAD:** 4 modelos estruturais e editáveis (Conferência de Prestação de Contas SDP/PDDE, Baixa de Bens Móveis, Checklist Documental de Instrução Processual e Rascunho de Despacho / Nota Técnica) com proteção rigorosa contra invenção de normas ou critérios, busca rápida no popover `Modelos` com navegação por teclado e preservação do rascunho digitado.
 - **Configurações em 2 níveis:** separação entre *Essencial* (provedor, chave de API, modelo e aparência) e *Opções avançadas* recolhidas por padrão, permitindo salvar ajustes locais (como aparência ou restauração de modelos) sem exigir chave de API, com pré-visualização reversível ao cancelar e abertura automática de seções recolhidas quando houver campo inválido.
 - **Autoria, privacidade e compatibilidade preservadas:** identidade `Assistente de IA · SEIRIO Plus`, créditos explícitos ao SEI Pro Lab (Pedro Soares) e licença AGPL-3.0 preservados; nenhuma alteração nas permissões do `manifest.json`, sem envio automático de documentos institucionais a provedores externos e sem ativação de cobrança.
-- **Validação e independência:** validação completa (28 módulos + regressões + extensão instalada no Chromium MV3) depende da CI completa. Homologação em sessão institucional autenticada permanece etapa separada. SEIRIO Login 1.3.3 permanece independente; scripts e CSS de login compartilhados não mudaram.
+- **Validação e independência:** validação completa (28 módulos + 47 regressões + 25 testes MV3 instalados no Chromium) e publicação confirmadas na [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52575603274). Homologação em sessão institucional autenticada permanece etapa separada. SEIRIO Login 1.3.3 permanece independente; scripts e CSS de login compartilhados não mudaram.
 
-Não anunciar esta candidata como estável antes da confirmação dos ZIPs, hash, tag, sincronização documental e portal.
+Instalador oficial: [SEI_RIO_ESSENCIAL_1_5_14.zip](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14.zip), SHA-256 `6c85846f4ed06066b7614bfed19fc3614aa63eef6db87403aa86f72a59869818`. Fontes: [SEI_RIO_ESSENCIAL_1_5_14_FONTE_TESTES.zip](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14_FONTE_TESTES.zip), SHA-256 `e9c871f5b637b53ee80c9a0da02923c5b6f39b877ac123bfec7f67f1aca39157`.

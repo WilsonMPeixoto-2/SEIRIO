@@ -1,7 +1,7 @@
 # Privacidade e permissões do SEIRIO
 
-**Última atualização:** 28/12/2026 (Brasília)
-**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.13** (`3.9.5.25`) e **SEIRIO Login (Acesso Legível) 1.3.3**
+**Última atualização:** 29/12/2026 (Brasília)
+**Versões cobertas:** **SEIRIO Plus (SEI.RIO Essencial) 1.5.14** (`3.9.5.26`) e **SEIRIO Login (Acesso Legível) 1.3.3**
 **Página pública da política:** https://sei-rio-extensoes.vercel.app/privacidade.html
 
 O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servidores próprios de coleta de dados, sem telemetria, sem anúncios e sem rastreamento de navegação. As extensões atuam exclusivamente no domínio `https://prefeitura.sei.rio/*` (exceto destinos explicitamente autorizados pelo usuário em recursos opcionais).
@@ -17,7 +17,7 @@ O projeto **SEIRIO** é software livre sob licença **GNU AGPL-3.0**, sem servid
 
 ---
 
-## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.13)
+## 2. SEIRIO Plus (SEI.RIO Essencial 1.5.14)
 
 - **Escopo de conteúdo (`content_scripts` e `web_accessible_resources`):** restrito exclusivamente a `https://prefeitura.sei.rio/*`. Nenhum script é injetado em outros sites.
 - **Permissões obrigatórias do manifesto:**
@@ -79,3 +79,5 @@ Ao relatar falhas, utilize sempre exemplos fictícios ou capturas com dados inst
 **1.5.12:** a exportação DOCX é local, incluindo somente imagens permitidas da mesma origem; o cache do Assistente é isolado por conversa. A manutenção de bibliotecas preserva os controles e as permissões existentes.
 
 **1.5.13:** atualização de identidade visual, sem ampliação do escopo de conteúdo, permissões, tratamento de dados ou compartilhamento externo. Os mecanismos de compatibilidade e os temas do usuário foram preservados.
+
+**1.5.14:** melhorias de interface e usabilidade do Assistente de IA (tema claro/escuro/automático WCAG AA, atalho de 1 clique na barra superior do SEI, 4 modelos estruturais editáveis da rotina 4ª CRE/GAD e configurações em 2 níveis). Persiste apenas as preferências de aparência (`tema`) e lista de modelos ocultos (`modelosOcultos`) junto à configuração já existente; sem novas permissões, sem cobrança automática e sem envio automático de documentos institucionais.
