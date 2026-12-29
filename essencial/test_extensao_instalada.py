@@ -87,7 +87,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.25' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.26' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -168,6 +168,9 @@ class InstalledExtension(unittest.TestCase):
         main.select_option('gemini-teste-b')
         dlg.get_by_text('Opções do modelo', exact=True).click()
         aux.select_option('gemini-teste-a')
+        cache_toggle = dlg.locator('label.linha-switch:has-text("Reaproveitar o pedido no cache") input[type="checkbox"]')
+        expect(cache_toggle).to_be_checked()
+        cache_toggle.uncheck()
         refresh.click()
         expect(aux).to_have_value('gemini-teste-a')
         # Falha de armazenamento reproduzível. O diálogo conserva os campos e permite nova tentativa.
@@ -197,9 +200,9 @@ class InstalledExtension(unittest.TestCase):
         def escolhas():
             return page.evaluate("""async () => {
                 const {agenteIA_config:c} = await chrome.storage.local.get('agenteIA_config');
-                return [c.servico, c.modelo, c.modeloAuxiliar];
+                return [c.servico, c.modelo, c.modeloAuxiliar, c.cache];
             }""")
-        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a'])
+        self.assertEqual(escolhas(), ['gemini', 'gemini-teste-b', 'gemini-teste-a', False])
         page.evaluate("window.ids = ['gemini-teste-c']")
         page.get_by_role('button', name='Configuração', exact=True).click()
         group = dlg.locator('details.grupo:has(select[aria-label="Serviço de IA"])')
@@ -209,7 +212,7 @@ class InstalledExtension(unittest.TestCase):
         expect(aux.locator('option:checked')).to_contain_text('ausente do catálogo')
         save.click()
         expect(dlg.get_by_role('status')).to_contain_text('disponível')
-        self.assertEqual(escolhas()[1:], ['gemini-teste-b', 'gemini-teste-a'])
+        self.assertEqual(escolhas()[1:3], ['gemini-teste-b', 'gemini-teste-a'])
         page.evaluate('window.ids = []')
         refresh.click()
         expect(dlg.get_by_text('O catálogo não retornou modelos compatíveis.')).to_be_visible()
@@ -1099,6 +1102,7 @@ class InstalledExtension(unittest.TestCase):
             for scheme in ('light', 'dark'):
                 with self.subTest(page='agente', scheme=scheme):
                     self.page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+                    expect(self.page.locator('html')).to_have_attribute('data-tema', 'escuro' if scheme == 'dark' else 'claro')
                     ag_ratios = self.page.evaluate(f'''() => {{
                         {contrast_helper}
                         const box = document.createElement('div');
@@ -1221,6 +1225,374 @@ class InstalledExtension(unittest.TestCase):
             cleanup.goto(self.origin + '/html/options.html')
             cleanup.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
             cleanup.close()
+
+    @unittest.skipUnless(ATUALIZADO, 'Atalho Assistente no topo do SEI na 1.5.14')
+    def test_top_bar_assistant_shortcut_and_idempotency(self):
+        url = f'{CONTROL}?acao=procedimento_controlar'
+        jq_url = f'{SEI}/infra_js/jquery/jquery-3.7.0.min.js'
+        self.context.route(jq_url, lambda route: route.fulfill(
+            content_type='application/javascript; charset=utf-8',
+            body=(ROOT / 'js/lib/jquery-4.1.0.min.js').read_bytes(),
+        ))
+        self.addCleanup(self.context.unroute, jq_url)
+        self.html_fixture(url, f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+            <script src="{jq_url}"></script>
+        </head><body>
+            <div id="divInfraBarraSistemaPadrao" class="infraCorBarraSistema" style="background:#003c75;color:#fff;display:flex;align-items:center;">
+                <div id="divInfraBarraSistemaPadraoE"><span>SEI.Rio</span></div>
+                <div id="divInfraBarraSistemaPadraoD" style="display:flex;align-items:center;margin-left:auto;">
+                    <div class="nav-item"><form id="frmProtocoloPesquisaRapida"><input id="txtPesquisaRapida"></form></div>
+                    <div class="nav-item"><a id="lnkInfraUnidade" href="#">E/4a.CRE/GAD</a></div>
+                    <div class="nav-item infraAcaoBarraSistema"><a id="lnkControleProcessos" href="#">Controle</a></div>
+                </div>
+            </div>
+            <div id="divInfraAreaTelaE"><ul id="infraMenu"><li><a href="#">Controle</a></li></ul></div>
+            <div id="divInfraAreaTelaD"><form id="frmProcedimentoControlar"><table id="tblProcessosRecebidos"><tbody></tbody></table></form></div>
+        </body></html>''')
+        self.page.goto(url)
+        atalho = self.page.locator('#seiRioAssistenteTopo')
+        expect(atalho).to_be_visible()
+        expect(atalho).to_contain_text('Assistente')
+        expect(self.page.locator('#seiProAgenteMenu')).to_be_visible()
+        # Mutacao no cabecalho e reentrada por bfcache nao podem duplicar o botao.
+        self.page.evaluate('''() => {
+            const d = document.getElementById('divInfraBarraSistemaPadraoD');
+            const span = document.createElement('span');
+            span.textContent = 'aviso';
+            d.append(span);
+            dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        }''')
+        self.page.wait_for_timeout(150)
+        self.assertEqual(self.page.locator('#seiRioAssistenteTopo').count(), 1)
+        # Registra ouvinte real no service worker para confirmar disparo de { tipo: 'abrirAgente' }.
+        worker = next(w for w in self.context.service_workers if w.url.endswith('/background.js'))
+        worker.evaluate('''() => {
+            if (!globalThis.__srAbrirAgenteSpy) {
+                globalThis.__srAbrirAgenteSpy = true;
+                globalThis.__srAbrirAgenteCount = 0;
+                chrome.runtime.onMessage.addListener((msg) => {
+                    if (msg && msg.tipo === 'abrirAgente') globalThis.__srAbrirAgenteCount += 1;
+                });
+            }
+            globalThis.__srAbrirAgenteCount = 0;
+        }''')
+        atalho.click()
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if worker.evaluate('globalThis.__srAbrirAgenteCount') >= 1:
+                break
+            self.page.wait_for_timeout(50)
+        self.assertGreaterEqual(worker.evaluate('globalThis.__srAbrirAgenteCount'), 1)
+        # Pagina de login (sem barra superior do SEI) nao recebe injecao.
+        login_url = f'{SEI}/sip/login.php'
+        self.html_fixture(login_url, '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head><body>
+            <form id="frmLogin"><input id="txtUsuario"><input id="pwdSenha" type="password"></form>
+        </body></html>''')
+        self.page.goto(login_url)
+        self.page.wait_for_timeout(150)
+        self.assertEqual(self.page.locator('#seiRioAssistenteTopo').count(), 0)
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Tema claro/escuro sincronizado e contraste WCAG AA na 1.5.14')
+    def test_agent_theme_toggle_sei_sync_and_wcag_contrast(self):
+        import os
+        page = self.page
+        page.set_viewport_size({'width': 340, 'height': 780})
+        page.emulate_media(color_scheme='dark')
+        page.goto(self.origin + '/html/agente.html')
+        try:
+            # Simula upgrade da 1.5.13 (sem tema/modelosOcultos) + SEI Estilo Avancado claro com OS escuro.
+            page.evaluate('''async () => {
+                await chrome.storage.local.clear();
+                await chrome.storage.sync.clear();
+                await chrome.storage.local.set({
+                    agenteIA_config: {
+                        reais: true, guardar: true, dias: 30, servico: 'gemini', url: '',
+                        chave: '', modelo: 'gemini-2.5-flash', nomes: true, cnpj: false,
+                        ajustes: {}, instrucoes: '', limites: { conversa: 0, dia: 0 },
+                        cache: true, memoria: true, modeloAuxiliar: '',
+                    },
+                });
+                await chrome.storage.sync.set({
+                    spro_tema: { versao: 1, ativo: true, modo: 'claro' },
+                });
+            }''')
+            page.reload()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'claro')
+            expect(page.locator('.vazio h2')).to_be_visible()
+            expect(page.locator('#app > header.topo .marca')).to_contain_text('Assistente de IA')
+            expect(page.locator('#app > header.topo .marca')).to_contain_text('SEIRIO Plus')
+
+            def checar_layout_e_contraste(esperado):
+                m = page.evaluate('''() => {
+                    function parseRgb(str) {
+                        const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(str || '');
+                        if (!m) return null;
+                        return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+                    }
+                    function blend(fg, bg) {
+                        const a = fg[3];
+                        return [fg[0]*a + bg[0]*(1-a), fg[1]*a + bg[1]*(1-a), fg[2]*a + bg[2]*(1-a), 1];
+                    }
+                    function lum(rgb) {
+                        const c = rgb.slice(0, 3).map(v => {
+                            const s = v / 255;
+                            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+                        });
+                        return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+                    }
+                    function ratio(a, b) {
+                        const l1 = lum(a), l2 = lum(b);
+                        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                    }
+                    function bgEfetivo(el) {
+                        const cadeia = [];
+                        let cur = el;
+                        while (cur) {
+                            const c = parseRgb(getComputedStyle(cur).backgroundColor);
+                            if (c && c[3] > 0) cadeia.unshift(c);
+                            cur = cur.parentElement;
+                        }
+                        let cor = [255, 255, 255, 1];
+                        for (const camada of cadeia) cor = blend(camada, cor);
+                        return cor;
+                    }
+                    const bodyBg = bgEfetivo(document.body);
+                    const heading = document.querySelector('.vazio h2');
+                    const cardTitulo = document.querySelector('.modelo-topo strong');
+                    const resumo = document.querySelector('.modelo-resumo');
+                    const btnModelos = document.querySelector('button.btn-modelos');
+                    const btnCriar = document.querySelector('button.btn-criar-modelo');
+                    const btnPrim = document.querySelector('button.primario');
+                    const nota = document.querySelector('.nota');
+                    const aviso = document.querySelector('.aviso-ia');
+                    const csModelos = getComputedStyle(btnModelos);
+                    const csCriar = getComputedStyle(btnCriar);
+                    return {
+                        tema: document.documentElement.dataset.tema,
+                        scrollWidth: document.documentElement.scrollWidth,
+                        clientWidth: document.documentElement.clientWidth,
+                        resumoAlinhamentoDx: Math.abs(resumo.getBoundingClientRect().left - cardTitulo.getBoundingClientRect().left),
+                        headingRatio: ratio(parseRgb(getComputedStyle(heading).color), bgEfetivo(heading)),
+                        resumoRatio: ratio(parseRgb(getComputedStyle(resumo).color), bgEfetivo(resumo)),
+                        modelosTextRatio: ratio(parseRgb(csModelos.color), bgEfetivo(btnModelos)),
+                        modelosBorderRatio: ratio(parseRgb(csModelos.borderTopColor), bgEfetivo(btnModelos.parentElement)),
+                        criarTextRatio: ratio(parseRgb(csCriar.color), bgEfetivo(btnCriar)),
+                        criarBorderRatio: ratio(parseRgb(csCriar.borderTopColor), bgEfetivo(btnCriar.parentElement)),
+                        primRatio: ratio(parseRgb(getComputedStyle(btnPrim).color), bgEfetivo(btnPrim)),
+                        notaRatio: ratio(parseRgb(getComputedStyle(nota).color), bgEfetivo(nota)),
+                        avisoRatio: ratio(parseRgb(getComputedStyle(aviso).color), bgEfetivo(aviso)),
+                        bodyBg: bodyBg.slice(0, 3),
+                    };
+                }''')
+                self.assertEqual(m['tema'], esperado, m)
+                self.assertLessEqual(m['scrollWidth'], m['clientWidth'], f'Overflow horizontal em 340px ({esperado}): {m}')
+                self.assertLessEqual(m['resumoAlinhamentoDx'], 1.0, f'Descricao do card desalinhada ({esperado}): {m}')
+                self.assertGreaterEqual(m['headingRatio'], 4.5, f'Contraste titulo baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['resumoRatio'], 4.5, f'Contraste resumo baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['modelosTextRatio'], 4.5, f'Contraste texto Modelos baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['modelosBorderRatio'], 3.0, f'Contraste borda Modelos baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['criarTextRatio'], 4.5, f'Contraste texto Criar modelo baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['criarBorderRatio'], 3.0, f'Contraste borda Criar modelo baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['primRatio'], 4.5, f'Contraste botao primario baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['notaRatio'], 4.5, f'Contraste nota baixo ({esperado}): {m}')
+                self.assertGreaterEqual(m['avisoRatio'], 4.5, f'Contraste aviso rodape baixo ({esperado}): {m}')
+
+            checar_layout_e_contraste('claro')
+            capturas = os.environ.get('SEI_ESSENCIAL_CAPTURAS')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                page.set_viewport_size({'width': 380, 'height': 820})
+                page.screenshot(path=str(Path(capturas) / 'assistente_1_5_14_claro.png'))
+                page.set_viewport_size({'width': 340, 'height': 780})
+
+            # Alternancia rapida no topo muda para escuro e persiste apos reload.
+            page.get_by_role('button', name='Mudar para modo escuro', exact=True).click()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
+            page.reload()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
+            expect(page.locator('.vazio h2')).to_be_visible()
+            checar_layout_e_contraste('escuro')
+            if capturas:
+                page.set_viewport_size({'width': 380, 'height': 820})
+                page.screenshot(path=str(Path(capturas) / 'assistente_1_5_14_escuro.png'))
+                page.set_viewport_size({'width': 340, 'height': 780})
+
+            # Segundo clique volta para o padrao automatico (claro pelo SEI) sem travar em claro fixo.
+            page.get_by_role('button', name='Mudar para modo claro', exact=True).click()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'claro')
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.tema"),
+                'auto',
+            )
+            # Verifica popover Modelos em 340px: sem overflow, clique em cabecalho nao fecha, Escape devolve foco.
+            btn_modelos = page.get_by_role('button', name='Modelos', exact=True)
+            btn_modelos.click()
+            expect(page.locator('.menu-modelos')).to_be_visible()
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), page.evaluate('document.documentElement.clientWidth'))
+            page.locator('.menu-grupo-titulo').first.click()
+            expect(page.locator('.menu-modelos')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(page.locator('.menu-modelos')).to_be_hidden()
+            self.assertTrue(btn_modelos.evaluate('el => document.activeElement === el'))
+
+            # Seletor completo de 3 estados nas Configuracoes: preview + Cancelar reverte; Salvar persiste.
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            self.assertLessEqual(dlg.evaluate('el => el.scrollWidth'), dlg.evaluate('el => el.clientWidth'))
+            dlg.locator('details.grupo:has(select#campo-aparencia-painel) > summary').click()
+            sel = dlg.locator('select#campo-aparencia-painel')
+            expect(sel.locator('option')).to_have_count(3)
+            # Mudanca ao vivo em spro_tema atualiza rotulo do modo automatico com o modal aberto.
+            page.evaluate("async () => chrome.storage.sync.set({ spro_tema: { versao: 1, ativo: true, modo: 'escuro' } })")
+            expect(sel.locator('option[value="auto"]')).to_contain_text('atualmente escuro')
+            page.evaluate("async () => chrome.storage.sync.set({ spro_tema: { versao: 1, ativo: true, modo: 'claro' } })")
+            expect(sel.locator('option[value="auto"]')).to_contain_text('atualmente claro')
+            # Preview escuro + Cancelar reverte para claro sem gravar.
+            sel.select_option('escuro')
+            expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
+            dlg.get_by_role('button', name='Cancelar', exact=True).click()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'claro')
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.tema"),
+                'auto',
+            )
+            # Reabrir, escolher escuro e Salvar persiste mesmo sem chave de API preenchida.
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            dlg.locator('details.grupo:has(select#campo-aparencia-painel) > summary').click()
+            dlg.locator('select#campo-aparencia-painel').select_option('escuro')
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            expect(dlg).to_have_count(0)
+            page.reload()
+            expect(page.locator('html')).to_have_attribute('data-tema', 'escuro')
+            self.assertEqual(self.errors, [])
+        finally:
+            page.emulate_media(color_scheme='light')
+            page.set_viewport_size({'width': 1280, 'height': 720})
+            page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+
+    @unittest.skipUnless(ATUALIZADO, 'Modelos 4a CRE/GAD e configuracoes em 2 niveis na 1.5.14')
+    def test_agent_routine_models_and_two_level_settings(self):
+        page = self.page
+        page.add_init_script('''(() => {
+            const real = window.fetch;
+            window.chamadasIA = [];
+            window.fetch = async (url, init = {}) => {
+                const host = new URL(url, location.href).hostname;
+                if (['generativelanguage.googleapis.com', 'openrouter.ai', 'api.openai.com', 'api.anthropic.com'].includes(host)) {
+                    window.chamadasIA.push(String(url));
+                    throw Error('Envio automatico indevido');
+                }
+                return real(url, init);
+            };
+        })()''')
+        page.goto(self.origin + '/html/agente.html')
+        try:
+            page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+            page.reload()
+
+            # 1. Os 4 modelos prontos aparecem na tela inicial.
+            for titulo in (
+                'Prestação de Contas (SDP / PDDE)',
+                'Baixa de Bens Móveis',
+                'Checklist Documental do Processo',
+                'Rascunho de Despacho Administrativo',
+            ):
+                expect(page.locator('.modelos-rotina')).to_contain_text(titulo)
+
+            # 2. Usar modelo preserva rascunho ja digitado e NUNCA envia automaticamente.
+            entrada = page.get_by_label('Mensagem', exact=True)
+            entrada.fill('Conferir notas de outubro')
+            page.get_by_role('button', name='Usar Prestação de Contas (SDP / PDDE)', exact=True).click()
+            valor = entrada.input_value()
+            self.assertTrue(valor.startswith('Conferir notas de outubro\n\n'), valor)
+            self.assertIn('prestação de contas', valor.lower())
+            expect(page.locator('.msg.usuario')).to_have_count(0)
+            self.assertEqual(page.evaluate('window.chamadasIA'), [])
+
+            # 3. Botao Modelos no compositor abre seletor pesquisavel sem exigir '/'.
+            entrada.fill('')
+            page.get_by_role('button', name='Modelos', exact=True).click()
+            busca = page.get_by_label('Filtrar modelos por nome', exact=True)
+            expect(busca).to_be_visible()
+            busca.fill('despacho')
+            item = page.locator('.menu button[role="menuitem"]')
+            expect(item).to_have_count(1)
+            expect(item.first).to_contain_text('Rascunho de Despacho Administrativo')
+            item.first.click()
+            self.assertIn('Despacho', entrada.input_value())
+            expect(page.locator('.msg.usuario')).to_have_count(0)
+            self.assertEqual(page.evaluate('window.chamadasIA'), [])
+
+            # 4. Personalizar salva copia editavel em agenteIA_skills sem poluir antes disso.
+            page.get_by_role('button', name='Personalizar Baixa de Bens Móveis', exact=True).click()
+            dlg_modelo = page.get_by_role('dialog', name='Personalizar cópia do modelo')
+            dlg_modelo.get_by_label('Nome do modelo', exact=True).fill('Baixa Bens 4ª CRE')
+            dlg_modelo.get_by_role('button', name='Adicionar', exact=True).click()
+            expect(dlg_modelo).to_have_count(0)
+            expect(page.locator('.modelo-card.proprio').first).to_contain_text('Baixa Bens 4ª CRE')
+            salvas = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_skills')).agenteIA_skills || []")
+            self.assertEqual([s['nome'] for s in salvas], ['Baixa Bens 4ª CRE'])
+
+            # 5. Ocultar rapidamente dois modelos preserva ambos sem perda de atualizacao.
+            page.get_by_role('button', name='Ocultar Checklist Documental do Processo', exact=True).click()
+            page.get_by_role('button', name='Ocultar Rascunho de Despacho Administrativo', exact=True).click()
+            expect(page.locator('.modelos-rotina')).not_to_contain_text('Checklist Documental do Processo')
+            expect(page.locator('.modelos-rotina')).not_to_contain_text('Rascunho de Despacho Administrativo')
+            ocultos = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos")
+            self.assertEqual(ocultos, ['gad-checklist-documental', 'gad-minuta-despacho'])
+
+            # 6. Configuracoes em 2 niveis: Essencial visivel, Opcoes avancadas recolhida + creditos AGPL-3.0.
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            avancadas = dlg.locator('details.opcoes-avancadas')
+            expect(avancadas).to_be_visible()
+            self.assertFalse(avancadas.evaluate('el => el.open'))
+            expect(dlg.locator('.creditos-agpl')).to_contain_text('SEI Pro Lab')
+            expect(dlg.locator('.creditos-agpl')).to_contain_text('Pedro Soares')
+            expect(dlg.locator('.creditos-agpl')).to_contain_text('AGPL-3.0')
+
+            # Erro de validacao em campo dentro de Opcoes avancadas recolhida reabre o bloco automaticamente.
+            avancadas.locator(':scope > summary').click()
+            self.assertTrue(avancadas.evaluate('el => el.open'))
+            expect(avancadas).to_contain_text('Regras automáticas da unidade')
+            expect(avancadas).to_contain_text('Conectores externos (MCP)')
+            expect(avancadas).to_contain_text('Limites de gasto e cotação')
+            avancadas.locator('details.grupo:has-text("Opções do modelo") > summary').click()
+            avancadas.locator('details.avancado > summary').click()
+            avancadas.locator('input[aria-label="Temperatura"]').fill('99')
+            avancadas.locator(':scope > summary').click()
+            self.assertFalse(avancadas.evaluate('el => el.open'))
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            self.assertTrue(avancadas.evaluate('el => el.open'))
+            expect(dlg.get_by_role('status')).to_contain_text('temperatura')
+            avancadas.locator('input[aria-label="Temperatura"]').fill('')
+
+            # Restaurar modelos prontos respeita Cancelar e aplica ao clicar em Salvar.
+            dlg.locator('details.grupo:has-text("Modelos da rotina") > summary').click()
+            dlg.get_by_role('button', name='Restaurar modelos prontos', exact=True).click()
+            dlg.get_by_role('button', name='Cancelar', exact=True).click()
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos"),
+                ['gad-checklist-documental', 'gad-minuta-despacho'],
+            )
+            page.get_by_role('button', name='Configuração', exact=True).click()
+            dlg = page.get_by_role('dialog', name='Configuração')
+            dlg.locator('details.grupo:has-text("Modelos da rotina") > summary').click()
+            dlg.get_by_role('button', name='Restaurar modelos prontos', exact=True).click()
+            dlg.get_by_role('button', name='Salvar', exact=True).click()
+            expect(dlg).to_have_count(0)
+            self.assertEqual(
+                page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos"),
+                [],
+            )
+            expect(page.locator('.modelos-rotina')).to_contain_text('Checklist Documental do Processo')
+            chamadas_chat = [u for u in page.evaluate('window.chamadasIA') if not u.endswith('/models')]
+            self.assertEqual(chamadas_chat, [])
+            self.assertEqual(self.errors, [])
+        finally:
+            page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
 
 
 if __name__ == '__main__':

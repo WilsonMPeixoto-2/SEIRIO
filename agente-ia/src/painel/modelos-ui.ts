@@ -1,0 +1,280 @@
+/**
+ * Componentes de interface do painel para os Modelos da rotina (4ª CRE/GAD),
+ * seletor pesquisável de Modelos no compositor e guia rápido de capacidades.
+ *
+ * Sem innerHTML e sem envio automático: clicar em qualquer modelo sempre
+ * prepara o texto editável na caixa de mensagem preservando o rascunho atual.
+ */
+
+import type { TelaAtual } from "../motor/motor";
+import { h, icone } from "./dom";
+import { modelosVisiveis, montarPedidoModelo, type ModeloRotina } from "./modelos-rotina";
+import type { SkillUsuario } from "./skills";
+
+/** Acrescenta texto ao rascunho já digitado na caixa de mensagem sem apagá-lo. */
+export function juntarComRascunho(rascunhoAtual: string, complemento: string): string {
+  const atual = rascunhoAtual.trim();
+  const novo = complemento.trim();
+  if (!atual) return complemento;
+  if (!novo) return rascunhoAtual;
+  return `${atual}\n\n${complemento}`;
+}
+
+export interface OpcoesSecaoModelos {
+  skills: readonly SkillUsuario[];
+  ocultos: readonly string[];
+  tela: TelaAtual | null;
+  aoUsarTexto: (texto: string) => void;
+  aoUsarSkill: (skill: SkillUsuario) => void;
+  aoPersonalizar: (modelo: ModeloRotina) => void;
+  aoOcultar: (id: string) => void;
+  aoCriar: () => void;
+  aoRestaurar?: () => void;
+}
+
+/** Prateleira de Modelos da rotina exibida na tela inicial do Assistente. */
+export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
+  const prontos = modelosVisiveis(op.ocultos);
+  const lista = h("div", { class: "modelos-lista" });
+
+  for (const sk of op.skills) {
+    lista.append(
+      h(
+        "article",
+        { class: "modelo-card proprio" },
+        h(
+          "div",
+          { class: "modelo-topo" },
+          h("strong", {}, sk.nome),
+          h("span", { class: "etiqueta" }, "Meu modelo"),
+        ),
+        sk.descricao ? h("p", { class: "modelo-resumo" }, sk.descricao) : null,
+        h(
+          "div",
+          { class: "modelo-acoes" },
+          h(
+            "button",
+            {
+              type: "button",
+              class: "primario modelo-btn",
+              "data-acao": "usar-skill",
+              "data-skill": sk.slug,
+              "aria-label": `Usar ${sk.nome}`,
+              onclick: () => op.aoUsarSkill(sk),
+            },
+            "Usar",
+          ),
+        ),
+      ),
+    );
+  }
+
+  for (const modelo of prontos) {
+    lista.append(
+      h(
+        "article",
+        { class: "modelo-card" },
+        h(
+          "div",
+          { class: "modelo-topo" },
+          h("strong", {}, modelo.nome),
+          h("span", { class: "etiqueta" }, "4ª CRE/GAD"),
+        ),
+        h("p", { class: "modelo-resumo" }, modelo.resumo),
+        h(
+          "div",
+          { class: "modelo-acoes" },
+          h(
+            "button",
+            {
+              type: "button",
+              class: "primario modelo-btn",
+              "data-acao": "usar",
+              "data-modelo": modelo.id,
+              "aria-label": `Usar ${modelo.nome}`,
+              onclick: () => op.aoUsarTexto(montarPedidoModelo(modelo, op.tela)),
+            },
+            "Usar",
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "modelo-btn",
+              "data-acao": "personalizar",
+              "data-modelo": modelo.id,
+              "aria-label": `Personalizar ${modelo.nome}`,
+              onclick: () => op.aoPersonalizar(modelo),
+            },
+            "Personalizar",
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "plana modelo-btn",
+              "data-acao": "ocultar",
+              "data-modelo": modelo.id,
+              "aria-label": `Ocultar ${modelo.nome}`,
+              onclick: () => op.aoOcultar(modelo.id),
+            },
+            "Ocultar",
+          ),
+        ),
+      ),
+    );
+  }
+
+  if (!op.skills.length && !prontos.length) {
+    lista.append(
+      h(
+        "div",
+        { class: "modelos-vazio" },
+        "Todos os modelos prontos estão ocultos.",
+        op.aoRestaurar
+          ? h(
+              "button",
+              { type: "button", class: "plana", "data-acao": "restaurar-modelos", onclick: op.aoRestaurar },
+              "Restaurar modelos prontos",
+            )
+          : null,
+      ),
+    );
+  }
+
+  return h(
+    "section",
+    { class: "modelos-rotina", "aria-label": "Modelos da rotina" },
+    h(
+      "div",
+      { class: "secao-cabecalho" },
+      h("span", { class: "secao-titulo" }, "Modelos da rotina"),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "plana btn-criar-modelo",
+          "data-acao": "criar-modelo",
+          onclick: op.aoCriar,
+        },
+        icone("mais", 14),
+        "Criar modelo",
+      ),
+    ),
+    lista,
+  );
+}
+
+export interface OpcoesMenuModelos {
+  skills: readonly SkillUsuario[];
+  ocultos: readonly string[];
+  aoUsarSkill: (skill: SkillUsuario) => void;
+  aoUsarModelo: (modelo: ModeloRotina) => void;
+}
+
+/** Conteúdo do popover do botão "Modelos" no compositor, com busca imediata por nome. */
+export function menuDeModelos(op: OpcoesMenuModelos): HTMLElement {
+  const prontos = modelosVisiveis(op.ocultos);
+  const busca = h("input", {
+    type: "search",
+    class: "menu-busca",
+    placeholder: "Filtrar modelos por nome...",
+    "aria-label": "Filtrar modelos por nome",
+  });
+  const lista = h("div", { class: "menu-modelos-lista", role: "menu", "aria-label": "Lista de modelos" });
+
+  const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  const desenhar = () => {
+    const termo = normalizar(busca.value.trim());
+    const casa = (texto: string) => !termo || normalizar(texto).includes(termo);
+    const minhas = op.skills.filter((sk) => casa(`${sk.nome} ${sk.slug} ${sk.descricao}`));
+    const padroes = prontos.filter((m) => casa(`${m.nome} ${m.resumo} ${m.contexto}`));
+
+    const nos: Node[] = [];
+    if (minhas.length) {
+      nos.push(h("div", { class: "menu-grupo-titulo", role: "presentation" }, "Meus modelos"));
+      for (const sk of minhas) {
+        nos.push(
+          h(
+            "button",
+            {
+              type: "button",
+              role: "menuitem",
+              class: "menu-modelo-item",
+              onclick: () => op.aoUsarSkill(sk),
+            },
+            h("strong", {}, sk.nome),
+            sk.descricao ? h("small", {}, sk.descricao) : null,
+          ),
+        );
+      }
+    }
+    if (padroes.length) {
+      nos.push(h("div", { class: "menu-grupo-titulo", role: "presentation" }, "Modelos prontos (4ª CRE/GAD)"));
+      for (const m of padroes) {
+        nos.push(
+          h(
+            "button",
+            {
+              type: "button",
+              role: "menuitem",
+              class: "menu-modelo-item",
+              onclick: () => op.aoUsarModelo(m),
+            },
+            h("strong", {}, m.nome),
+            h("small", {}, m.resumo),
+          ),
+        );
+      }
+    }
+    if (!nos.length) {
+      nos.push(h("div", { class: "menu-vazio", role: "status" }, "Nenhum modelo encontrado para essa busca."));
+    }
+    lista.replaceChildren(...nos);
+  };
+
+  busca.addEventListener("input", desenhar);
+  busca.addEventListener("keydown", (ev) => {
+    const itens = [...lista.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')];
+    if (!itens.length) return;
+    const atual = itens.findIndex((b) => b.classList.contains("focado"));
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const proximo = atual < 0
+        ? (ev.key === "ArrowDown" ? 0 : itens.length - 1)
+        : (atual + (ev.key === "ArrowDown" ? 1 : itens.length - 1)) % itens.length;
+      itens.forEach((b, i) => b.classList.toggle("focado", i === proximo));
+      return;
+    }
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      (itens[Math.max(0, atual)] ?? itens[0])?.click();
+    }
+  });
+  desenhar();
+
+  const caixa = h("div", { class: "menu-modelos" }, busca, lista);
+  caixa.addEventListener("click", (ev) => ev.stopPropagation());
+  return caixa;
+}
+
+/** Cartão recolhível em português claro explicando capacidades e limites do Assistente. */
+export function cartaoGuiaRapido(): HTMLDetailsElement {
+  return h(
+    "details",
+    { class: "guia-rapido" },
+    h("summary", {}, h("strong", {}, "O que consigo fazer (e o que nunca faço sem você)")),
+    h(
+      "div",
+      { class: "guia-rapido-corpo" },
+      h(
+        "ul",
+        { class: "guia-rapido-lista" },
+        h("li", {}, h("strong", {}, "Leitura e conferência:"), " leio processos, documentos internos e PDFs abertos no SEI para resumir, conferir datas e apontar pendências."),
+        h("li", {}, h("strong", {}, "Apoio à redação e rotina:"), " monto checklists, quadros comparativos e rascunhos de despachos com seus modelos ou os modelos editáveis da 4ª CRE/GAD."),
+        h("li", {}, h("strong", {}, "Controle humano sempre:"), " nunca assino, nunca tramito e nunca altero nada no SEI sem a sua aprovação explícita em cartão de confirmação."),
+      ),
+    ),
+  );
+}

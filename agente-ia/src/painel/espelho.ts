@@ -23,6 +23,7 @@
 import type { Conector, Permissao } from "../mcp/conectores";
 import type { Fluxo } from "../fluxos/modelo";
 import type { Config } from "./main";
+import { normalizarModelosOcultos, normalizarTema } from "./tema";
 import type { Lembranca } from "./memoria";
 import type { Regra } from "./regras";
 import type { Rotina } from "./rotinas";
@@ -298,7 +299,12 @@ export function configDoSync(bruto: Record<string, unknown>, local: Config): Con
     (outroServico || outroEndpoint) && local.chave
       ? { servico: local.servico, url: local.url, modelo: local.modelo, modeloAuxiliar: local.modeloAuxiliar }
       : {};
-  return { ...local, ...vindo, ...preservar, chave: local.chave };
+  const combinado = { ...local, ...vindo, ...preservar, chave: local.chave };
+  if ("tema" in vindo || "tema" in local) combinado.tema = normalizarTema(combinado.tema);
+  if ("modelosOcultos" in vindo || "modelosOcultos" in local) {
+    combinado.modelosOcultos = normalizarModelosOcultos(combinado.modelosOcultos);
+  }
+  return combinado;
 }
 
 // ------------------------------------------------------------ o espelho em si

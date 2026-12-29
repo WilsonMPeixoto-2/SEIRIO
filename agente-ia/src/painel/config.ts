@@ -28,5 +28,7 @@ export function configPadrao(): Config {
     cache: true,
     memoria: true,
     modeloAuxiliar: "",
+    tema: "auto",
+    modelosOcultos: [],
   };
 }
