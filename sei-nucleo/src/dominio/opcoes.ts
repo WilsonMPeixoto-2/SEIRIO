@@ -12,6 +12,7 @@
  */
 
 import { acaoNaArvore } from "./arvore";
+import { listarCaixa } from "./caixa";
 import { hipotesesDoFormulario } from "./escrita";
 import { tiposDocumento } from "./documento";
 import { Formulario, normalizar } from "../formulario/formulario";
@@ -40,20 +41,30 @@ const TELAS: Record<Exclude<ListaOpcoes, "tipos_documento">, { acao: string; for
   grupos_acompanhamento: { acao: "acompanhamento_gerenciar", form: "#frmAcompanhamentoCadastro", campo: "selGrupoAcompanhamento" },
 };
 
-/** Opções de uma lista, lidas a partir de um processo aberto na unidade. `filtro` = contém (sem acento/caixa). */
+async function resolverProcessoDeReferencia(sei: Sei, refProcesso?: string, sinal?: AbortSignal): Promise<string> {
+  const informado = refProcesso?.trim() ?? "";
+  if (informado) return informado;
+  const caixa = await listarCaixa(sei, { limite: 20, sinal });
+  const aberto = caixa.processos.find((p) => !p.sigiloso && p.protocolo);
+  if (aberto) return aberto.protocolo;
+  throw new ErroSei("SEI_ACAO_INDISPONIVEL", "N\u00E3o h\u00E1 nenhum processo n\u00E3o sigiloso aberto na unidade para ler estas op\u00E7\u00F5es. Abra ou informe um processo.");
+}
+
+/** Opções de uma lista, lidas a partir de um processo aberto na unidade (ou do primeiro processo não sigiloso da caixa). `filtro` = contém (sem acento/caixa). */
 export async function listarOpcoes(
   sei: Sei,
   lista: ListaOpcoes,
-  refProcesso: string,
+  refProcesso?: string,
   o: { filtro?: string; sinal?: AbortSignal } = {},
 ): Promise<OpcaoSei[]> {
+  const processo = await resolverProcessoDeReferencia(sei, refProcesso, o.sinal);
   let itens: OpcaoSei[];
   if (lista === "tipos_documento") {
-    itens = (await tiposDocumento(sei, refProcesso, o.sinal)).map((t) => ({ id: t.id, nome: t.nome }));
+    itens = (await tiposDocumento(sei, processo, o.sinal)).map((t) => ({ id: t.id, nome: t.nome }));
   } else {
     const tela = TELAS[lista];
     if (!tela) throw new ErroSei("ARGUMENTO_INVALIDO", `Lista desconhecida: ${lista}.`, Object.keys(TELAS).concat("tipos_documento").join(" | "));
-    const arv = await sei.arvore(refProcesso, { sinal: o.sinal });
+    const arv = await sei.arvore(processo, { sinal: o.sinal });
     let link = acaoNaArvore(arv, tela.acao);
     if (!link) throw new ErroSei("SEI_ACAO_INDISPONIVEL", `Para listar ${lista} use um processo aberto na sua unidade.`);
     if (lista === "marcadores") {
