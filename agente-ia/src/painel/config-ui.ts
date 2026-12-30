@@ -133,7 +133,7 @@ export function secaoBuscaLocal(op: OpcoesSecaoBuscaLocal): ControleBuscaLocal {
     "button",
     {
       type: "button",
-      class: "plana btn-limpar-indice",
+      class: "btn-limpar-indice",
       onclick: async () => {
         btnLimpar.disabled = true;
         try {
@@ -164,7 +164,7 @@ export function secaoBuscaLocal(op: OpcoesSecaoBuscaLocal): ControleBuscaLocal {
     "button",
     {
       type: "button",
-      class: "plana btn-salvar-apelidos",
+      class: "btn-salvar-apelidos",
       onclick: async () => {
         const analise = analisarTextoApelidos(taApelidos.value);
         if (analise.erros.length) {
