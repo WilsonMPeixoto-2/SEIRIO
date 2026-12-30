@@ -23,6 +23,7 @@ import {
 import { abrirEditor, editarConteudo, imagemDoHtml, textoDoHtmlComOcultos, type EditorDocumento } from "@nucleo/dominio/editor";
 import { andamentos, type TipoHistorico } from "@nucleo/dominio/historico";
 import { listarOpcoes, type ListaOpcoes } from "@nucleo/dominio/opcoes";
+import { buscarReferencias, type TipoReferenciaSei } from "@nucleo/dominio/referencias";
 import { alterarProcesso, concluirProcesso, consultarProcesso, reabrirProcesso, type AlteracaoProcesso } from "@nucleo/dominio/processo";
 import {
   atribuirProcesso,
@@ -33,7 +34,7 @@ import {
   registrarAndamento,
 } from "@nucleo/dominio/acoesProcesso";
 import { assinarDocumento, enviarProcesso } from "@nucleo/dominio/tramitacao";
-import { pesquisar, type ResultadoPesquisa } from "@nucleo/dominio/pesquisa";
+import { pesquisar, type PapelContatoPesquisa, type ResultadoPesquisa } from "@nucleo/dominio/pesquisa";
 import { cancelarAssinatura, cancelarDocumento, darCiencia, excluirDocumento } from "@nucleo/dominio/acoesDocumento";
 import { parametros } from "@nucleo/links/links";
 import { ErroSei } from "@nucleo/sessao/erros";
@@ -301,6 +302,8 @@ export const OPERACOES: Record<string, Op> = {
     const r = await listarCaixa(sei, { limite: Number(a.limite ?? 2000), sinal });
     return {
       total: r.total,
+      completa: r.completa,
+      filtro: r.filtro,
       processos: r.processos.map((p) =>
         p.sigiloso
           ? { protocolo: p.protocolo, grupo: p.grupo, sigiloso: true }
@@ -508,6 +511,13 @@ export const OPERACOES: Record<string, Op> = {
   "documento.editar": (sei, a, sinal) =>
     editarConteudo(sei, String(a.numero), { html: String(a.html), modo: a.modo as "substituir" | "acrescentar" | undefined, secao: txt(a.secao) }, { aplicar: aplicar(a), sinal }),
 
+  "referencias.buscar": (sei, a, sinal) =>
+    buscarReferencias(sei, a.tipo as TipoReferenciaSei, String(a.termo ?? ""), {
+      processo: txt(a.processo) ?? txt(a.processo_atual_protocolo),
+      limite: a.limite === undefined ? undefined : Number(a.limite),
+      sinal,
+    }),
+
   pesquisar: (sei, a, sinal) =>
     pesquisar(
       sei,
@@ -515,18 +525,81 @@ export const OPERACOES: Record<string, Op> = {
         texto: txt(a.texto),
         em: a.em === "documentos" ? "documentos" : "processos",
         especificacao: txt(a.especificacao),
-        tipoProcesso: txt(a.tipo_processo),
-        tipoDocumento: txt(a.tipo_documento),
-        numeroDocumento: txt(a.numero_documento),
+        observacao: txt(a.observacao),
+        protocolo: txt(a.protocolo),
+        nomeArvore: txt(a.nome_arvore ?? a.nomeArvore),
+        tipoProcesso: txt(a.tipo_processo ?? a.tipoProcesso),
+        tipoDocumento: txt(a.tipo_documento ?? a.tipoDocumento),
+        numeroDocumento: txt(a.numero_documento ?? a.numeroDocumento),
+        unidade: txt(a.unidade),
+        unidadeId: txt(a.unidade_id ?? a.unidadeId),
+        contato: txt(a.contato ?? a.interessado),
+        contatoId: txt(a.contato_id ?? a.contatoId),
+        papeisContato: Array.isArray(a.papeis_contato ?? a.papeisContato)
+          ? ((a.papeis_contato ?? a.papeisContato) as PapelContatoPesquisa[])
+          : undefined,
+        assunto: txt(a.assunto),
+        assuntoId: txt(a.assunto_id ?? a.assuntoId),
+        assinante: txt(a.assinante),
+        assinanteId: txt(a.assinante_id ?? a.assinanteId),
+        usuarioGerador: txt(a.usuario_gerador ?? a.usuarioGerador),
+        usuarioGeradorId: txt(a.usuario_gerador_id ?? a.usuarioGeradorId),
         inicio: Number(a.inicio ?? 0),
-        tramitadoNaUnidade: a.tramitado_na_unidade === true,
-        dataInicio: txt(a.data_inicio),
-        dataFim: txt(a.data_fim),
+        tramitadoNaUnidade: a.tramitado_na_unidade === true || a.tramitadoNaUnidade === true,
+        dataInicio: txt(a.data_inicio ?? a.dataInicio),
+        dataFim: txt(a.data_fim ?? a.dataFim),
+        tipoData: a.tipo_data === "geracao" || a.tipoData === "geracao" ? "geracao" : a.tipo_data === "inclusao" || a.tipoData === "inclusao" ? "inclusao" : undefined,
         limite: a.limite === undefined ? undefined : Number(a.limite),
       },
       sinal,
     ),
-  opcoes: (sei, a, sinal) => listarOpcoes(sei, a.lista as ListaOpcoes, String(a.processo), { filtro: txt(a.filtro), sinal }),
+  opcoes: (sei, a, sinal) =>
+    listarOpcoes(sei, a.lista as ListaOpcoes, txt(a.processo) ?? txt(a.processo_atual_protocolo), { filtro: txt(a.filtro), sinal }),
+
+  "sei.abrir": async (sei, a, sinal) => {
+    const docRef = txt(a.documento)?.trim() ?? "";
+    const procRef = txt(a.processo)?.trim() ?? "";
+    const ref = docRef || procRef;
+    if (!ref) throw new ErroSei("ARGUMENTO_INVALIDO", "Informe o n\u00FAmero do processo ou o n\u00BA SEI do documento a abrir.");
+    const loc = await sei.localizar(ref, { sinal });
+    const arv = await sei.arvore(ref, { sinal });
+    if (arv.nivel === "sigiloso") {
+      throw new ErroSei("SEI_SIGILOSO", "Processo sigiloso: o agente n\u00E3o abre processos sigilosos.");
+    }
+    const doc = docRef
+      ? arv.documentos.find((d) => d.numero === docRef || d.id === loc.idDocumento)
+      : loc.idDocumento
+        ? arv.documentos.find((d) => d.id === loc.idDocumento)
+        : undefined;
+    if (doc?.nivel === "sigiloso") {
+      throw new ErroSei("SEI_SIGILOSO", `Documento ${doc.numero} \u00E9 sigiloso: o agente n\u00E3o o abre.`);
+    }
+    const digitos = (s: string) => s.replace(/\D/g, "");
+    const idAtual = txt(a.processo_atual_id)?.trim() ?? "";
+    const protAtual = txt(a.processo_atual_protocolo)?.trim() ?? "";
+    const mesmoProcesso = Boolean(
+      (idAtual && loc.idProcedimento && idAtual === loc.idProcedimento) ||
+        (protAtual && digitos(protAtual) && digitos(protAtual) === digitos(arv.protocolo)),
+    );
+    if (mesmoProcesso && a.nova_aba !== true && (doc || loc.idDocumento)) {
+      return {
+        modo: "visualizador" as const,
+        protocolo: arv.protocolo,
+        documento: doc?.numero ?? docRef,
+        idDocumento: doc?.id ?? loc.idDocumento,
+        recarregarArvore: true,
+      };
+    }
+    if (!loc.linkTela) {
+      throw new ErroSei("SEI_VERSAO_NAO_SUPORTADA", "N\u00E3o foi poss\u00EDvel obter o link oficial assinado do SEI para abertura.");
+    }
+    return {
+      modo: "nova_aba" as const,
+      url: loc.linkTela,
+      protocolo: arv.protocolo,
+      ...(doc ? { documento: doc.numero } : {}),
+    };
+  },
 
   "fluxo.avaliar": avaliarFluxo,
 };
@@ -641,18 +714,95 @@ export interface AlvoNaTela {
  * mexe. Recarregar a árvore por engano faz o usuário perder a pasta que tinha
  * aberto.
  */
-export function alvoParaMostrar(op: string, args: Record<string, unknown>, resultado: unknown): AlvoNaTela | null {
-  const r = resultado as { aplicado?: boolean; dados?: Record<string, string> } | null;
+export interface ProcessoAbertoNaTela {
+  idProcedimento?: string;
+  protocolo?: string;
+}
+
+function mesmoProtocolo(a?: string, b?: string): boolean {
+  const da = String(a ?? "").replace(/\D/g, "");
+  const db = String(b ?? "").replace(/\D/g, "");
+  return Boolean(da && db && da === db);
+}
+
+/**
+ * Valida URL de abertura em nova aba (defesa em profundidade contra esquemas
+ * perigosos ou redirecionamento para fora do host do SEI conectado).
+ */
+export function validarUrlAberturaSei(url: string, hostEsperado?: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "URL de abertura do SEI inv\u00E1lida.");
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Esquema de URL n\u00E3o permitido para abertura no SEI.");
+  }
+  if (hostEsperado && u.host.toLowerCase() !== hostEsperado.trim().toLowerCase()) {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "A URL de abertura n\u00E3o pertence ao host do SEI conectado.");
+  }
+  return u.href;
+}
+
+function confirmaMesmoProcesso(
+  processoAtual: ProcessoAbertoNaTela,
+  alvo: { idProcedimento?: string; protocolo?: string },
+): boolean {
+  if (!processoAtual.idProcedimento && !processoAtual.protocolo) return false;
+  if (processoAtual.idProcedimento && alvo.idProcedimento && processoAtual.idProcedimento === alvo.idProcedimento) {
+    return true;
+  }
+  if (processoAtual.protocolo && alvo.protocolo && mesmoProtocolo(processoAtual.protocolo, alvo.protocolo)) {
+    return true;
+  }
+  return false;
+}
+
+export function alvoParaMostrar(
+  op: string,
+  args: Record<string, unknown>,
+  resultado: unknown,
+  processoAtual?: ProcessoAbertoNaTela,
+): AlvoNaTela | null {
+  if (op === "sei.abrir") {
+    const r = resultado as { modo?: string; idDocumento?: string; documento?: string; recarregarArvore?: boolean } | null;
+    if (r && r.modo === "visualizador" && (r.idDocumento || r.documento)) {
+      return {
+        ...(r.idDocumento ? { id: r.idDocumento } : {}),
+        ...(r.documento ? { numero: r.documento } : {}),
+        recarregarArvore: r.recarregarArvore !== false,
+      };
+    }
+    return null;
+  }
+  const r = resultado as { aplicado?: boolean; alvo?: string; dados?: Record<string, string> } | null;
   if (!r || typeof r !== "object" || r.aplicado !== true) return null;
   if (op === "documento.criar") {
     const id = r.dados?.idDocumento;
-    return id ? { id, recarregarArvore: true } : null;
+    if (!id) return null;
+    if (processoAtual) {
+      const ok = confirmaMesmoProcesso(processoAtual, {
+        idProcedimento: r.dados?.idProcedimento,
+        protocolo: txt(args.processo) ?? r.alvo ?? r.dados?.protocolo,
+      });
+      if (!ok) return null;
+    }
+    return { id, recarregarArvore: true };
   }
   if (op === "documento.editar") {
     const numero = txt(args.numero);
+    if (!numero) return null;
+    if (processoAtual) {
+      const ok = confirmaMesmoProcesso(processoAtual, {
+        idProcedimento: r.dados?.idProcedimento,
+        protocolo: r.dados?.protocolo,
+      });
+      if (!ok) return null;
+    }
     // A árvore não muda ao editar conteúdo: recarregá-la fecharia as pastas que
     // o usuário abriu, de graça.
-    return numero ? { numero, recarregarArvore: false } : null;
+    return { numero, recarregarArvore: false };
   }
   return null;
 }

@@ -101,7 +101,10 @@ async function copiarAssets() {
     await mkdir(dirname(destino), { recursive: true });
     await cp(origem, destino, {
       recursive: true,
-      filter: (src) => !excluir.some((nome) => src.endsWith(`/${nome}`)),
+      filter: (src) => {
+        const normalizado = src.replace(/\\/g, "/");
+        return !excluir.some((nome) => normalizado.endsWith(`/${nome}`));
+      },
     });
     const t = await tamanhoDe(destino);
     total += t;

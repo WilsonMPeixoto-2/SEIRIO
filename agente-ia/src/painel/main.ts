@@ -11,6 +11,8 @@
  */
 
 import { acoesDoPlano } from "../motor/motor";
+import { atalhoDeCaixa } from "./atalhos-locais";
+import { testarModeloComFerramenta } from "../motor/teste-conexao";
 import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { Pseudonimos } from "@nucleo/privacidade/anonimizar";
 import { Motor, type TelaAtual } from "../motor/motor";
@@ -19,6 +21,7 @@ import { aceitaImagem, COMPATIVEIS, ehErroDeImagem, ENDERECO_OUTRO, ErroProvedor
 import { RegistroTools, toolAtivaNoContexto, type ServicoDeImagens } from "../motor/tools";
 import type { DecisaoPlano, ImagemPronta, InterfaceMotor, Mensagem, PlanoPrevisto, Tarefa, Uso } from "../motor/tipos";
 import { PontePainel } from "../ponte/cliente";
+import { validarUrlAberturaSei } from "../ponte/operacoes";
 import { toolsMotor } from "../tools/motor";
 import { atualizarOpcaoProjetos } from "../tools/projetos";
 import { INSTRUCAO_FIGURAS_AUXILIAR, PROMPT_VISAO, TOOLS_FORA_DO_AUXILIAR } from "../tools/imagem";
@@ -47,8 +50,11 @@ import {
   type TemaPainel,
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
-import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
-import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "./config-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
+import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "./config-ui";
+import { RepositorioApelidosBusca } from "./apelidos-busca";
+import { RepositorioIndiceMetadados } from "./indice-metadados";
+import { hashArquivo } from "../seguranca/hash";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -396,7 +402,10 @@ class App {
     const estadoAtual = rotuloTema(pref, efetivo);
     this.elBtnTema.setAttribute("aria-label", acao);
     this.elBtnTema.title = `${acao} (atual: ${estadoAtual})`;
-    this.elBtnTema.replaceChildren(icone(efetivo === "escuro" ? "sol" : "lua", 17));
+    this.elBtnTema.replaceChildren(
+      icone(efetivo === "escuro" ? "sol" : "lua", 14),
+      h("span", { class: "btn-tema-txt" }, efetivo === "escuro" ? "Claro" : "Escuro"),
+    );
   }
 
   private async salvarPreferenciaPainel(
@@ -493,6 +502,10 @@ class App {
   /** Tela do SEI ao lado, para as sugestões combinarem com o que o usuário vê. */
   private tela: TelaAtual | null = null;
   private chaveTela = "";
+  private leituraTela = 0;
+  private estadoTela: "pendente" | "ok" | "falha" = "pendente";
+  private readonly indiceBusca = new RepositorioIndiceMetadados();
+  private readonly apelidosBusca = new RepositorioApelidosBusca();
   /** Cotação do dólar para o medidor; `null` enquanto não chega (ou sem rede). */
   private cambio: Cotacao | null = null;
   /** Conversa antiga aberta para leitura (sem como continuar: ver `historico.ts`). */
@@ -769,7 +782,7 @@ class App {
 
     this.elBtnTema = h("button", {
       type: "button",
-      class: "icone btn-tema",
+      class: "btn-tema",
       title: "Alternar modo claro e escuro",
       "aria-label": "Mudar para modo escuro",
       onclick: () => {
@@ -916,10 +929,22 @@ class App {
   private async lerTelaDoSei(): Promise<void> {
     const aba = this.ponte.atual();
     const chave = aba ? `${aba.id}|${aba.contexto ?? aba.titulo}` : "";
-    if (chave === this.chaveTela) return;
-    this.chaveTela = chave;
-    this.tela = aba ? ((await this.ponte.executar("tela", {}).catch(() => null)) as TelaAtual | null) : null;
+    if (chave === this.chaveTela && this.estadoTela === "ok") return;
+    const seq = ++this.leituraTela;
+    this.estadoTela = "pendente";
+    const tela = aba ? ((await this.ponte.executar("tela", {}).catch(() => null)) as TelaAtual | null) : null;
+    if (
+      seq !== this.leituraTela ||
+      aba?.porta !== this.ponte.atual()?.porta ||
+      chave !== (this.ponte.atual() ? `${this.ponte.atual()!.id}|${this.ponte.atual()!.contexto ?? this.ponte.atual()!.titulo}` : "")
+    ) {
+      return;
+    }
+    this.tela = tela;
+    this.estadoTela = tela?.unidade && tela?.usuario ? "ok" : "falha";
+    this.chaveTela = this.estadoTela === "ok" ? chave : "";
     if (this.tela) this.tela.editores = this.ponte.editores();
+    this.mostrarEstadoAba();
     // A sugestão dos projetos depende da opção "Gerenciar Projetos": relida a cada tela (só no pacote com o módulo).
     await atualizarOpcaoProjetos();
     if (!this.transcricao.length && !this.arquivada) this.redesenhar();
@@ -1080,10 +1105,21 @@ class App {
   private atualizarAba(): void {
     if (!this.elAba) return;
     void this.lerTelaDoSei();
+    this.mostrarEstadoAba();
+  }
+
+  private mostrarEstadoAba(): void {
+    if (!this.elAba) return;
     const aba = this.ponte.atual();
     this.elAba.replaceChildren(
-      h("span", { class: `ponto${aba ? " on" : ""}` }),
-      aba ? `${aba.host} \u2014 ${aba.titulo.replace(/^SEI\s*-\s*/, "")}` : "Nenhuma aba do SEI conectada",
+      h("span", { class: `ponto${aba && this.estadoTela === "ok" ? " on" : ""}` }),
+      aba
+        ? this.estadoTela === "ok"
+          ? `SEI conectado \u00B7 ${this.tela?.unidade || aba.host}`
+          : this.estadoTela === "pendente"
+            ? "SEI: verificando tela\u2026"
+            : "SEI: tela n\u00E3o confirmada"
+        : "Nenhuma aba do SEI conectada",
     );
     this.elAba.title = aba ? (this.elAba.textContent ?? "") : "Abra ou recarregue uma aba do SEI para o agente trabalhar nela.";
   }
@@ -1981,6 +2017,7 @@ class App {
       regras: h("small", {}),
       conectores: h("small", {}),
       gasto: h("small", {}),
+      buscaLocal: h("small", {}, "Este navegador"),
       conversas: h("small", {}),
       github: h("small", {}),
     };
@@ -2189,6 +2226,37 @@ class App {
       pedirPermissao: pedirPermissaoDeDownloads,
     }).elemento;
 
+    const statusTesteConfig = h("div", { class: "ajuda", "aria-live": "polite" });
+    const buscaLocalUI = secaoBuscaLocal({
+      contagemInicial: 0,
+      apelidosIniciais: "",
+      aoLimparIndice: async () => {
+        const eh = await this.escopoHashAtual();
+        if (eh) await this.indiceBusca.limpar(eh);
+        resumos.buscaLocal.textContent = "0 processos";
+        return 0;
+      },
+      aoSalvarApelidos: async (texto) => {
+        const eh = await this.escopoHashAtual();
+        if (!eh) return { erros: ["Conecte uma aba do SEI para salvar os apelidos desta unidade."] };
+        const res = await this.apelidosBusca.salvarTexto(eh, texto);
+        if (!res.erros.length) resumos.buscaLocal.textContent = `${res.regras.length} apelido(s)`;
+        return { erros: res.erros };
+      },
+    });
+    if (!soServico) {
+      void this.escopoHashAtual().then(async (eh) => {
+        if (!eh) return;
+        const [cont, txtAp] = await Promise.all([this.indiceBusca.contar(eh), this.apelidosBusca.lerTexto(eh)]);
+        buscaLocalUI.atualizar(cont, txtAp);
+        resumos.buscaLocal.textContent = `${cont} ${cont === 1 ? "processo" : "processos"}`;
+      });
+    }
+    const btnTestarModeloConfig = h(
+      "button",
+      { type: "button", class: "plana", onclick: () => void this.testarModeloAtual(btnTestarModeloConfig, statusTesteConfig) },
+      "Testar modelo (2 chamadas fict\u00EDcias)",
+    );
     const salvar = h("button", { class: "primario" }, soServico ? "Salvar configuração" : "Salvar");
     const dlg = this.abrirModal({
       titulo: soServico ? "Chave e modelo" : "Configura\u00E7\u00E3o",
@@ -2215,6 +2283,7 @@ class App {
             ajudaModelo,
             notaCompativel,
           ),
+          this.config.chave ? h("div", { class: "campo" }, btnTestarModeloConfig, statusTesteConfig) : null,
           soServico
             ? h("details", { class: "ajustes-modelo" }, h("summary", {}, "Opções do modelo"), blocoOpcoesModelo)
             : null,
@@ -2238,6 +2307,7 @@ class App {
               resumos.avancadas,
               grupoAvancado("Op\u00E7\u00F5es do modelo", resumos.modeloOpcoes, blocoOpcoesModelo),
               grupoAvancado("Regras autom\u00E1ticas da unidade", resumos.regras, secaoRegras),
+              grupoAvancado("Busca local e apelidos", resumos.buscaLocal, buscaLocalUI.elemento),
               grupoAvancado("Conectores externos (MCP)", resumos.conectores, conectoresUI.elemento),
               grupoAvancado(
                 "Limites de gasto e cota\u00E7\u00E3o",
@@ -2671,7 +2741,12 @@ class App {
       tools: new RegistroTools(soLeitura),
       filtrarTool: (t, tela) => toolAtivaNoContexto(t, tela, { temConectoresAtivos: false }),
       privacidade: this.privacidade,
-      sei: (op, args, s2) => this.ponte.executar(op, args, s2),
+      sei: (op, args, s2, escopo) => this.ponte.executar(op, args, s2, escopo),
+      conexaoSei: () => this.ponte.atual()?.porta,
+      escopoSei: (sinal) => this.escopoDaSessao(sinal),
+      indice: this.indiceBusca,
+      apelidos: this.apelidosBusca,
+      escopoAtual: (sinal) => this.escopoHashAtual(sinal),
       limitePassos: 14,
       sistema: (tela, nonce) =>
         `${promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), "", nonce)}
@@ -3164,8 +3239,9 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     this.motorDesatualizado = false;
     this.motor?.parar();
     const historico = this.motor?.mensagens() ?? [];
+    const escopo = this.motor?.escopoDoHistorico() ?? null;
     this.motor = this.criarMotor(Pseudonimos.importar(this.privacidade.exportar(), { nomes: this.config.nomes, cnpj: this.config.cnpj }));
-    if (historico.length) this.motor.restaurar([...historico]);
+    if (historico.length) this.motor.restaurar([...historico], escopo);
   }
 
   // ------------------------------------------------------------- conversa
@@ -3209,6 +3285,30 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     });
   }
 
+  private async escopoDaSessao(sinal: AbortSignal): Promise<string> {
+    const c = (await this.ponte.executar("sessao.escopo", {}, sinal)) as { host?: string; login?: string; unidade?: { id?: string; sigla?: string } };
+    if (!c.host || !c.login || !c.unidade?.id) throw new Error("N\u00E3o foi poss\u00EDvel confirmar a unidade e a sess\u00E3o do SEI.");
+    return JSON.stringify([c.host, c.login, c.unidade.id]);
+  }
+
+  private async escopoHashAtual(sinal?: AbortSignal): Promise<string | null> {
+    try {
+      const bruto = await this.escopoDaSessao(sinal ?? new AbortController().signal);
+      return await hashArquivo(new TextEncoder().encode(bruto));
+    } catch {
+      return null;
+    }
+  }
+
+  private async abrirAbaSei(url: string): Promise<void> {
+    const segura = validarUrlAberturaSei(url, this.ponte.atual()?.host);
+    if (typeof chrome !== "undefined" && chrome.tabs?.create) {
+      await chrome.tabs.create({ url: segura });
+      return;
+    }
+    window.open(segura, "_blank", "noopener");
+  }
+
   private criarMotor(mapa?: Pseudonimos): Motor {
     this.privacidade = mapa ?? new Pseudonimos({ nomes: this.config.nomes, cnpj: this.config.cnpj });
     return new Motor({
@@ -3222,8 +3322,13 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       ]),
       ui: this.interfaceMotor(),
       conexaoSei: () => this.ponte.atual()?.porta,
+      escopoSei: (sinal) => this.escopoDaSessao(sinal),
+      abrirAba: (url) => this.abrirAbaSei(url),
+      indice: this.indiceBusca,
+      apelidos: this.apelidosBusca,
+      escopoAtual: (sinal) => this.escopoHashAtual(sinal),
       privacidade: this.privacidade,
-      sei: (op, args, sinal) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal)),
+      sei: (op, args, sinal, escopo) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal, escopo)),
       sistema: (tela, nonce) => promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), linhasDeConectores(this.conectores), nonce),
       delegar: (tarefa, sinal) => this.delegar(tarefa, sinal),
       // Só a conversa principal vê figuras: é ela que mostra o cartão ao usuário.
@@ -3244,6 +3349,13 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     // Enviar agora iria sem o PDF que ainda está sendo lido — e cancelaria a leitura sem avisar.
     if (this.lendoAnexo) {
       this.adicionar({ tipo: "aviso", texto: "Aguarde a leitura do PDF terminar (ou cancele) antes de enviar." });
+      return;
+    }
+    const atalho = !this.anexo ? atalhoDeCaixa(t) : null;
+    if (atalho) {
+      this.elEntrada.value = "";
+      this.elEntrada.style.height = "auto";
+      await this.executarTarefaLocal("processos_listar", atalho, t);
       return;
     }
     if (this.motorDesatualizado) this.refazerMotor();
@@ -3441,21 +3553,88 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     else requestAnimationFrame(() => (this.elConversa.scrollTop = 0));
   }
 
+  private async testarModeloAtual(botao: HTMLButtonElement, status: HTMLElement): Promise<void> {
+    if (!this.config.chave) {
+      this.abrirConfig(true);
+      return;
+    }
+    if (this.motor?.ocupado) return;
+    const config = this.config;
+    botao.disabled = true;
+    status.textContent = "Testando duas chamadas com dados fict\u00EDcios (podem consumir cota do provedor)\u2026";
+    try {
+      await testarModeloComFerramenta(
+        criarProvedor({ servico: config.servico, url: config.url, chave: config.chave, modelo: config.modelo, ajustes: config.ajustes }),
+        AbortSignal.timeout(45_000),
+      );
+      status.textContent = "Teste de ferramentas aprovado (dados fict\u00EDcios).";
+    } catch {
+      status.textContent = "Teste de ferramentas n\u00E3o confirmado. Revise o modelo, a chave ou a conex\u00E3o.";
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  private async executarTarefaLocal(nome: "processos_listar" | "blocos_criar_lote", args: Record<string, unknown>, rotulo: string): Promise<void> {
+    if (this.arquivada || this.motor?.ocupado) return;
+    if (!this.ponte.atual()) {
+      this.adicionar({ tipo: "aviso", texto: "Abra o SEI nesta janela para realizar a tarefa." });
+      return;
+    }
+    if (this.motorDesatualizado) this.refazerMotor();
+    this.motor ??= this.criarMotor();
+    const conversa = this.idConversa;
+    this.adicionar({ tipo: "usuario", texto: rotulo });
+    try {
+      const p = this.motor.tarefaLocal(nome, args);
+      this.estadoEnvio();
+      this.pensar(true);
+      await p;
+    } catch (e) {
+      if (this.idConversa === conversa) this.adicionar({ tipo: "aviso", texto: (e as Error).message });
+    } finally {
+      if (this.idConversa === conversa) {
+        this.pensar(false);
+        this.estadoEnvio();
+        await this.salvarSessao();
+      }
+    }
+  }
+
+  private abrirTarefaGuiada(id: keyof typeof TAREFAS_GUIADAS): void {
+    this.elMenu.hidden = true;
+    prepararTarefa(
+      id,
+      this.tela,
+      op => this.abrirModal(op),
+      pedido => {
+        this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
+        this.elEntrada.dispatchEvent(new Event("input"));
+        this.elEntrada.focus();
+      },
+      this.ponte.atual() ? (args) => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura") : undefined,
+    );
+  }
+
+  private pesquisarDestaque(termo: string): void {
+    if (this.config.chave) {
+      void this.enviar(`Pesquise no SEI (usando busca inteligente multi-metadados) por: ${termo}`);
+      return;
+    }
+    if (this.ponte.atual()) {
+      void this.executarTarefaLocal("processos_listar", { filtro: termo, limite: 20 }, `Pesquisar na caixa: ${termo}`);
+      return;
+    }
+    this.prepararNoCompositor(`Pesquise no SEI por: ${termo}`);
+  }
+
   private botoesDeTarefa(role?: "menuitem"): HTMLButtonElement[] {
     return (Object.keys(TAREFAS_GUIADAS) as Array<keyof typeof TAREFAS_GUIADAS>).map(id => {
       const tarefa = TAREFAS_GUIADAS[id];
-      const abrir = () => {
-        this.elMenu.hidden = true;
-        prepararTarefa(id, this.tela, op => this.abrirModal(op), pedido => {
-          this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
-          this.elEntrada.dispatchEvent(new Event("input"));
-          this.elEntrada.focus();
-        });
-      };
+      const abrir = () => this.abrirTarefaGuiada(id);
       return role
         ? h("button", { role, disabled: Boolean(this.arquivada), onclick: abrir }, tarefa.titulo)
-        : h("button", { class: "sugestao", onclick: abrir },
-            h("span", {}, h("b", {}, tarefa.titulo), h("small", {}, tarefa.ajuda)));
+        : h("button", { type: "button", class: "acao-chip", title: tarefa.ajuda, onclick: abrir }, tarefa.titulo);
     });
   }
 
@@ -3482,37 +3661,83 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       aoCriar: () => this.editarSkill(null, () => this.redesenhar()),
       aoRestaurar: () => void this.salvarPreferenciaPainel(() => ({ modelosOcultos: restaurarModelos() })),
     });
+    const statusModelo = h("span", { class: "diagnostico-status" }, this.config.chave ? "Modelo configurado \u00B7 n\u00E3o testado nesta tela" : "IA ainda n\u00E3o configurada");
+    const testarModelo = h("button", { type: "button", class: "plana", onclick: () => void this.testarModeloAtual(testarModelo, statusModelo) }, "Testar modelo (2 chamadas fict\u00EDcias)");
+    const pesquisaHero = cartaoPesquisaDestaque({
+      aoPesquisar: (termo) => this.pesquisarDestaque(termo),
+      aoAbrirFiltros: () => this.abrirTarefaGuiada("pesquisa"),
+    });
     return h(
       "div", { class: "vazio" },
-      h("h2", {}, "Olá! Como posso ajudar agora?"),
-      h("div", { class: "entrada-config" },
-        h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
-          this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
+      h("h2", {}, "Ol\u00E1! Como posso ajudar agora?"),
+      pesquisaHero,
+      h(
+        "div",
+        { class: "entrada-config assistente-conexoes", role: "status" },
+        h(
+          "div",
+          { class: "status-linha-compacta" },
+          h("span", { class: this.estadoTela === "ok" ? "status-pilula ok" : "status-pilula" }, this.estadoTela === "ok" ? "Tela confirmada" : "Tela ainda n\u00E3o confirmada"),
+          this.config.chave
+            ? h("small", { class: "modelo-ativo-resumo" }, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo)
+            : null,
+          h("button", { type: "button", class: this.config.chave ? "plana btn-config-mini" : "btn-config-mini", onclick: () => this.abrirConfig(true) },
+            this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
+        ),
         !this.config.chave
           ? h(
               "button",
-              { class: "plana atalho-gemini-rapido", onclick: () => this.abrirConfig(true, { abrirGeminiRapido: true }) },
+              { type: "button", class: "plana atalho-gemini-rapido", onclick: () => this.abrirConfig(true, { abrirGeminiRapido: true }) },
               icone("faisca", 14),
               "Configura\u00E7\u00E3o r\u00E1pida: Google Gemini (opcional)",
             )
           : null,
-        this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo) : null),
+        h(
+          "details",
+          { class: "diagnostico-compacto" },
+          h("summary", {}, "Diagn\u00F3stico da conex\u00E3o"),
+          h(
+            "div",
+            { class: "diagnostico-corpo" },
+            statusModelo,
+            h(
+              "div",
+              { class: "diagnostico-acoes" },
+              h("button", { type: "button", class: "plana", onclick: () => { this.chaveTela = ""; void this.lerTelaDoSei(); } }, "Verificar conex\u00E3o com o SEI"),
+              this.config.chave ? testarModelo : null,
+            ),
+          ),
+        ),
+      ),
+      h(
+        "section",
+        { class: "acoes-guiadas-bloco", "aria-label": "A\u00E7\u00F5es r\u00E1pidas" },
+        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "A\u00E7\u00F5es r\u00E1pidas")),
+        h(
+          "div",
+          { class: "acoes-rapidas-grid" },
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Consulta direta na caixa, sem depender do modelo.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
+            "Ver processos novos recebidos",
+          ),
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Primeiros 20 processos e cobertura da consulta.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
+            "Ver caixa de entrada",
+          ),
+          ...this.botoesDeTarefa(),
+          h("button", { type: "button", class: "acao-chip", title: "Criar, ativar ou revisar uma rotina.", onclick: rotinas }, "Tarefas agendadas"),
+        ),
+      ),
       prateleiraModelos,
-      this.config.chave ? h("details", { class: "pedidos-contextuais", open: true },
-        h("summary", {}, h("strong", {}, "Sugestões para a tela atual")),
+      this.config.chave ? h("details", { class: "pedidos-contextuais" },
+        h("summary", {}, h("strong", {}, "Sugest\u00F5es para a tela atual")),
         h("div", { class: "sugestoes" }, ...sugestoesPara(this.tela).map(a =>
           h("button", { class: "sugestao", onclick: () => void this.enviar(a.prompt) },
             h("span", {}, h("b", {}, a.rotulo), h("small", {}, a.descricao)))))) : null,
-      h(
-        "section",
-        { class: "acoes-guiadas-bloco", "aria-label": "Ações guiadas do SEI" },
-        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "Ações guiadas do SEI")),
-        h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
-          h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
-      ),
       cartaoGuiaRapido(),
       h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, PRIVACIDADE_CURTA)),
-      h("div", { class: "nota atencao" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
     );
   }
 
@@ -3770,7 +3995,15 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
             item.confirmado = true;
             aviso.replaceChildren(icone("check", 14), h("span", {}, item.texto));
             const retomar = !recibo.completo && p.passos.some(passo => passo.documentosLote);
-            const texto = retomar ? recibo.texto + "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : recibo.texto;
+            const somentePreparacao = p.passos.length > 0 && p.passos.every(passo =>
+              ["bloco_criar", "bloco_incluir", "bloco_disponibilizar"].includes(passo.tool));
+            const destinoExterno = p.passos.some(passo => passo.tool === "bloco_disponibilizar");
+            const notaBloco = somentePreparacao
+              ? "\nNenhum documento foi assinado por este plano." +
+                (recibo.completo && !destinoExterno ? " O plano n\u00E3o atribuiu o bloco a uma pessoa; se necess\u00E1rio, fa\u00E7a a atribui\u00E7\u00E3o no SEI." : "")
+              : "";
+            const texto = recibo.texto + notaBloco +
+              (retomar ? "\nConfira a lista e o conteúdo dos blocos antes de retomar o lote." : "");
             const resultado: Item = { tipo: "decisao", texto, confirmado: recibo.completo };
             const salvo = await this.salvarSessao([...this.transcricao, resultado]);
             if (!this.transcricao.includes(item)) return;
@@ -4011,6 +4244,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     const dados = this.motor ? {
       idConversa: this.idConversa,
       historico: this.motor.mensagens(),
+      escopo: this.motor.escopoDoHistorico(),
       transcricao,
       uso: this.uso,
       modelos: this.contador.modelos,
@@ -4028,12 +4262,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   private async restaurarSessao(): Promise<void> {
     const bruto: Record<string, unknown> = (await chrome.storage.session?.get(CHAVE_SESSAO).catch(() => ({}))) ?? {};
     const d = bruto[CHAVE_SESSAO] as
-      | { idConversa?: string; historico: Mensagem[]; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
+      | { idConversa?: string; historico: Mensagem[]; escopo?: string | null; transcricao: Item[]; uso: Uso; modelos?: string[]; pseudonimos: ReturnType<Pseudonimos["exportar"]>; tarefas: Tarefa[] }
       | undefined;
     if (!d || !this.motor || this.transcricao.length) return;
     if (typeof d.idConversa === "string") this.idConversa = d.idConversa;
     this.motor = this.criarMotor(Pseudonimos.importar(d.pseudonimos, { nomes: this.config.nomes, cnpj: this.config.cnpj }));
-    this.motor.restaurar(d.historico);
+    this.motor.restaurar(d.historico, d.escopo ?? null);
     this.transcricao = d.transcricao.map((i) => (i.tipo === "tool" && i.estado === "rodando" ? { ...i, estado: "falha", detalhe: "interrompido" } : i));
     this.contador.recomecar(d.uso, d.modelos);
     this.tarefas = d.tarefas ?? [];

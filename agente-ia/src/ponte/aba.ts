@@ -14,7 +14,7 @@
 import { ouvirMudancasDoChrome } from "@comum/armazenamento/area";
 import { comoErroSei, ErroSei } from "@nucleo/sessao/erros";
 import type { Pagina } from "@nucleo/sessao/http";
-import { Sei } from "@nucleo/sei";
+import { Sei, lerContexto } from "@nucleo/sei";
 import { alvoParaMostrar, executarOperacao, lerTela, type RespostaFluxo } from "./operacoes";
 import { abrirNoVisualizador, marcarAvisoDeFluxo, mostrarCartaoNaCapa, mostrarFaixaNaBarra, recarregarArvore } from "./capa";
 import { cartaoDaCapa } from "../fluxos/cartao";
@@ -315,10 +315,35 @@ function iniciar(): void {
   // operação do núcleo como as outras.
   abrirCanal("sei", undefined, async (op, args, sinal) => {
     if (op === "tela") return lerTela(document, location.href);
-    const r = await executarOperacao(sei, op, args, sinal);
-    // A tela acompanha a escrita, mas DEPOIS de responder: o painel não espera
-    // o recarregamento da árvore para mostrar que o documento foi criado.
-    void acompanharNaTela(op, args, r);
+    const identidade = () => {
+      const c = lerContexto({ url: location.href, status: 200, html: document.documentElement.outerHTML, doc: document });
+      return { host: c.host, login: c.usuario.login.trim().toLowerCase(), unidade: c.unidade.id ? { id: c.unidade.id, sigla: c.unidade.sigla } : null };
+    };
+    if (op === "sessao.escopo") return identidade();
+    const { __escopoAssistente: esperado, ...parametros } = args;
+    if (typeof esperado === "string") {
+      const c = identidade();
+      if (!c.host || !c.login || !c.unidade?.id || JSON.stringify([c.host, c.login, c.unidade.id]) !== esperado) {
+        throw new ErroSei("SEI_CONTEXTO_MUDOU", "A unidade ou sess\u00E3o mudou antes da opera\u00E7\u00E3o. Nenhuma a\u00E7\u00E3o foi iniciada.");
+      }
+    }
+    let parametrosComTela = parametros;
+    if (op === "sei.abrir") {
+      parametrosComTela = {
+        ...parametros,
+        processo_atual_id: new URL(location.href).searchParams.get("id_procedimento") ?? "",
+        processo_atual_protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
+      };
+    } else if ((op === "opcoes" || op === "referencias.buscar") && !parametros.processo) {
+      const tela = lerTela(document, location.href);
+      if (!tela.sigiloso && tela.processo?.protocolo) {
+        parametrosComTela = { ...parametros, processo_atual_protocolo: tela.processo.protocolo };
+      }
+    }
+    const r = await executarOperacao(sei, op, parametrosComTela, sinal);
+    // A tela acompanha a escrita (e `sei.abrir` in-place), mas DEPOIS de responder:
+    // o painel não espera o recarregamento da árvore para confirmar.
+    void acompanharNaTela(op, parametrosComTela, r);
     return r;
   });
   instalarEntradaNoMenu();
@@ -545,7 +570,11 @@ function instalarEntradaNoMenu(): void {
  */
 async function acompanharNaTela(op: string, args: Record<string, unknown>, resultado: unknown): Promise<void> {
   try {
-    const alvo = alvoParaMostrar(op, args, resultado);
+    const processoAtual = {
+      idProcedimento: new URL(location.href).searchParams.get("id_procedimento") ?? "",
+      protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
+    };
+    const alvo = alvoParaMostrar(op, args, resultado, processoAtual);
     if (!alvo) return;
     if (alvo.recarregarArvore) await recarregarArvore(document);
     await abrirNoVisualizador(document, alvo);

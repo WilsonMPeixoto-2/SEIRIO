@@ -1,6 +1,7 @@
 """Verifica o ZIP final carregado como extensão Manifest V3 no Chromium."""
 
 import json
+import os
 import re
 import sys
 import time
@@ -87,7 +88,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.26' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.27' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -564,6 +565,7 @@ class InstalledExtension(unittest.TestCase):
         # Só as respostas externas são simuladas. DOM, cliques, recarga e storage são do Chromium.
         page.add_init_script("""(() => {
             window.gravacoes = [];
+            window.unidadeFixture = 'A';
             const buscar = window.fetch.bind(window);
             window.fetch = (url, init) => {
                 if (window.aguardarRespostaFinal && String(url).endsWith('/chat/completions') &&
@@ -587,6 +589,9 @@ class InstalledExtension(unittest.TestCase):
                             if (!receber || m.tipo !== 'pedido') return;
                             const a = m.args;
                             let dados = {}, ok = true;
+                            if (m.op === 'sessao.escopo') dados = {host:'fixture',login:'teste',unidade:{id:window.unidadeFixture,sigla:'UNIDADE-TESTE'}};
+                            if (m.op === 'tela') dados = {unidade:'UNIDADE-TESTE',usuario:'Teste',acao:'procedimento_controlar'};
+                            if (m.op === 'caixa.listar') dados = {total:3,completa:false,processos:[{protocolo:'SINTETICO-101',grupo:'recebidos',novo:true,tipo:'Teste'}]};
                             if (m.op === 'bloco.candidatos') dados = a.documentos.map(numero => ({numero, elegivel:true}));
                             if (['bloco.criar','bloco.incluir','bloco.mudar'].includes(m.op)) {
                                 if (a.aplicar) gravacoes.push(m.op);
@@ -656,6 +661,7 @@ class InstalledExtension(unittest.TestCase):
                 self.pedir_lote_ao_agente().click()
                 recibo = page.locator('.texto-decisao').filter(has_text='Etapas concluídas')
                 expect(recibo).to_contain_text('Bloco 71 criado')
+                expect(recibo).to_contain_text('Nenhum documento foi assinado por este plano.')
                 if parcial:
                     expect(recibo).to_contain_text('1 de 3')
                     expect(recibo).to_contain_text('Inclusão parcial no bloco 71')
@@ -718,6 +724,222 @@ class InstalledExtension(unittest.TestCase):
                 expect(resultado).to_have_text(texto)
                 self.conferir_continuidade_do_lote(pedidos)
                 self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Atalhos locais do assistente e aprovação com escopo')
+    def test_agent_local_tasks_no_model_and_scope_switch(self):
+        pedidos = self.preparar_agente_com_lote()
+        page = self.page
+        expect(page.get_by_text('Tela confirmada', exact=True)).to_be_visible()
+        page.get_by_role('button', name=re.compile('^Ver processos novos recebidos')).click()
+        expect(page.get_by_text('Consulta parcial', exact=True)).to_be_visible()
+        expect(page.get_by_text(re.compile('SINTETICO-101'))).to_be_visible()
+        self.assertEqual(len(pedidos), 0)
+        page.get_by_role('button', name='Nova conversa', exact=True).click()
+        page.get_by_role('button', name=re.compile('^Preparar blocos de assinatura')).click()
+        dlg = page.get_by_role('dialog', name='Preparar blocos de assinatura')
+        dlg.get_by_label('Descrição do bloco', exact=True).fill('Termos')
+        expect(dlg.get_by_label('Como localizar os documentos?')).to_have_value('local')
+        dlg.get_by_label('Como localizar os documentos?').select_option('ia')
+        dlg.get_by_label('Documentos a incluir', exact=True).fill('termos de janeiro')
+        dlg.get_by_role('button', name='Revisar pedido').click()
+        expect(page.get_by_role('textbox', name='Mensagem')).to_have_value(re.compile('termos de janeiro'))
+        self.assertEqual(len(pedidos), 0)
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        page.get_by_role('textbox', name='Mensagem').fill('')
+        page.get_by_role('button', name=re.compile('^Preparar blocos de assinatura')).click()
+        dlg = page.get_by_role('dialog', name='Preparar blocos de assinatura')
+        dlg.get_by_label('Descrição do bloco', exact=True).fill('Termos')
+        dlg.get_by_label('Documentos a incluir', exact=True).fill('101 / 102')
+        dlg.get_by_role('button', name='Conferir e preparar').click()
+        expect(dlg.locator('#bloco-erro')).to_contain_text('números de documentos SEI')
+        expect(dlg).to_be_visible()
+        self.assertEqual(len(pedidos), 0)
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        dlg.get_by_label('Documentos a incluir', exact=True).fill('Nº 101, 102, 101')
+        dlg.get_by_role('checkbox').check()
+        dlg.get_by_label('Unidades de destino', exact=True).fill('UNIDADE-TESTE')
+        dlg.get_by_role('button', name='Conferir e preparar').click()
+        aprovar = page.get_by_role('button', name='Aprovar e executar')
+        expect(aprovar).to_be_visible()
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        page.evaluate("window.unidadeFixture = 'B'")
+        aprovar.click()
+        expect(page.get_by_text(re.compile('Plano com pendências'))).to_be_visible()
+        self.assertEqual(page.evaluate('gravacoes'), [])
+        self.assertEqual(len(pedidos), 0)
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(ATUALIZADO, 'Busca inteligente multi-metadados, apelidos, sei_abrir e jornadas praticas 1.5.15')
+    def test_agent_1515_busca_metadados_apelidos_e_acoes(self):
+        page = self.page
+        page.goto(self.origin + '/html/agente.html')
+        page.evaluate("""async () => {
+            await chrome.storage.session.clear();
+            await chrome.storage.sync.clear();
+            await chrome.storage.local.clear();
+            await chrome.storage.local.set({agenteIA_config: {chave:'fixture-local', reais:false, modelo:'modelo-teste', tema:'claro'}});
+        }""")
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
+        page.add_init_script("""(() => {
+            window.gravacoes1515 = [];
+            window.abasAbertas1515 = [];
+            const origCreate = chrome.tabs && chrome.tabs.create ? chrome.tabs.create.bind(chrome.tabs) : null;
+            if (chrome.tabs) {
+                chrome.tabs.create = async (opts) => {
+                    window.abasAbertas1515.push(opts && opts.url ? String(opts.url) : '');
+                    return { id: 9999 };
+                };
+            }
+            const original = chrome.runtime.onConnect.addListener.bind(chrome.runtime.onConnect);
+            chrome.runtime.onConnect.addListener = cb => {
+                original(cb);
+                chrome.windows.getCurrent().then(w => {
+                    let receber;
+                    const canal = 'seipro-agente';
+                    cb({name: canal, sender:{tab:{id:4322, windowId:w.id}},
+                        onMessage:{addListener:f => receber=f}, onDisconnect:{addListener(){}},
+                        postMessage(m) {
+                            if (!receber || m.tipo !== 'pedido') return;
+                            const a = m.args || {};
+                            let dados = {}, ok = true;
+                            if (m.op === 'sessao.escopo') dados = {host:'prefeitura.sei.rio',login:'wilson.peixoto',unidade:{id:'110000001',sigla:'E/4a.CRE/GAD'}};
+                            if (m.op === 'favoritos.escopo') dados = {host:'prefeitura.sei.rio',login:'wilson.peixoto',unidade:{id:'110000001',sigla:'E/4a.CRE/GAD'}};
+                            if (m.op === 'tela') dados = {unidade:'E/4a.CRE/GAD',usuario:'Wilson Peixoto',acao:'procedimento_controlar'};
+                            if (m.op === 'caixa.listar') dados = {
+                                total: 4, completa: true, filtro: null,
+                                processos: [
+                                    {protocolo:'000704.010739/2025-40', grupo:'recebidos', tipo:'PDDE Qualidade', especificacao:'PDDE Qualidade 2025 - E.M. Plínio Casado', atribuido:'', sinais:['Marcador / Pendente']},
+                                    {protocolo:'000704.010773/2026-14', grupo:'recebidos', tipo:'PDDE', especificacao:'PDDE 4ª CRE - 04.31.803', atribuido:'', sinais:[]},
+                                    {protocolo:'000704.015937/2026-30', grupo:'recebidos', tipo:'Limpeza', especificacao:'Contrato COMLURB - 4ª CRE', atribuido:'maria', sinais:[]},
+                                    {protocolo:'000704.099999/2026-99', grupo:'recebidos', sigiloso:true}
+                                ]
+                            };
+                            if (m.op === 'opcoes' && a.lista === 'usuarios') dados = [{id:'10', nome:'wilson.peixoto - Wilson Mendes Peixoto'}];
+                            if (m.op === 'opcoes' && a.lista === 'marcadores') dados = [{id:'5', nome:'PDDE 4a CRE'}];
+                            if (m.op === 'referencias.buscar') dados = {itens:[{id:'110000002', texto:'E/4a.CRE/GAB - Gabinete 4ª CRE', sigla:'E/4a.CRE/GAB'}], origem:'bloco_assinatura_cadastrar'};
+                            if (m.op === 'pesquisar') dados = {total:1, resultados:[{protocolo:'000704.088888/2025-01', tipoProcesso:'Limpeza', trecho:'Trecho restrito', unidade:'E/4a.CRE/GAD', usuario:'maria', data:'10/03/2025'}]};
+                            if (m.op === 'processo.atribuir') {
+                                if (a.aplicar) window.gravacoes1515.push({op:'atribuir', processo:a.processo, usuario:a.usuario});
+                                dados = {aplicado:!!a.aplicar, alvo:String(a.processo), resumo:'Atribuir', mudancas:[{campo:'Atribuído', antes:'', depois:String(a.usuario)}]};
+                            }
+                            if (m.op === 'sei.abrir') {
+                                dados = {modo:'nova_aba', url:'https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_trabalhar&id_procedimento=55&infra_hash=' + 'a'.repeat(64), protocolo:'000704.010739/2025-40', documento:'9900123'};
+                            }
+                            queueMicrotask(() => receber({canal, tipo:'resposta', id:m.id, ok, dados}));
+                        }
+                    });
+                    receber?.({canal, tipo:'ola', host:'prefeitura.sei.rio', titulo:'SEI - Controle de Processos', foco:1, visivel:true, papel:'sei'});
+                });
+            };
+        })()""")
+
+        etapa = {'n': 0}
+        mensagens_enviadas = []
+
+        def modelo(route):
+            pedido = route.request.post_data_json
+            mensagens_enviadas.append(pedido['messages'])
+            etapa['n'] += 1
+            if etapa['n'] == 1:
+                delta = {'tool_calls': [
+                    {'index': 0, 'id': 'c1', 'type': 'function', 'function': {'name': 'processos_buscar_inteligente', 'arguments': json.dumps({'consulta': 'pdde 4ª cre R.A 31', 'apenas_na_caixa': True})}},
+                    {'index': 1, 'id': 'c2', 'type': 'function', 'function': {'name': 'sei_opcoes', 'arguments': json.dumps({'lista': 'usuarios'})}},
+                    {'index': 2, 'id': 'c3', 'type': 'function', 'function': {'name': 'sei_abrir', 'arguments': json.dumps({'processo': '000704.010739/2025-40', 'documento': '9900123'})}},
+                ]}
+                fim = 'tool_calls'
+            elif etapa['n'] == 2:
+                delta = {'tool_calls': [
+                    {'index': 0, 'id': 'c4', 'type': 'function', 'function': {'name': 'processo_atribuir', 'arguments': json.dumps({'processos': ['000704.010739/2025-40', '000704.010773/2026-14'], 'usuario': 'wilson.peixoto - [PESSOA_1]'})}},
+                ]}
+                fim = 'tool_calls'
+            else:
+                delta = {'content': 'Processos atribuídos e documento 9900123 aberto em nova aba.'}
+                fim = 'stop'
+            trecho = json.dumps({'choices': [{'delta': delta, 'finish_reason': fim}]})
+            route.fulfill(content_type='text/event-stream', body=f'data: {trecho}\n\ndata: [DONE]\n\n')
+
+        page.route('**/chat/completions', modelo)
+        page.reload()
+        expect(page.get_by_text('Tela confirmada', exact=True)).to_be_visible()
+        # 0. Verifica alternador visível Claro/Escuro e destaque de Pesquisa no topo do painel
+        expect(page.locator('button.btn-tema')).to_contain_text('Escuro')
+        expect(page.locator('.pesquisa-destaque')).to_be_visible()
+        topo_busca = page.locator('.pesquisa-destaque').evaluate('el => el.getBoundingClientRect().top')
+        self.assertLess(topo_busca, 240, f'Pesquisa em destaque fora da primeira dobra: top={topo_busca}')
+
+        # 1. Configura apelido personalizado em Opções avançadas -> Busca local e apelidos
+        page.get_by_role('button', name='Configuração', exact=True).click()
+        dlg = page.get_by_role('dialog', name='Configuração')
+        dlg.locator('details.opcoes-avancadas > summary').click()
+        dlg.get_by_text('Busca local e apelidos', exact=False).click()
+        ta = dlg.locator('#campo-apelidos-busca')
+        expect(ta).to_be_visible()
+        ta.fill('RA 31 = 04.31., E.M. Plínio Casado')
+        dlg.locator('button.btn-salvar-apelidos').click()
+        expect(dlg.get_by_text(re.compile('Apelidos de busca salvos'))).to_be_visible()
+        dlg.get_by_role('button', name='Fechar').first.click()
+
+        # 2. Executa pedido em linguagem natural (busca híbrida + apelido + sei_opcoes + sei_abrir + atribuição em lote)
+        page.get_by_role('textbox', name='Mensagem').fill('atribua para wilson os processos de pdde da 4ª cre da R.A 31 e abra 9900123')
+        page.get_by_role('button', name='Enviar', exact=True).click()
+        aprovar = page.get_by_role('button', name='Aprovar e executar')
+        expect(aprovar).to_be_visible()
+        aprovar.click()
+        expect(page.get_by_text('Processos atribuídos e documento 9900123 aberto em nova aba.', exact=True)).to_be_visible()
+
+        # 3. Verifica privacidade, reidratação local, chrome.tabs.create e índice local sem sigilosos/sync
+        por_tool = {
+            m.get('tool_call_id'): str(m.get('content', ''))
+            for m in mensagens_enviadas[1]
+            if m.get('role') == 'tool'
+        }
+        busca_payload = json.loads(por_tool['c1'])
+        prots_busca = [r.get('protocolo') for r in busca_payload.get('resultados', [])]
+        self.assertIn('000704.010739/2025-40', prots_busca)
+        self.assertIn('000704.010773/2026-14', prots_busca)
+        self.assertNotIn('000704.099999/2026-99', prots_busca)
+        opcoes_payload = por_tool['c2']
+        self.assertNotIn('Wilson Mendes Peixoto', opcoes_payload)
+        self.assertIn('wilson.peixoto', opcoes_payload)
+        abrir_payload = json.loads(por_tool['c3'])
+        self.assertTrue(abrir_payload.get('aberto'))
+        self.assertEqual(abrir_payload.get('modo'), 'nova_aba')
+        gravacoes = page.evaluate('window.gravacoes1515')
+        self.assertEqual(len(gravacoes), 2)
+        self.assertEqual(gravacoes[0]['usuario'], 'wilson.peixoto - Wilson Mendes Peixoto')
+        abas = page.evaluate('window.abasAbertas1515')
+        self.assertEqual(len(abas), 1)
+        self.assertIn('procedimento_trabalhar', abas[0])
+
+        storage_check = page.evaluate("""async () => {
+            const loc = await chrome.storage.local.get(['agenteIA_indice_metadados', 'agenteIA_apelidos_busca']);
+            const sync = await chrome.storage.sync.get(null);
+            return { loc, syncKeys: Object.keys(sync) };
+        }""")
+        self.assertNotIn('agenteIA_indice_metadados', storage_check['syncKeys'])
+        self.assertNotIn('agenteIA_apelidos_busca', storage_check['syncKeys'])
+        idx_dump = json.dumps(storage_check['loc'].get('agenteIA_indice_metadados', {}))
+        self.assertIn('000704.010739/2025-40', idx_dump)
+        self.assertNotIn('000704.099999/2026-99', idx_dump)
+        self.assertNotIn('Trecho restrito', idx_dump)
+
+        # 4. Limpeza do índice local em Opções avançadas zera o contador + captura visual claro/escuro
+        page.get_by_role('button', name='Configuração', exact=True).click()
+        dlg2 = page.get_by_role('dialog', name='Configuração')
+        dlg2.locator('details.opcoes-avancadas > summary').click()
+        dlg2.get_by_text('Busca local e apelidos', exact=False).click()
+        expect(dlg2.locator('.busca-local-resumo')).to_contain_text('3 processos indexados')
+        capturas_dir = os.environ.get('SEI_ESSENCIAL_CAPTURAS')
+        if capturas_dir:
+            page.screenshot(path=os.path.join(capturas_dir, 'assistente_1515_busca_local_claro.png'))
+        dlg2.locator('button.btn-limpar-indice').click()
+        expect(dlg2.locator('.busca-local-resumo')).to_contain_text('0 processos indexados')
+        dlg2.locator('details.grupo > summary').filter(has_text='Aparência').click()
+        dlg2.locator('#campo-aparencia-painel').select_option('escuro')
+        if capturas_dir:
+            page.screenshot(path=os.path.join(capturas_dir, 'assistente_1515_busca_local_escuro.png'))
         self.assertEqual(self.errors, [])
 
     @unittest.skipUnless(ATUALIZADO, 'Canal de alarmes da versão atualizada')

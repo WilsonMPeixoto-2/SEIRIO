@@ -345,7 +345,7 @@ export async function criarDocumento(sei: Sei, refProcesso: string, novo: NovoDo
     ...base,
     aplicado: true,
     resumo: `${tipo.texto} ${numero} criado no processo ${arv.protocolo}.`,
-    dados: { idDocumento, numero },
+    dados: { idDocumento, numero, protocolo: arv.protocolo, idProcedimento: arv.idProcedimento },
   };
 }
 

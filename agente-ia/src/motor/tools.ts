@@ -6,6 +6,8 @@
 
 import type { Esquema } from "./esquema";
 import type { Efeito, ImagemPronta, InterfaceMotor, PreviaItem } from "./tipos";
+import type { RepositorioApelidosBusca } from "../painel/apelidos-busca";
+import type { RepositorioIndiceMetadados } from "../painel/indice-metadados";
 
 /**
  * O que o painel oferece ao `ver_imagem`. Só o motor da conversa principal
@@ -86,6 +88,14 @@ export interface ContextoTool {
   delegar?(tarefa: string, sinal: AbortSignal): Promise<string>;
   /** Guarda um fato sobre a unidade para as próximas conversas (ver painel/memoria.ts). */
   lembrar?(fato: string): Promise<{ guardado: boolean; motivo?: string }>;
+  /** Abre URL assinada do SEI em nova aba (executado no painel via `chrome.tabs.create`). */
+  abrirAba?(url: string): Promise<void>;
+  /** Índice local passivo de metadados não sigilosos (`chrome.storage.local`). */
+  indice?: RepositorioIndiceMetadados;
+  /** Apelidos de busca personalizados (`chrome.storage.local`). */
+  apelidos?: RepositorioApelidosBusca;
+  /** Hash SHA-256 do escopo atual (host|login|unidade) para isolar índice e apelidos. */
+  escopoAtual?(sinal: AbortSignal): Promise<string | null>;
 }
 
 export interface EstadoConversa {
@@ -94,8 +104,8 @@ export interface EstadoConversa {
   anexos: Array<{ nome: string; tipo: string; texto?: string }>;
   /** O usuário escolheu "Enviar as imagens desta conversa" (não vale para documento restrito). */
   consentimentoImagens: boolean;
-  /** Cache curto de `caixa.listar` isolado por conversa (evita vazar entre conversas/evals/unidades). */
-  cacheCaixa?: { quando: number; dados: { total: number; processos: Array<Record<string, unknown>> } } | null;
+  /** Cache curto somente dentro do pedido atual. */
+  cacheCaixa?: { quando: number; dados: { total: number; completa?: boolean; filtro?: string | null; processos: Array<Record<string, unknown>> } } | null;
 }
 
 export interface DefTool<A extends Record<string, unknown> = Record<string, unknown>> {

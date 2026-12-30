@@ -17,6 +17,8 @@ import { verificarTextoPadrao } from "./verificar-texto-padrao";
 import { verificarTextoPadraoConferencia } from "./verificar-texto-padrao-conferencia";
 import { verificarV398 } from "./verificar-v398";
 import { verificarHttpDownload } from "./verificar-http-download";
+import { verificarReferenciasOpcoes } from "./verificar-referencias-opcoes";
+import { verificarPesquisaMetadados } from "./verificar-pesquisa-metadados";
 import { resumo } from "./util";
 
 await verificarBase();
@@ -38,4 +40,6 @@ await verificarLocksFirefox();
 await verificarCaixaSei40();
 await verificarV398();
 await verificarHttpDownload();
+await verificarReferenciasOpcoes();
+await verificarPesquisaMetadados();
 resumo();

@@ -77,6 +77,8 @@ export interface Localizado {
   idDocumento?: string;
   /** Link assinado da árvore do processo. */
   linkArvore: string;
+  /** Link assinado da tela completa (`procedimento_trabalhar`). */
+  linkTela?: string;
 }
 
 const TTL_ARVORE = 30_000;
@@ -148,6 +150,7 @@ export class Sei {
       idProcedimento,
       idDocumento: idProtocolo && idProtocolo !== idProcedimento ? idProtocolo : undefined,
       linkArvore: decodificarEntidades(linkArvore),
+      linkTela: pagina.url,
     };
     this.localizados.set(ref, achado);
     return achado;
@@ -181,15 +184,20 @@ export class Sei {
    * Chamada `controlador_ajax.php` (montar select, autocompletar). A resposta é
    * XML com `<option value="">texto</option>` ou `<item id="" descricao="">`.
    */
-  async ajax(link: string, campos: Array<[string, string]>, op?: OpcoesHttp): Promise<Array<{ id: string; texto: string }>> {
+  async ajax(link: string, campos: Array<[string, string]>, op?: OpcoesHttp): Promise<Array<{ id: string; texto: string; complemento?: string }>> {
     const p = await this.http.enviar(link, campos, { ...op, aceitarValidacao: true });
-    const itens: Array<{ id: string; texto: string }> = [];
+    const itens: Array<{ id: string; texto: string; complemento?: string }> = [];
     for (const m of p.html.matchAll(/<option[^>]*value="([^"]*)"[^>]*>([^<]*)<\/option>/g)) {
       itens.push({ id: decodificarEntidades(m[1]), texto: decodificarEntidades(m[2]).trim() });
     }
     for (const m of p.html.matchAll(/<item\s+([^>]*)>/g)) {
       const a = analisarHtml(`<i ${m[1]}></i>`).querySelector("i");
-      itens.push({ id: a?.getAttribute("id") ?? "", texto: a?.getAttribute("descricao") ?? a?.getAttribute("complemento") ?? "" });
+      const complemento = a?.getAttribute("complemento") ?? undefined;
+      itens.push({
+        id: a?.getAttribute("id") ?? "",
+        texto: a?.getAttribute("descricao") ?? complemento ?? "",
+        ...(complemento ? { complemento } : {}),
+      });
     }
     return itens.filter((i) => i.id && i.id !== "null");
   }

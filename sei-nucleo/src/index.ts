@@ -95,6 +95,12 @@ export { aplicarModo, linkAutoCompletar, type AlteracaoLista, type ModoLista } f
 export { abrirEditor, editarConteudo, lerEditor, textoDoHtml, type EdicaoConteudo, type EditorDocumento, type SecaoEditor } from "./dominio/editor";
 export { Pseudonimos, type Categoria, type OpcoesAnonimizacao } from "./privacidade/anonimizar";
 export { listarOpcoes, type ListaOpcoes, type OpcaoSei } from "./dominio/opcoes";
+export {
+  buscarReferencias,
+  type ReferenciaSei,
+  type ResultadoReferencias,
+  type TipoReferenciaSei,
+} from "./dominio/referencias";
 export { enviarProcesso, assinarDocumento, type Envio, type Assinatura } from "./dominio/tramitacao";
 export { excluirDocumento, cancelarDocumento, cancelarAssinatura, darCiencia } from "./dominio/acoesDocumento";
 export {
@@ -103,6 +109,7 @@ export {
   type CriteriosInteressado,
   type CriteriosPesquisa,
   type PaginaDeProcessos,
+  type PapelContatoPesquisa,
   type ResultadoPesquisa,
 } from "./dominio/pesquisa";
 export {

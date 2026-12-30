@@ -7,9 +7,9 @@ import { DOMParser as DOMParserLinkedom } from "linkedom";
 import type { TelaAtual } from "../src/motor/motor";
 import { recarregarIntocados, type CampoDaConfig } from "../src/painel/campos-config";
 import { configPadrao } from "../src/painel/config";
-import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "../src/painel/config-ui";
+import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "../src/painel/config-ui";
 import { MODELOS_ROTINA_GAD } from "../src/painel/modelos-rotina";
-import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
 import type { SkillUsuario } from "../src/painel/skills";
 import { checar, secao } from "./util";
 
@@ -24,7 +24,7 @@ function comDom<T>(fn: (doc: Document) => T): T {
   }
 }
 
-export function verificarPainelUx(): void {
+export async function verificarPainelUx(): Promise<void> {
   secao("painel-ux: juntarComRascunho");
   {
     checar("sem rascunho devolve apenas o texto novo", juntarComRascunho("", "/despacho") === "/despacho");
@@ -147,6 +147,45 @@ export function verificarPainelUx(): void {
     checar("teclado ArrowDown + Enter na busca ativa o modelo filtrado", escolhido === "modelo:gad-baixa-bens", escolhido);
   });
 
+  secao("painel-ux: cartao de pesquisa destacada na tela inicial");
+  comDom((doc) => {
+    let pesquisado = "";
+    let abriuFiltros = 0;
+    const card = cartaoPesquisaDestaque({
+      aoPesquisar: (termo) => {
+        pesquisado = termo;
+      },
+      aoAbrirFiltros: () => {
+        abriuFiltros += 1;
+      },
+    });
+    doc.body.append(card);
+
+    const campo = card.querySelector<HTMLInputElement>('input[type="search"]');
+    const form = card.querySelector<HTMLFormElement>("form");
+    const btnPesquisar = card.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const btnFiltros = card.querySelector<HTMLButtonElement>('button[data-acao="filtros-pesquisa"]');
+    const chips = [...card.querySelectorAll<HTMLButtonElement>("button.pesquisa-chip")];
+    checar("exibe campo de busca, botao primario Pesquisar, botao Filtros e exemplos clicaveis", Boolean(campo && form && btnPesquisar?.classList.contains("primario") && btnFiltros && chips.length >= 2));
+
+    // Submissao vazia nao dispara pesquisa
+    form?.dispatchEvent(new doc.defaultView!.Event("submit", { bubbles: true, cancelable: true }));
+    checar("submissao vazia nao dispara busca", pesquisado === "");
+
+    // Clicar em exemplo preenche o campo sem disparar busca automatica
+    chips[0]?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
+    checar("chip de exemplo preenche o campo sem enviar sozinho", Boolean(campo?.value.trim()) && pesquisado === "", campo?.value);
+
+    // Submeter com termo chama aoPesquisar com texto limpo
+    if (campo) campo.value = "  pdde qualidade 2025 escola plinio  ";
+    form?.dispatchEvent(new doc.defaultView!.Event("submit", { bubbles: true, cancelable: true }));
+    checar("submeter envia o termo limpo para aoPesquisar", pesquisado === "pdde qualidade 2025 escola plinio", pesquisado);
+
+    // Botao de filtros abre o modal de pesquisa guiada
+    btnFiltros?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
+    checar("botao Filtros dispara callback aoAbrirFiltros", abriuFiltros === 1, abriuFiltros);
+  });
+
   secao("painel-ux: cartao guia rapido acessivel");
   comDom((doc) => {
     const guia = cartaoGuiaRapido();
@@ -213,5 +252,43 @@ export function verificarPainelUx(): void {
       "rodape preserva creditos SEIRIO Plus, SEI Pro Lab, Pedro Soares e GNU AGPL-3.0",
       /SEIRIO Plus/.test(creditos.textContent ?? "") && /SEI Pro Lab/.test(creditos.textContent ?? "") && /Pedro Soares/.test(creditos.textContent ?? "") && /AGPL-3\.0/.test(creditos.textContent ?? ""),
     );
+  });
+
+  secao("painel-ux: secaoBuscaLocal (indice local + apelidos de busca em Opcoes avancadas)");
+  await comDom(async (doc) => {
+    let limpezas = 0;
+    let textoSalvo = "";
+    const ui = secaoBuscaLocal({
+      contagemInicial: 14,
+      apelidosIniciais: "RA 31 = 04.31., E.M. Plínio Casado",
+      aoLimparIndice: async () => {
+        limpezas++;
+        return 0;
+      },
+      aoSalvarApelidos: async (t) => {
+        textoSalvo = t;
+        return { erros: [] };
+      },
+    });
+    doc.body.append(ui.elemento);
+    checar("mostra contagem inicial de processos indexados", Boolean(ui.elemento.textContent?.includes("14 processos indexados")));
+    const btnLimpar = ui.elemento.querySelector<HTMLButtonElement>("button.btn-limpar-indice");
+    checar("existe botao Limpar indice local de busca", Boolean(btnLimpar && /Limpar .*busca/i.test(btnLimpar.textContent ?? "")));
+    btnLimpar?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    checar("clicar em limpar zera contador e chama aoLimparIndice", limpezas === 1 && Boolean(ui.elemento.textContent?.includes("0 processos indexados")), ui.elemento.textContent);
+
+    const ta = ui.elemento.querySelector<HTMLTextAreaElement>("textarea");
+    const btnSalvar = ui.elemento.querySelector<HTMLButtonElement>("button.btn-salvar-apelidos");
+    checar("textarea traz apelidos iniciais e botao de salvar", Boolean(ta?.value.includes("RA 31") && btnSalvar));
+    if (ta) ta.value = "linha invalida sem igual";
+    btnSalvar?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    checar("valida formato dos apelidos sem salvar texto invalido", textoSalvo === "" && Boolean(ui.elemento.textContent?.includes("formato")), ui.elemento.textContent);
+
+    if (ta) ta.value = "creches = creche parceira, termo de colaboração";
+    btnSalvar?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    checar("salva apelidos validos e exibe confirmacao", textoSalvo.includes("creche parceira") && Boolean(ui.elemento.textContent?.includes("salvos")), { textoSalvo, txt: ui.elemento.textContent });
   });
 }

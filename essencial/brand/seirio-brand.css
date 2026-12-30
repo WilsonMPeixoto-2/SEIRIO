@@ -36,6 +36,16 @@ body.SEIPro > header.topo .sep,
 }
 #app > header.topo button.icone,
 #app > header.topo button.plana { color: var(--sr-brand-muted); }
+#app > header.topo button.btn-tema {
+  background: var(--sr-brand-panel);
+  color: var(--sr-brand-text);
+  border: 1px solid var(--sr-brand-line);
+}
+#app > header.topo button.btn-tema:hover:not(:disabled) {
+  background: var(--sr-brand-panel2);
+  border-color: var(--sr-brand-cyan);
+  color: var(--sr-brand-text);
+}
 #app > header.topo button.icone:hover:not(:disabled),
 #app > header.topo button.plana:hover:not(:disabled) {
   background: var(--sr-brand-panel2);

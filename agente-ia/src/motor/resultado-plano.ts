@@ -22,7 +22,14 @@ export function estadoLeituraSei(total: number, falhas: number, encontrados: num
 }
 
 export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boolean; detalhe: string } | undefined {
-  if (tool !== "documentos_pesquisar_variantes" && tool !== "blocos_acompanhar") return;
+  if (
+    tool !== "documentos_pesquisar_variantes" &&
+    tool !== "blocos_acompanhar" &&
+    tool !== "processos_listar" &&
+    tool !== "processos_buscar_inteligente"
+  ) {
+    return;
+  }
   const r = (resultado ?? {}) as { estado_leitura?: EstadoLeituraSei };
   switch (r.estado_leitura) {
     case "concluida": return { ok: true, detalhe: "" };
