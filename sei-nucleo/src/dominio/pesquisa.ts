@@ -228,7 +228,7 @@ export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSig
 
   const emDocumentos = c.em === "documentos";
   const considerarDocs =
-    !emDocumentos && Boolean(c.texto || assinanteId || c.tipoDocumento || c.numeroDocumento);
+    !emDocumentos && Boolean(c.texto || assinanteId || c.tipoDocumento || c.numeroDocumento || c.nomeArvore);
 
   const campos: Record<string, string | null> = {
     q: c.texto ?? "",

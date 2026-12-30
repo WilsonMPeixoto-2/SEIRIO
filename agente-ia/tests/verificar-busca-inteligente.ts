@@ -16,9 +16,11 @@ import {
   distanciaDamerau,
   TOOL_BUSCA_INTELIGENTE,
 } from "../src/tools/busca-inteligente";
+import { ErroSei } from "@nucleo/sessao/erros";
+import { retornoLeituraSei } from "../src/motor/resultado-plano";
 import { TOOLS_SEI } from "../src/tools/sei";
 import type { ContextoTool } from "../src/motor/tools";
-import { checar, secao } from "./util";
+import { checar, lanca, secao } from "./util";
 
 function criarContextoTeste(
   seiHandler: (op: string, args?: Record<string, unknown>) => Promise<unknown>,
@@ -170,5 +172,122 @@ export async function verificarBuscaInteligente(): Promise<void> {
     const t4 = criarContextoTeste(seiHandler, { indice, apelidos, escopoAtual: async () => "escopo-1" });
     const rListar = (await listar.executar({ filtro: "pdde R.A 31", marcador: "Pendente" }, t4.ctx)) as { processos: Array<{ protocolo: string }> };
     checar("processos_listar aceita filtro multi-termo + marcador", rListar.processos.length === 1 && rListar.processos[0]?.protocolo === "000704.010773/2026-14", rListar.processos);
+
+    // Issue #13: filtro somente com stopwords nao zera processos_listar
+    const tStop = criarContextoTeste(seiHandler, { indice, apelidos, escopoAtual: async () => "escopo-1" });
+    const rStop = (await listar.executar({ filtro: "de" }, tStop.ctx)) as { processos: Array<{ protocolo: string }> };
+    checar("processos_listar com stopword ('de') cai para substring em vez de retornar 0", rStop.processos.length >= 1, rStop.processos);
+
+    // Issue #1: consulta combinada 'pdde 4ª cre R.A 31' encontra processo com codigo 04.31.803 E processo por apelido RA 31 sem repetir '4ª CRE' no titulo
+    const tCreRa = criarContextoTeste(seiHandler, { indice, apelidos, escopoAtual: async () => "escopo-1" });
+    const rCreRa = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "pdde 4ª cre R.A 31", escopo: "local" }, tCreRa.ctx)) as { resultados: Array<{ protocolo: string }> };
+    checar("consulta 'pdde 4ª cre R.A 31' casa 04.31.803 e apelido RA 31 sem exigir '4ª CRE' literal", rCreRa.resultados.some((x) => x.protocolo === "000704.010773/2026-14") && rCreRa.resultados.some((x) => x.protocolo === "000704.010739/2025-40"), rCreRa.resultados);
+
+    // Issue #12: normalizarBusca dobra ordinais em filtros estruturados e apelidos customizados (lado esquerdo e direito)
+    await apelidos.salvarTexto("escopo-1", "RA 31 = 04.31., E.M. Plínio Casado\nsetor_ord = PDDE 04.31, E/4ª.CRE");
+    const tOrd = criarContextoTeste(seiHandler, { indice, apelidos, escopoAtual: async () => "escopo-1" });
+    const rOrd = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "setor_ord", unidade: "4ª CRE", escopo: "local" }, tOrd.ctx)) as { resultados: Array<{ protocolo: string }> };
+    checar("filtro estruturado e apelido com ordinal ('E/4ª.CRE') casam 'E/4a.CRE'", rOrd.resultados.some((x) => x.protocolo === "000704.010739/2025-40"), rOrd.resultados);
+
+    // Issue #5: processo_consultar indexa observacoes (plural) no indice local
+    const consultar = TOOLS_SEI.find((t) => t.nome === "processo_consultar")!;
+    const tCons = criarContextoTeste(
+      async (op) => {
+        if (op === "processo.consultar") {
+          return { protocolo: "000704.055555/2026-55", tipo: "Convênio", especificacao: "Creche", interessados: [], assuntos: [], observacoes: "Creche Conveniada Esperança", nivel: "publico", marcadores: [] };
+        }
+        return seiHandler(op);
+      },
+      { indice, apelidos, escopoAtual: async () => "escopo-1" },
+    );
+    await consultar.executar({ processo: "000704.055555/2026-55" }, tCons.ctx);
+    const idxAposCons = await indice.listar("escopo-1");
+    checar("processo_consultar grava p.observacoes no indice local", idxAposCons.some((x) => x.protocolo === "000704.055555/2026-55" && x.observacao === "Creche Conveniada Esperança"), idxAposCons.find((x) => x.protocolo === "000704.055555/2026-55"));
+
+    // Issue #19: protocolo que aparece sigiloso no historico eh expurgado proativamente do indice local
+    await indice.registrar("escopo-1", [{ protocolo: "000704.077777/2026-77", especificacao: "Era publico antes" }], "consulta");
+    await histRepo.registrarVisita({
+      id: "777",
+      protocolo: "000704.077777/2026-77",
+      tipo: "Restrito",
+      nivel: "sigiloso",
+      unidade: { id: "110000001", sigla: "E/4a.CRE/GAD" },
+    }, Date.now());
+    const tPurge = criarContextoTeste(seiHandler, { indice, apelidos, escopoAtual: async () => "escopo-1" });
+    await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "publico", escopo: "local" }, tPurge.ctx);
+    const idxAposPurge = await indice.listar("escopo-1");
+    checar("historico sigiloso expurga protocolo antigo do indice local", !idxAposPurge.some((x) => x.protocolo === "000704.077777/2026-77"));
+  }
+
+  secao("busca-inteligente: erros nao engolidos, ambiguidade e fallback conlurb (Issues #4, #10, #11)");
+  {
+    // Issue #10: retornoLeituraSei reconhece processos_buscar_inteligente
+    checar("retornoLeituraSei marca processos_buscar_inteligente parcial como ok=false", retornoLeituraSei("processos_buscar_inteligente", { estado_leitura: "parcial" })?.ok === false);
+    checar("retornoLeituraSei marca processos_buscar_inteligente indisponivel como ok=false", retornoLeituraSei("processos_buscar_inteligente", { estado_leitura: "indisponivel" })?.ok === false);
+
+    // Issue #4a: SEI_CONTEXTO_MUDOU e propagado (nao engolido)
+    const tFatal = criarContextoTeste(async (op) => {
+      if (op === "pesquisar") throw new ErroSei("SEI_CONTEXTO_MUDOU", "Unidade mudou.");
+      return {};
+    });
+    const errFatal = await lanca(() => TOOL_BUSCA_INTELIGENTE.executar({ consulta: "conlurb", escopo: "orgao" }, tFatal.ctx));
+    checar("SEI_CONTEXTO_MUDOU durante pesquisa e propagado", errFatal?.codigo === "SEI_CONTEXTO_MUDOU", errFatal);
+
+    // Issue #4b: erro nao fatal em escopo='orgao' devolve estado_leitura='indisponivel' com erro registrado
+    const tErro = criarContextoTeste(async (op) => {
+      if (op === "pesquisar") throw new Error("Timeout no SEI");
+      return {};
+    });
+    const rErro = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "conlurb", escopo: "orgao" }, tErro.ctx)) as {
+      estado_leitura: string;
+      cobertura: { pesquisa_sei: Array<{ erro?: string }> };
+    };
+    checar("falha na pesquisa em escopo='orgao' sinaliza indisponivel e registra erro", rErro.estado_leitura === "indisponivel" && Boolean(rErro.cobertura.pesquisa_sei[0]?.erro), rErro);
+
+    // Issue #4c: unidade ambigua nao enviada ao SEI nao pode deixar passar unidade diferente nos resultados
+    const tAmb = criarContextoTeste(async (op, args) => {
+      if (op === "referencias.buscar" && args?.tipo === "unidades") {
+        return {
+          itens: [
+            { id: "1", texto: "E/4a.CRE/GAD - Gerência", sigla: "E/4a.CRE/GAD" },
+            { id: "2", texto: "E/4a.CRE/GAB - Gabinete", sigla: "E/4a.CRE/GAB" },
+          ],
+          origem: "protocolo_pesquisar",
+        };
+      }
+      if (op === "pesquisar") {
+        return {
+          total: 2,
+          resultados: [
+            { protocolo: "000704.011111/2025-11", tipoProcesso: "Limpeza", unidade: "E/9a.CRE/GAD", data: "01/03/2025" },
+            { protocolo: "000704.022222/2025-22", tipoProcesso: "Limpeza", unidade: "E/4a.CRE/GAD", data: "01/03/2025" },
+          ],
+        };
+      }
+      return {};
+    });
+    const rAmb = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "limpeza", unidade: "4ª CRE", escopo: "orgao" }, tAmb.ctx)) as {
+      resultados: Array<{ protocolo: string }>;
+      entidades_ambiguas?: unknown[];
+    };
+    checar("unidade ambigua nao enviada ao SEI continua filtrada localmente", Boolean(rAmb.entidades_ambiguas?.length) && !rAmb.resultados.some((x) => x.protocolo === "000704.011111/2025-11") && rAmb.resultados.some((x) => x.protocolo === "000704.022222/2025-22"), rAmb);
+
+    // Issue #11: fallback de typo unico 'conlurb' no orgao resolve contato COMLURB e repete pesquisa
+    const tTypo = criarContextoTeste(async (op, args) => {
+      if (op === "pesquisar") {
+        if (args?.contato_id === "5001") {
+          return { total: 1, resultados: [{ protocolo: "000704.099111/2025-10", tipoProcesso: "Limpeza", unidade: "E/4a.CRE/GAD", data: "12/05/2025" }] };
+        }
+        return { total: 0, resultados: [] };
+      }
+      if (op === "referencias.buscar" && args?.tipo === "contatos") {
+        return { itens: [{ id: "5001", texto: "COMLURB - Companhia Municipal de Limpeza Urbana" }], origem: "protocolo_pesquisar" };
+      }
+      return {};
+    });
+    const rTypo = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "conlurb", escopo: "orgao" }, tTypo.ctx)) as {
+      resultados: Array<{ protocolo: string }>;
+    };
+    checar("fallback de typo unico ('conlurb') no orgao encontra contato COMLURB e localiza processo", rTypo.resultados.some((x) => x.protocolo === "000704.099111/2025-10"), rTypo);
   }
 }

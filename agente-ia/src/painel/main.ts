@@ -21,6 +21,7 @@ import { aceitaImagem, COMPATIVEIS, ehErroDeImagem, ENDERECO_OUTRO, ErroProvedor
 import { RegistroTools, toolAtivaNoContexto, type ServicoDeImagens } from "../motor/tools";
 import type { DecisaoPlano, ImagemPronta, InterfaceMotor, Mensagem, PlanoPrevisto, Tarefa, Uso } from "../motor/tipos";
 import { PontePainel } from "../ponte/cliente";
+import { validarUrlAberturaSei } from "../ponte/operacoes";
 import { toolsMotor } from "../tools/motor";
 import { atualizarOpcaoProjetos } from "../tools/projetos";
 import { INSTRUCAO_FIGURAS_AUXILIAR, PROMPT_VISAO, TOOLS_FORA_DO_AUXILIAR } from "../tools/imagem";
@@ -3297,11 +3298,12 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   }
 
   private async abrirAbaSei(url: string): Promise<void> {
+    const segura = validarUrlAberturaSei(url, this.ponte.atual()?.host);
     if (typeof chrome !== "undefined" && chrome.tabs?.create) {
-      await chrome.tabs.create({ url });
+      await chrome.tabs.create({ url: segura });
       return;
     }
-    window.open(url, "_blank", "noopener");
+    window.open(segura, "_blank", "noopener");
   }
 
   private criarMotor(mapa?: Pseudonimos): Motor {

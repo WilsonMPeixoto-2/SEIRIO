@@ -106,6 +106,12 @@ export async function verificarPesquisaMetadados(): Promise<void> {
     await pesquisar(sei, { em: "processos", texto: "PDDE Qualidade", especificacao: "Escola 04.31", limite: 3 });
     const submit = envios.find((e) => e.url.includes("acao=protocolo_pesquisar"));
     checar("marca chkSinConsiderarDocumentos=S e gerados/recebidos", valor(submit, "rdoPesquisarEm") === "P" && valor(submit, "chkSinConsiderarDocumentos") === "S" && valor(submit, "chkSinDocumentosGerados") === "S" && valor(submit, "chkSinDocumentosRecebidos") === "S", submit?.pares.filter(([k]) => /rdoPesquisarEm|chkSin/.test(k)));
+
+    const enviosNomeArvore: Envio[] = [];
+    const seiNomeArvore = seiPesquisaFalso(p0, [p1], {}, enviosNomeArvore, []);
+    await pesquisar(seiNomeArvore, { em: "processos", nomeArvore: "Nota Fiscal", limite: 3 });
+    const submitNA = enviosNomeArvore.find((e) => e.url.includes("acao=protocolo_pesquisar"));
+    checar("nomeArvore em processos tambem marca chkSinConsiderarDocumentos=S", valor(submitNA, "rdoPesquisarEm") === "P" && valor(submitNA, "txtNomeArvoreDocumentoPesquisa") === "Nota Fiscal" && valor(submitNA, "chkSinConsiderarDocumentos") === "S", submitNA?.pares.filter(([k]) => /NomeArvore|chkSin/.test(k)));
   }
 
   secao("pesquisar: entidade ambigua rejeitada com candidatos");

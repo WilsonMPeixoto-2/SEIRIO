@@ -552,5 +552,10 @@ export async function editarSecoes(
   sei.invalidar(d.arvore.idProcedimento);
   const depois = lerEditor(await sei.http.obter(ed.pagina.url, { sinal: op.sinal }));
   for (const s of alvos) conferirSecao(depois, s, novas[s.nome] as string, numero);
-  return { ...base, aplicado: true, resumo: `Conte\u00FAdo do documento ${numero} gravado (${alvos.length} se\u00E7\u00E3o(\u00F5es)).` };
+  return {
+    ...base,
+    aplicado: true,
+    resumo: `Conte\u00FAdo do documento ${numero} gravado (${alvos.length} se\u00E7\u00E3o(\u00F5es)).`,
+    dados: { protocolo: d.arvore.protocolo, idProcedimento: d.arvore.idProcedimento },
+  };
 }

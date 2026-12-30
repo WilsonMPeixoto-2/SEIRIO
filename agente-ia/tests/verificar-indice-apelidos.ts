@@ -96,6 +96,51 @@ export async function verificarIndiceApelidos(): Promise<void> {
     checar("limpar zera o escopo", (await repo.contar("escopoS")) === 0);
   }
 
+  secao("indice-metadados: serializacao contra corrida (concurrent registrar + purge + limpar)");
+  {
+    const dados: Record<string, unknown> = {};
+    const areaLenta = {
+      async obter(chaves: string | string[]) {
+        await new Promise((r) => setTimeout(r, 5));
+        const lista = Array.isArray(chaves) ? chaves : [chaves];
+        const out: Record<string, unknown> = {};
+        for (const k of lista) if (k in dados) out[k] = structuredClone(dados[k]);
+        return out;
+      },
+      async gravar(mapa: Record<string, unknown>) {
+        await new Promise((r) => setTimeout(r, 10));
+        for (const [k, v] of Object.entries(mapa)) dados[k] = structuredClone(v);
+      },
+      async remover(chaves: string | string[]) {
+        await new Promise((r) => setTimeout(r, 5));
+        const lista = Array.isArray(chaves) ? chaves : [chaves];
+        for (const k of lista) delete dados[k];
+      },
+      aoMudar() {
+        return () => undefined;
+      },
+    };
+    const repo = new RepositorioIndiceMetadados(areaLenta);
+    await Promise.all([
+      repo.registrar("escopoRace", [{ protocolo: "000704.100001/2026-01", interessados: ["E.M. Teste"], observacao: "Obs A" }], "consulta"),
+      repo.registrar("escopoRace", [{ protocolo: "000704.100001/2026-01", documentosResumo: [{ numero: "12345", titulo: "Despacho" }] }], "arvore"),
+    ]);
+    const mesclado = (await repo.listar("escopoRace"))[0];
+    checar("escritas concorrentes preservam ambos os campos sem clobber", Boolean(mesclado?.observacao === "Obs A" && mesclado?.documentosResumo?.length === 1), mesclado);
+
+    await Promise.all([
+      repo.registrar("escopoRace", [{ protocolo: "000704.100002/2026-02", especificacao: "Era publico" }], "caixa"),
+      repo.registrar("escopoRace", [{ protocolo: "000704.100002/2026-02", nivel: "sigiloso" }], "arvore"),
+    ]);
+    checar("expurgo sigiloso concorrente nao sofre ressurreicao por escrita atrasada", !(await repo.listar("escopoRace")).some((x) => x.protocolo === "000704.100002/2026-02"));
+
+    await Promise.all([
+      repo.registrar("escopoRace", [{ protocolo: "000704.100003/2026-03", especificacao: "Item" }], "caixa"),
+      repo.limpar("escopoRace"),
+    ]);
+    checar("limpar apos registrar concorrente deixa escopo vazio", (await repo.contar("escopoRace")) === 0);
+  }
+
   secao("isolamento de sync e backup (chaves estritamente locais)");
   {
     const chavesBackup = Object.values(CHAVES_LISTAS);
@@ -105,8 +150,8 @@ export async function verificarIndiceApelidos(): Promise<void> {
   secao("apelidos-busca: padroes municipais SME e editor literal seguro (Review Focus #5)");
   {
     const exp1 = expandirPadroesMunicipais("processo pdde da 4ª cre da R.A 31");
-    checar("expande 4a CRE para E/4a.CRE", exp1.some((e) => e.termos.some((t) => t.toLowerCase().includes("e/4a.cre"))), exp1);
-    checar("expande R.A 31 com padrao de codigo escolar 04.31.xxx", exp1.some((e) => Boolean(e.padraoCodigo?.test("04.31.803")) && !e.padraoCodigo?.test("04.30.502")), exp1);
+    checar("expande 4a CRE para E/4a.CRE e codigo escolar 04.xx.xxx", exp1.some((e) => e.origem === "4ª CRE" && e.termos.some((t) => t.toLowerCase().includes("e/4a.cre")) && Boolean(e.padraoCodigo?.test("04.31.023")) && !e.padraoCodigo?.test("05.31.023")), exp1);
+    checar("expande R.A 31 com padrao de codigo escolar 04.31.xxx e vincula creAssociada", exp1.some((e) => e.origem === "R.A 31" && e.creAssociada === "4ª CRE" && Boolean(e.padraoCodigo?.test("04.31.803")) && !e.padraoCodigo?.test("04.30.502")), exp1);
 
     const exp2 = expandirPadroesMunicipais("31ª RA limpeza");
     checar("reconhece variante 31a RA", exp2.some((e) => Boolean(e.padraoCodigo?.test("04.31.123"))), exp2);

@@ -327,14 +327,19 @@ function iniciar(): void {
         throw new ErroSei("SEI_CONTEXTO_MUDOU", "A unidade ou sess\u00E3o mudou antes da opera\u00E7\u00E3o. Nenhuma a\u00E7\u00E3o foi iniciada.");
       }
     }
-    const parametrosComTela =
-      op === "sei.abrir"
-        ? {
-            ...parametros,
-            processo_atual_id: new URL(location.href).searchParams.get("id_procedimento") ?? "",
-            processo_atual_protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
-          }
-        : parametros;
+    let parametrosComTela = parametros;
+    if (op === "sei.abrir") {
+      parametrosComTela = {
+        ...parametros,
+        processo_atual_id: new URL(location.href).searchParams.get("id_procedimento") ?? "",
+        processo_atual_protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
+      };
+    } else if ((op === "opcoes" || op === "referencias.buscar") && !parametros.processo) {
+      const tela = lerTela(document, location.href);
+      if (!tela.sigiloso && tela.processo?.protocolo) {
+        parametrosComTela = { ...parametros, processo_atual_protocolo: tela.processo.protocolo };
+      }
+    }
     const r = await executarOperacao(sei, op, parametrosComTela, sinal);
     // A tela acompanha a escrita (e `sei.abrir` in-place), mas DEPOIS de responder:
     // o painel não espera o recarregamento da árvore para confirmar.

@@ -43,7 +43,7 @@ const STOPWORDS_FALLBACK = new Set([
 ]);
 
 function separarUnidade(texto: string): { sigla?: string; descricao?: string } {
-  const m = /^([^\s-][^-]*?)\s+-\s+(.+)$/.exec(texto.trim());
+  const m = /^(.+?)\s+-\s+(.+)$/.exec(texto.trim());
   if (!m) return {};
   return { sigla: m[1].trim(), descricao: m[2].trim() };
 }
@@ -192,7 +192,8 @@ export async function buscarReferencias(
     let ref = o.processo?.trim() ?? "";
     if (!ref) {
       const caixa = await listarCaixa(sei, { limite: 20, sinal: o.sinal });
-      ref = caixa.processos.find((p) => !p.sigiloso && p.protocolo)?.protocolo ?? "";
+      // Nunca abre processo não lido (`novo === true`) para não alterar seu estado na caixa.
+      ref = caixa.processos.find((p) => !p.sigiloso && !p.novo && p.protocolo)?.protocolo ?? "";
     }
     if (ref) {
       const arv = await sei.arvore(ref, { sinal: o.sinal });

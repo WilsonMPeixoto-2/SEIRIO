@@ -513,7 +513,7 @@ export const OPERACOES: Record<string, Op> = {
 
   "referencias.buscar": (sei, a, sinal) =>
     buscarReferencias(sei, a.tipo as TipoReferenciaSei, String(a.termo ?? ""), {
-      processo: txt(a.processo),
+      processo: txt(a.processo) ?? txt(a.processo_atual_protocolo),
       limite: a.limite === undefined ? undefined : Number(a.limite),
       sinal,
     }),
@@ -553,7 +553,8 @@ export const OPERACOES: Record<string, Op> = {
       },
       sinal,
     ),
-  opcoes: (sei, a, sinal) => listarOpcoes(sei, a.lista as ListaOpcoes, txt(a.processo), { filtro: txt(a.filtro), sinal }),
+  opcoes: (sei, a, sinal) =>
+    listarOpcoes(sei, a.lista as ListaOpcoes, txt(a.processo) ?? txt(a.processo_atual_protocolo), { filtro: txt(a.filtro), sinal }),
 
   "sei.abrir": async (sei, a, sinal) => {
     const docRef = txt(a.documento)?.trim() ?? "";
@@ -724,6 +725,40 @@ function mesmoProtocolo(a?: string, b?: string): boolean {
   return Boolean(da && db && da === db);
 }
 
+/**
+ * Valida URL de abertura em nova aba (defesa em profundidade contra esquemas
+ * perigosos ou redirecionamento para fora do host do SEI conectado).
+ */
+export function validarUrlAberturaSei(url: string, hostEsperado?: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "URL de abertura do SEI inv\u00E1lida.");
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "Esquema de URL n\u00E3o permitido para abertura no SEI.");
+  }
+  if (hostEsperado && u.host.toLowerCase() !== hostEsperado.trim().toLowerCase()) {
+    throw new ErroSei("SEI_RESPOSTA_INESPERADA", "A URL de abertura n\u00E3o pertence ao host do SEI conectado.");
+  }
+  return u.href;
+}
+
+function confirmaMesmoProcesso(
+  processoAtual: ProcessoAbertoNaTela,
+  alvo: { idProcedimento?: string; protocolo?: string },
+): boolean {
+  if (!processoAtual.idProcedimento && !processoAtual.protocolo) return false;
+  if (processoAtual.idProcedimento && alvo.idProcedimento && processoAtual.idProcedimento === alvo.idProcedimento) {
+    return true;
+  }
+  if (processoAtual.protocolo && alvo.protocolo && mesmoProtocolo(processoAtual.protocolo, alvo.protocolo)) {
+    return true;
+  }
+  return false;
+}
+
 export function alvoParaMostrar(
   op: string,
   args: Record<string, unknown>,
@@ -747,9 +782,11 @@ export function alvoParaMostrar(
     const id = r.dados?.idDocumento;
     if (!id) return null;
     if (processoAtual) {
-      if (!processoAtual.idProcedimento && !processoAtual.protocolo) return null;
-      const alvoProc = txt(args.processo) ?? r.alvo ?? r.dados?.protocolo;
-      if (processoAtual.protocolo && alvoProc && !mesmoProtocolo(processoAtual.protocolo, alvoProc)) return null;
+      const ok = confirmaMesmoProcesso(processoAtual, {
+        idProcedimento: r.dados?.idProcedimento,
+        protocolo: txt(args.processo) ?? r.alvo ?? r.dados?.protocolo,
+      });
+      if (!ok) return null;
     }
     return { id, recarregarArvore: true };
   }
@@ -757,9 +794,11 @@ export function alvoParaMostrar(
     const numero = txt(args.numero);
     if (!numero) return null;
     if (processoAtual) {
-      if (!processoAtual.idProcedimento && !processoAtual.protocolo) return null;
-      const alvoProc = r.dados?.protocolo;
-      if (processoAtual.protocolo && alvoProc && !mesmoProtocolo(processoAtual.protocolo, alvoProc)) return null;
+      const ok = confirmaMesmoProcesso(processoAtual, {
+        idProcedimento: r.dados?.idProcedimento,
+        protocolo: r.dados?.protocolo,
+      });
+      if (!ok) return null;
     }
     // A árvore não muda ao editar conteúdo: recarregá-la fecharia as pastas que
     // o usuário abriu, de graça.

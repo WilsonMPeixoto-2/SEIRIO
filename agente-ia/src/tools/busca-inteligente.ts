@@ -17,7 +17,6 @@
 
 import { areaChrome, type Area } from "@comum/armazenamento/area";
 import { lerOpcaoLegada } from "@comum/opcoes/legadas";
-import { normalizarTexto } from "@comum/texto";
 import { escoposDoContexto } from "@favoritos/modelo/escopo";
 import type { ContextoAba } from "@favoritos/modelo/tipos";
 import { RepositorioFavoritos } from "@favoritos/repositorio";
@@ -310,6 +309,12 @@ export function pontuarRegistro(
     tipo_processo?: string;
     observacao?: string;
     apenas_na_caixa?: boolean;
+    pesquisaEnviada?: {
+      unidade?: boolean;
+      interessado?: boolean;
+      assunto?: boolean;
+      ano?: boolean;
+    };
   } = {},
 ): ResultadoPontuacao | null {
   if (filtros.apenas_na_caixa && !reg.naCaixa) return null;
@@ -320,72 +325,78 @@ export function pontuarRegistro(
   let pontuacao = 0;
 
   if (filtros.marcador) {
-    const f = normalizarTexto(filtros.marcador);
-    if (!reg.marcadores.some((m) => normalizarTexto(m).includes(f))) return null;
+    const f = normalizarBusca(filtros.marcador);
+    if (!reg.marcadores.some((m) => normalizarBusca(m).includes(f))) return null;
     pontuacao += 20;
     motivos.push(`marcador "${filtros.marcador}"`);
   }
   if (filtros.anotacao) {
-    const f = normalizarTexto(filtros.anotacao);
-    if (!normalizarTexto(reg.anotacao ?? "").includes(f)) return null;
+    const f = normalizarBusca(filtros.anotacao);
+    if (!normalizarBusca(reg.anotacao ?? "").includes(f)) return null;
     pontuacao += 15;
     motivos.push(`anota\u00E7\u00E3o "${filtros.anotacao}"`);
   }
   if (filtros.atribuido_a) {
     if (filtros.atribuido_a === "-") {
       if (reg.atribuido) return null;
-    } else if (!normalizarTexto(reg.atribuido ?? "").includes(normalizarTexto(filtros.atribuido_a))) {
+    } else if (!normalizarBusca(reg.atribuido ?? "").includes(normalizarBusca(filtros.atribuido_a))) {
       return null;
     }
     pontuacao += 12;
   }
   if (filtros.tipo_processo) {
-    const f = normalizarTexto(filtros.tipo_processo);
-    if (!normalizarTexto(reg.tipo ?? "").includes(f)) return null;
+    const f = normalizarBusca(filtros.tipo_processo);
+    if (!normalizarBusca(reg.tipo ?? "").includes(f)) return null;
     pontuacao += 15;
     motivos.push(`tipo "${filtros.tipo_processo}"`);
   }
   if (filtros.observacao) {
-    const f = normalizarTexto(filtros.observacao);
-    if (!normalizarTexto(reg.observacao ?? "").includes(f) && !textos.completo.includes(f)) return null;
+    const f = normalizarBusca(filtros.observacao);
+    if (!normalizarBusca(reg.observacao ?? "").includes(f) && !textos.completo.includes(f)) return null;
     pontuacao += 12;
   }
   if (filtros.unidade) {
-    const f = normalizarTexto(filtros.unidade);
+    const f = normalizarBusca(filtros.unidade);
     const padroesUn = expandirPadroesMunicipais(filtros.unidade);
-    const termosUn = [f, ...padroesUn.flatMap((p) => p.termos.map((t) => normalizarTexto(t)))];
-    const okUn = termosUn.some((t) => t && textos.completo.includes(t));
-    if (!okUn && !reg.fontes.has("pesquisa_sei")) return null;
+    const termosUn = [f, ...padroesUn.flatMap((p) => p.termos.map((t) => normalizarBusca(t)))];
+    const okUn =
+      termosUn.some((t) => t && textos.completo.includes(t)) ||
+      padroesUn.some((p) => Boolean(p.padraoCodigo?.test(textos.completo)));
+    const bypassUn = reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.unidade === true;
+    if (!okUn && !bypassUn) return null;
     if (okUn) {
       pontuacao += 18;
       motivos.push(`unidade "${filtros.unidade}"`);
     }
   }
   if (filtros.interessado) {
-    const f = normalizarTexto(filtros.interessado);
+    const f = normalizarBusca(filtros.interessado);
     const casouInt =
-      reg.interessados.some((x) => normalizarTexto(x).includes(f)) ||
+      reg.interessados.some((x) => normalizarBusca(x).includes(f)) ||
       textos.completo.includes(f) ||
       (f.length >= 5 && Boolean(casaTokenEmTexto(f, textos.forte, textos.palavrasForte)));
-    if (!casouInt && !reg.fontes.has("pesquisa_sei")) return null;
+    const bypassInt = reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.interessado === true;
+    if (!casouInt && !bypassInt) return null;
     if (casouInt) {
       pontuacao += 22;
       motivos.push(`interessado "${filtros.interessado}"`);
     }
   }
   if (filtros.assunto) {
-    const f = normalizarTexto(filtros.assunto);
-    if (!reg.assuntos.some((x) => normalizarTexto(x).includes(f)) && !textos.completo.includes(f) && !reg.fontes.has("pesquisa_sei")) {
+    const f = normalizarBusca(filtros.assunto);
+    const bypassAss = reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.assunto === true;
+    if (!reg.assuntos.some((x) => normalizarBusca(x).includes(f)) && !textos.completo.includes(f) && !bypassAss) {
       return null;
     }
     pontuacao += 14;
   }
 
   for (const ano of consulta.anos) {
+    const bypassAno = reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.ano === true;
     if (bateAno(reg, ano)) {
       pontuacao += 16;
       motivos.push(`ano ${ano}`);
-    } else if (!reg.fontes.has("pesquisa_sei")) {
+    } else if (!bypassAno) {
       return null;
     }
   }
@@ -396,14 +407,16 @@ export function pontuarRegistro(
     motivos.push(`frase "${frase}"`);
   }
 
-  // Avalia grupos de padrões municipais (4ª CRE, R.A 31) e apelidos personalizados
+  // Avalia grupos de padrões municipais (R.A primeiro para propagar satisfação à CRE pai) e apelidos personalizados
   const apelidosPorChave = new Map<string, RegraApelidoBusca>();
   for (const ap of consulta.apelidosAtivos) {
     apelidosPorChave.set(normalizarBusca(ap.apelido).replace(/\./g, ""), ap);
   }
 
   const apelidosJaAvaliados = new Set<RegraApelidoBusca>();
-  for (const p of consulta.padroesMunicipais) {
+  const cresSatisfeitasPorRa = new Set<string>();
+  const padroesOrdenados = [...consulta.padroesMunicipais].sort((x, y) => (y.creAssociada ? 1 : 0) - (x.creAssociada ? 1 : 0));
+  for (const p of padroesOrdenados) {
     const chave = normalizarBusca(p.origem).replace(/\./g, "");
     const regraUsuario = apelidosPorChave.get(chave);
     if (regraUsuario) apelidosJaAvaliados.add(regraUsuario);
@@ -417,26 +430,31 @@ export function pontuarRegistro(
       pontuacao += 20;
       motivos.push(`padr\u00E3o ${p.origem} \u2192 ${matchCodigo}`);
       if (!matchLiteral || matchLiteral.includes(".")) aproximada = true;
+      if (p.creAssociada) cresSatisfeitasPorRa.add(p.creAssociada);
     } else if (matchUsuario) {
       pontuacao += 20;
       motivos.push(`apelido "${regraUsuario!.apelido}" \u2192 "${matchUsuario}"`);
       aproximada = true;
+      if (p.creAssociada) cresSatisfeitasPorRa.add(p.creAssociada);
     } else if (matchLiteral) {
       pontuacao += 18;
       motivos.push(`${p.origem} (${matchLiteral})`);
-    } else if (termosTodos.length && !reg.fontes.has("pesquisa_sei")) {
+      if (p.creAssociada) cresSatisfeitasPorRa.add(p.creAssociada);
+    } else if (cresSatisfeitasPorRa.has(p.origem)) {
+      pontuacao += 8;
+    } else if (termosTodos.length && !(reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.unidade === true)) {
       return null;
     }
   }
 
   for (const ap of consulta.apelidosAtivos) {
     if (apelidosJaAvaliados.has(ap)) continue;
-    const encontrado = ap.termos.find((t) => textos.completo.includes(normalizarTexto(t)));
+    const encontrado = ap.termos.find((t) => textos.completo.includes(normalizarBusca(t)));
     if (encontrado) {
       pontuacao += 20;
       motivos.push(`apelido "${ap.apelido}" \u2192 "${encontrado}"`);
       aproximada = true;
-    } else if (!textos.completo.includes(normalizarTexto(ap.apelido)) && !reg.fontes.has("pesquisa_sei")) {
+    } else if (!textos.completo.includes(normalizarBusca(ap.apelido)) && !reg.fontes.has("pesquisa_sei")) {
       return null;
     }
   }
@@ -486,12 +504,22 @@ export function filtrarProcessosDaCaixaMultiTermo(
   indicePorProtocolo?: Map<string, EntradaIndiceProcesso>,
   apelidos?: RegraApelidoBusca[],
 ): Array<Record<string, unknown>> {
-  const consulta = analisarConsulta(op.filtro ?? "", { apelidos });
+  const filtroBruto = (op.filtro ?? "").trim();
+  const consulta = analisarConsulta(filtroBruto, { apelidos });
+  const filtroSomenteStopwords =
+    Boolean(filtroBruto) &&
+    !consulta.tokens.length &&
+    !consulta.frases.length &&
+    !consulta.anos.length &&
+    !consulta.padroesMunicipais.length &&
+    !consulta.apelidosAtivos.length;
+  const filtroNorm = normalizarBusca(filtroBruto);
+
   return processos.filter((p) => {
     if (p.sigiloso === true) {
       if (op.marcador || op.anotacao) return false;
-      if (!op.filtro) return true;
-      return normalizarTexto(String(p.protocolo ?? "")).includes(normalizarTexto(op.filtro));
+      if (!filtroBruto) return true;
+      return normalizarBusca(String(p.protocolo ?? "")).includes(filtroNorm);
     }
     const prot = String(p.protocolo ?? "");
     const idx = indicePorProtocolo?.get(prot);
@@ -512,8 +540,20 @@ export function filtrarProcessosDaCaixaMultiTermo(
       naCaixa: true,
       fontes: new Set(["caixa"]),
     };
+    if (filtroSomenteStopwords) {
+      if (op.marcador && !reg.marcadores.some((m) => normalizarBusca(m).includes(normalizarBusca(op.marcador!)))) return false;
+      if (op.anotacao && !normalizarBusca(reg.anotacao ?? "").includes(normalizarBusca(op.anotacao!))) return false;
+      return textoCombinadoDoRegistro(reg).completo.includes(filtroNorm);
+    }
     return pontuarRegistro(reg, consulta, { marcador: op.marcador, anotacao: op.anotacao }) !== null;
   });
+}
+
+function ehErroFatalBusca(e: unknown, sinal: AbortSignal): boolean {
+  if (sinal.aborted) return true;
+  if (e instanceof Error && e.name === "AbortError") return true;
+  const codigo = (e as { codigo?: string } | null)?.codigo;
+  return codigo === "SEI_CONTEXTO_MUDOU" || codigo === "SEI_SESSAO_EXPIRADA" || codigo === "CANCELADO";
 }
 
 function criarOuMesclar(
@@ -615,7 +655,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
         cache = { quando: Date.now(), dados };
         if (ctx.estado) ctx.estado.cacheCaixa = cache;
         if (escopoHash && ctx.indice) {
-          void ctx.indice.registrar(escopoHash, alimentarIndiceDaCaixa(dados.processos), "caixa");
+          await ctx.indice.registrar(escopoHash, alimentarIndiceDaCaixa(dados.processos), "caixa");
         }
       }
       caixaCompleta = cache.dados.completa !== false && cache.dados.total === cache.dados.processos.length;
@@ -696,6 +736,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
                 if (f.removidoEm !== undefined) continue;
                 if (f.sigiloso || f.sigiloAConfirmar) {
                   sigilososConhecidos.add(f.protocolo);
+                  if (escopoHash && ctx.indice) await ctx.indice.removerProtocolo(escopoHash, f.protocolo);
                   continue;
                 }
                 lidosFav++;
@@ -724,6 +765,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
               for (const v of visitas) {
                 if (v.nivel === "sigiloso") {
                   sigilososConhecidos.add(v.protocolo);
+                  if (escopoHash && ctx.indice) await ctx.indice.removerProtocolo(escopoHash, v.protocolo);
                   continue;
                 }
                 lidosHist++;
@@ -748,6 +790,9 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
     const entidadesResolvidas: Record<string, { id: string; texto: string }> = {};
     const entidadesAmbiguas: Array<{ campo: string; termo: string; opcoes: string[] }> = [];
     const comTrecho = a.com_trecho === true && (await ctx.consentirRestrito("Trechos de documentos nos resultados da pesquisa"));
+    let houveFalhaPesquisa = false;
+    let sucessosPesquisa = 0;
+    const pesquisaEnviada: { unidade?: boolean; interessado?: boolean; assunto?: boolean; ano?: boolean } = {};
 
     if ((escopoModo === "hibrido" || escopoModo === "orgao") && a.apenas_na_caixa !== true) {
       let lookups = 0;
@@ -767,12 +812,12 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
           });
           const itens = r?.itens ?? [];
           if (!itens.length) return null;
-          const alvo = normalizarTexto(t);
+          const alvo = normalizarBusca(t);
           const exatos = itens.filter(
             (i) =>
-              normalizarTexto(i.texto) === alvo ||
-              (i.sigla && normalizarTexto(i.sigla) === alvo) ||
-              (i.complemento && normalizarTexto(i.complemento) === alvo),
+              normalizarBusca(i.texto) === alvo ||
+              (i.sigla && normalizarBusca(i.sigla) === alvo) ||
+              (i.complemento && normalizarBusca(i.complemento) === alvo),
           );
           if (exatos.length === 1) {
             entidadesResolvidas[campo] = { id: exatos[0].id, texto: exatos[0].texto };
@@ -784,7 +829,9 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
           }
           entidadesAmbiguas.push({ campo, termo: t, opcoes: itens.slice(0, 8).map((i) => i.texto) });
           return null;
-        } catch {
+        } catch (e) {
+          if (ehErroFatalBusca(e, ctx.sinal)) throw e;
+          houveFalhaPesquisa = true;
           return null;
         }
       };
@@ -795,7 +842,12 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
       const assinRes = await resolverEntidade("assinante", "assinantes", a.assinante ? String(a.assinante) : undefined);
       const ugRes = await resolverEntidade("usuario_gerador", "usuarios_geradores", a.usuario_gerador ? String(a.usuario_gerador) : undefined);
 
+      pesquisaEnviada.unidade = Boolean(unRes);
+      pesquisaEnviada.interessado = Boolean(intRes);
+      pesquisaEnviada.assunto = Boolean(assRes);
+
       const anoUnico = consulta.anos.length === 1 ? consulta.anos[0] : undefined;
+      pesquisaEnviada.ano = Boolean(anoUnico);
       const dataInicio = a.data_inicio ? String(a.data_inicio) : anoUnico ? `01/01/${anoUnico}` : undefined;
       const dataFim = a.data_fim ? String(a.data_fim) : anoUnico ? `31/12/${anoUnico}` : undefined;
 
@@ -832,10 +884,14 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
           criteriosBase.data_inicio,
       );
 
-      const executarPesquisaSei = async (crit: Record<string, unknown>) => {
+      const executarPesquisaSei = async (
+        crit: Record<string, unknown>,
+        extraRegistro?: Partial<Omit<RegistroBusca, "protocolo" | "fontes">>,
+      ) => {
         try {
           const r = await ctx.sei<{ total: number; resultados: Array<Record<string, unknown>> }>("pesquisar", crit);
           const lista = r?.resultados ?? [];
+          sucessosPesquisa++;
           (cobertura.pesquisa_sei as Array<unknown>).push({
             criterios: crit,
             total: r?.total ?? 0,
@@ -846,26 +902,67 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
             if (!prot || sigilososConhecidos.has(prot)) continue;
             const docObj = item.documento as { numero?: string; tipo?: string } | undefined;
             criarOuMesclar(mapa, prot, "pesquisa_sei", {
-              tipo: item.tipoProcesso ? String(item.tipoProcesso) : undefined,
-              unidades: item.unidade ? [String(item.unidade)] : [],
-              data: item.data ? String(item.data) : undefined,
+              ...extraRegistro,
+              tipo: item.tipoProcesso ? String(item.tipoProcesso) : extraRegistro?.tipo,
+              unidades: item.unidade ? [String(item.unidade), ...(extraRegistro?.unidades ?? [])] : extraRegistro?.unidades,
+              data: item.data ? String(item.data) : extraRegistro?.data,
               trecho: comTrecho && item.trecho ? String(item.trecho) : undefined,
               usuarioNome: item.usuarioNome ? String(item.usuarioNome) : undefined,
               documentos: docObj?.numero ? [{ numero: docObj.numero, titulo: docObj.tipo ?? "" }] : [],
             });
           }
           return lista.length;
-        } catch {
+        } catch (e) {
+          if (ehErroFatalBusca(e, ctx.sinal)) throw e;
+          houveFalhaPesquisa = true;
+          (cobertura.pesquisa_sei as Array<unknown>).push({
+            criterios: crit,
+            total: 0,
+            recuperados: 0,
+            erro: e instanceof Error ? e.message : String(e),
+          });
           return 0;
         }
       };
 
       if (temFiltroPesquisa) {
         const achados = await executarPesquisaSei(criteriosBase);
-        // Fallback controlado (máx. 1 consulta): se 0 hits com múltiplos tokens, tenta com o termo mais específico ou apelido resolvido
-        if (achados === 0 && termosPesquisa.length > 1) {
-          const maisLongo = [...termosPesquisa].sort((x, y) => y.length - x.length)[0];
-          if (maisLongo) await executarPesquisaSei({ ...criteriosBase, texto: maisLongo });
+        // Fallback controlado (máx. 1 repetição):
+        // (a) múltiplos tokens -> termo mais longo;
+        // (b) apelido ativo -> primeiro termo expandido;
+        // (c) token único >= 5 chars sem contato_id -> busca contato por sufixo (>=4 chars) e valida distância Damerau <= 1 (ex.: "conlurb" -> "COMLURB").
+        if (achados === 0 && !houveFalhaPesquisa) {
+          if (termosPesquisa.length > 1) {
+            const maisLongo = [...termosPesquisa].sort((x, y) => y.length - x.length)[0];
+            if (maisLongo) await executarPesquisaSei({ ...criteriosBase, texto: maisLongo });
+          } else if (consulta.apelidosAtivos.length && consulta.apelidosAtivos[0]?.termos[0]) {
+            await executarPesquisaSei({ ...criteriosBase, texto: consulta.apelidosAtivos[0].termos[0] });
+          } else if (termosPesquisa.length === 1 && termosPesquisa[0].length >= 5 && !criteriosBase.contato_id && lookups < 3) {
+            const tok = termosPesquisa[0];
+            const sufixo = tok.slice(Math.min(tok.length - 4, Math.floor(tok.length / 2)));
+            lookups++;
+            try {
+              const rCt = await ctx.sei<{ itens: Array<{ id: string; texto: string }> }>("referencias.buscar", {
+                tipo: "contatos",
+                termo: sufixo,
+                limite: 10,
+              });
+              const candidato = (rCt?.itens ?? []).find((item) => {
+                const palavras = normalizarBusca(item.texto)
+                  .split(/[^a-z0-9]+/)
+                  .filter((w) => w.length >= 4);
+                return palavras.some((w) => distanciaDamerau(tok, w) <= 1);
+              });
+              if (candidato) {
+                entidadesResolvidas.interessado = { id: candidato.id, texto: candidato.texto };
+                pesquisaEnviada.interessado = true;
+                const { texto: _descartaTexto, ...semTexto } = criteriosBase;
+                await executarPesquisaSei({ ...semTexto, contato_id: candidato.id }, { interessados: [candidato.texto] });
+              }
+            } catch (e) {
+              if (ehErroFatalBusca(e, ctx.sinal)) throw e;
+            }
+          }
         }
       }
     }
@@ -883,6 +980,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
         tipo_processo: a.tipo_processo ? String(a.tipo_processo) : undefined,
         observacao: a.observacao ? String(a.observacao) : undefined,
         apenas_na_caixa: a.apenas_na_caixa === true,
+        pesquisaEnviada,
       });
       if (p) ranqueados.push({ reg, p });
     }
@@ -921,11 +1019,13 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
     });
 
     const estadoLeitura =
-      escopoModo !== "orgao" && !caixaCompleta
-        ? "parcial"
-        : resultados.length
-          ? "concluida"
-          : "sem_resultado";
+      escopoModo === "orgao" && houveFalhaPesquisa && sucessosPesquisa === 0
+        ? "indisponivel"
+        : (escopoModo !== "orgao" && !caixaCompleta) || houveFalhaPesquisa
+          ? "parcial"
+          : resultados.length
+            ? "concluida"
+            : "sem_resultado";
 
     return {
       estado_leitura: estadoLeitura,

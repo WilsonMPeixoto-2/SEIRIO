@@ -5,7 +5,9 @@
  * (Review Focus #3).
  */
 import type { Sei } from "@nucleo/sei";
-import { alvoParaMostrar, OPERACOES } from "../src/ponte/operacoes";
+import { alvoParaMostrar, OPERACOES, validarUrlAberturaSei } from "../src/ponte/operacoes";
+import { TOOLS_SEI } from "../src/tools/sei";
+import type { ContextoTool } from "../src/motor/tools";
 import { checar, lanca, secao } from "./util";
 
 export async function verificarPonteAcoes(): Promise<void> {
@@ -25,6 +27,59 @@ export async function verificarPonteAcoes(): Promise<void> {
 
     const abrirInPlace = alvoParaMostrar("sei.abrir", {}, { modo: "visualizador", idDocumento: "500", documento: "9990001", recarregarArvore: true });
     checar("sei.abrir no modo visualizador gera alvo para abrir no frame", abrirInPlace?.id === "500" && abrirInPlace.recarregarArvore === true, abrirInPlace);
+
+    // Issue #3: guarda fail-closed para documento.editar e documento.criar quando só idProcedimento está presente
+    const editadoOutro = { aplicado: true, alvo: "9990001", dados: { protocolo: "000704.000002/2026-22", idProcedimento: "2" } };
+    checar(
+      "documento.editar em outro processo retorna null",
+      alvoParaMostrar("documento.editar", { numero: "9990001" }, editadoOutro, { idProcedimento: "1", protocolo: "000704.000001/2026-11" }) === null,
+    );
+    checar(
+      "documento.editar sem dados.protocolo/idProcedimento falha fechado (null) quando ha processo aberto",
+      alvoParaMostrar("documento.editar", { numero: "9990001" }, { aplicado: true, alvo: "9990001" }, { idProcedimento: "1", protocolo: "000704.000001/2026-11" }) === null,
+    );
+    const editadoMesmo = alvoParaMostrar("documento.editar", { numero: "9990001" }, editadoOutro, { idProcedimento: "2", protocolo: "000704.000002/2026-22" });
+    checar("documento.editar no mesmo processo retorna alvo sem recarregar arvore", editadoMesmo?.numero === "9990001" && editadoMesmo.recarregarArvore === false, editadoMesmo);
+    checar(
+      "documento.criar com apenas idProcedimento aberto diferente retorna null (fail closed)",
+      alvoParaMostrar("documento.criar", { processo: "000704.000002/2026-22" }, { ...criadoB, dados: { ...criadoB.dados, idProcedimento: "2" } }, { idProcedimento: "1", protocolo: "" }) === null,
+    );
+  }
+
+  secao("validarUrlAberturaSei e sei_abrir sem abrirAba (Issue #9)");
+  {
+    const okUrl = validarUrlAberturaSei("https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_trabalhar&id_procedimento=42", "prefeitura.sei.rio");
+    checar("aceita URL https no mesmo host do SEI conectado", okUrl.includes("procedimento_trabalhar"));
+    let bloqueouJs = false;
+    try {
+      validarUrlAberturaSei("javascript:alert(1)", "prefeitura.sei.rio");
+    } catch {
+      bloqueouJs = true;
+    }
+    let bloqueouHost = false;
+    try {
+      validarUrlAberturaSei("https://evil.example/sei/controlador.php", "prefeitura.sei.rio");
+    } catch {
+      bloqueouHost = true;
+    }
+    checar("recusa esquema javascript: e host externo", bloqueouJs && bloqueouHost, { bloqueouJs, bloqueouHost });
+
+    const seiAbrirTool = TOOLS_SEI.find((t) => t.nome === "sei_abrir")!;
+    const ctxSemAbrirAba = {
+      sinal: new AbortController().signal,
+      sei: async () => ({ modo: "nova_aba", url: okUrl, protocolo: "000704.010786/2026-93" }),
+      estado: { consentimentoRestrito: null, anexos: [], consentimentoImagens: false },
+      consentirRestrito: async () => false,
+      consentirConector: async () => false,
+      consentirImagem: async () => false,
+      anonimizar: (t: string) => t,
+      nonce: "n",
+      registrarAchados: () => undefined,
+      pessoasVistas: () => undefined,
+      ui: {} as ContextoTool["ui"],
+    } as ContextoTool;
+    const resSemAba = (await seiAbrirTool.executar({ processo: "000704.010786/2026-93" }, ctxSemAbrirAba)) as { aberto: boolean; erro?: string };
+    checar("sei_abrir retorna aberto=false quando ctx.abrirAba esta ausente", resSemAba.aberto === false && Boolean(resSemAba.erro), resSemAba);
   }
 
   secao("OPERACOES['sei.abrir']: visualizador, nova_aba assinada e bloqueio de sigiloso (Review Focus #2)");

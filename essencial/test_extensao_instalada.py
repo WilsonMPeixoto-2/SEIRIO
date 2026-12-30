@@ -885,12 +885,22 @@ class InstalledExtension(unittest.TestCase):
         expect(page.get_by_text('Processos atribuídos e documento 9900123 aberto em nova aba.', exact=True)).to_be_visible()
 
         # 3. Verifica privacidade, reidratação local, chrome.tabs.create e índice local sem sigilosos/sync
-        tool_msgs = '\n'.join(str(m.get('content', '')) for m in mensagens_enviadas[1] if m.get('role') == 'tool')
-        self.assertIn('000704.010739/2025-40', tool_msgs)
-        self.assertIn('000704.010773/2026-14', tool_msgs)
-        self.assertNotIn('000704.099999/2026-99', tool_msgs)
-        self.assertNotIn('Wilson Mendes Peixoto', tool_msgs)
-        self.assertIn('wilson.peixoto', tool_msgs)
+        por_tool = {
+            m.get('tool_call_id'): str(m.get('content', ''))
+            for m in mensagens_enviadas[1]
+            if m.get('role') == 'tool'
+        }
+        busca_payload = json.loads(por_tool['c1'])
+        prots_busca = [r.get('protocolo') for r in busca_payload.get('resultados', [])]
+        self.assertIn('000704.010739/2025-40', prots_busca)
+        self.assertIn('000704.010773/2026-14', prots_busca)
+        self.assertNotIn('000704.099999/2026-99', prots_busca)
+        opcoes_payload = por_tool['c2']
+        self.assertNotIn('Wilson Mendes Peixoto', opcoes_payload)
+        self.assertIn('wilson.peixoto', opcoes_payload)
+        abrir_payload = json.loads(por_tool['c3'])
+        self.assertTrue(abrir_payload.get('aberto'))
+        self.assertEqual(abrir_payload.get('modo'), 'nova_aba')
         gravacoes = page.evaluate('window.gravacoes1515')
         self.assertEqual(len(gravacoes), 2)
         self.assertEqual(gravacoes[0]['usuario'], 'wilson.peixoto - Wilson Mendes Peixoto')

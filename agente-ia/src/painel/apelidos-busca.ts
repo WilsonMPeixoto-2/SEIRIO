@@ -24,6 +24,8 @@ export interface ExpansaoMunicipal {
   origem: string;
   termos: string[];
   padraoCodigo?: RegExp;
+  /** Quando uma R.A é informada junto a uma CRE na consulta, associa a origem da CRE pai. */
+  creAssociada?: string;
 }
 
 export interface ResultadoAnaliseApelidos {
@@ -48,12 +50,15 @@ export function expandirPadroesMunicipais(consulta: string): ExpansaoMunicipal[]
   if (!norm) return saida;
 
   let numeroCre: string | null = null;
+  let origemCre: string | undefined;
   for (const m of norm.matchAll(/\b(\d{1,2})\s*a?\s*cre\b/g)) {
     const n = String(Number(m[1]));
     numeroCre = n.padStart(2, "0");
+    origemCre = `${n}\u00AA CRE`;
     saida.push({
-      origem: `${n}\u00AA CRE`,
+      origem: origemCre,
       termos: [`e/${n}a.cre`, `${n}a cre`, `${n}a.cre`, `e/cre(${numeroCre}.`],
+      padraoCodigo: new RegExp(`\\b${numeroCre}\\.\\d{2}\\.\\d{3}\\b`),
     });
   }
 
@@ -70,6 +75,7 @@ export function expandirPadroesMunicipais(consulta: string): ExpansaoMunicipal[]
       origem: `R.A ${raSemZero}`,
       termos: [`ra ${raSemZero}`, `r.a ${raSemZero}`, `${raSemZero}a ra`, ...(numeroCre ? [`${numeroCre}.${ra}.`] : [])],
       padraoCodigo: new RegExp(`\\b${prefixoCre}\\.${ra}\\.\\d{3}\\b`),
+      ...(origemCre ? { creAssociada: origemCre } : {}),
     });
   }
 

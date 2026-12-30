@@ -3,8 +3,10 @@
  * descoberta de entidades (`buscarReferencias`) e `listarOpcoes` sem processo obrigatório.
  */
 import { Sei } from "../src/sei";
+import { editarSecoes } from "../src/dominio/editor";
 import { listarOpcoes } from "../src/dominio/opcoes";
 import { buscarReferencias } from "../src/dominio/referencias";
+import type { DocumentoLocalizado } from "../src/dominio/documento";
 import type { Pagina } from "../src/sessao/http";
 import { checar, fixture, lanca, paginaSintetica, secao } from "./util";
 
@@ -86,6 +88,9 @@ export async function verificarReferenciasOpcoes(): Promise<void> {
     const sei = criarSeiMock((url, corpo) => {
       if (url.includes("acao=protocolo_pesquisar")) return formPesquisa.html;
       if (url.includes("acao_ajax=unidade_auto_completar_todas")) {
+        if (corpo.includes("palavras_pesquisa=SME-AJ")) {
+          return `<itens><item id="110000099" descricao="SME-AJ - Assessoria Jurídica"></item></itens>`;
+        }
         if (corpo.includes("palavras_pesquisa=4a.CRE") || corpo.includes("palavras_pesquisa=4a.cre") || corpo.includes("palavras_pesquisa=4+cre") || corpo.includes("palavras_pesquisa=4%20cre") || corpo.includes("palavras_pesquisa=administracao")) {
           return `<itens><item id="110000001" descricao="E/4a.CRE/GAD - Gerência de Administração"></item></itens>`;
         }
@@ -115,6 +120,9 @@ export async function verificarReferenciasOpcoes(): Promise<void> {
     const un = await buscarReferencias(sei, "unidades", "4a.CRE");
     const postUn = chamadas.find((c) => c.url.includes("unidade_auto_completar_todas"));
     checar("unidades envia id_orgao e extrai sigla e descricao", un.itens[0]?.sigla === "E/4a.CRE/GAD" && un.itens[0]?.descricao === "Gerência de Administração" && Boolean(postUn?.corpo.includes("id_orgao=")), { un, corpo: postUn?.corpo });
+
+    const unHifen = await buscarReferencias(sei, "unidades", "SME-AJ");
+    checar("separarUnidade preserva sigla com hifen (SME-AJ)", unHifen.itens[0]?.sigla === "SME-AJ" && unHifen.itens[0]?.descricao === "Assessoria Jurídica", unHifen.itens[0]);
 
     const ct = await buscarReferencias(sei, "contatos", "COMLURB");
     const postCt = chamadas.find((c) => c.url.includes("contato_auto_completar_pesquisa"));
@@ -148,12 +156,14 @@ export async function verificarReferenciasOpcoes(): Promise<void> {
         return `<html><body>
           <table id="tblProcessosRecebidos">
             <tr id="P1"><td><input type="checkbox" value="1" title="000704.000001/2026-00" /></td><td></td><td><a class="processoVisualizado processoSigiloso" href="controlador.php?acao=procedimento_trabalhar&id_procedimento=1&infra_hash=${H}">000704.000001/2026-00</a></td><td></td></tr>
+            <tr id="P3"><td><input type="checkbox" value="3" title="000704.000003/2026-22" /></td><td></td><td><a class="processoNaoVisualizado" href="controlador.php?acao=procedimento_trabalhar&id_procedimento=3&infra_hash=${H}">000704.000003/2026-22</a></td><td></td></tr>
             <tr id="P2"><td><input type="checkbox" value="2" title="000704.000002/2026-11" /></td><td></td><td><a class="processoVisualizado" href="controlador.php?acao=procedimento_trabalhar&id_procedimento=2&infra_hash=${H}">000704.000002/2026-11</a></td><td></td></tr>
           </table>
         </body></html>`;
       }
       if (url.includes("protocolo_pesquisa_rapida")) {
         if (corpo.includes("000001")) throw new Error("Nao deveria localizar processo sigiloso!");
+        if (corpo.includes("000003")) throw new Error("Nao deveria abrir processo nao lido!");
         return {
           url: `https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_trabalhar&id_procedimento=2&infra_hash=${H}`,
           html: `<html><body><iframe id="ifrArvore" src="controlador.php?acao=procedimento_visualizar&id_procedimento=2&infra_hash=${H}"></iframe></body></html>`,
@@ -182,5 +192,60 @@ export async function verificarReferenciasOpcoes(): Promise<void> {
     const marcadores = await listarOpcoes(sei, "marcadores");
     checar("usuarios sem refProcesso ignora sigiloso e lista da caixa", usuarios.length === 1 && usuarios[0]?.nome.includes("wilson.peixoto"), usuarios);
     checar("marcadores sem refProcesso lista da caixa", marcadores.length === 1 && marcadores[0]?.nome === "PDDE Pendente", marcadores);
+  }
+
+  secao("unidades_envio com apenas processos nao lidos na caixa cai para pesquisa_geral sem abrir arvore");
+  {
+    const chamadas: Chamada[] = [];
+    const sei = criarSeiMock((url) => {
+      if (url.includes("acao=procedimento_controlar")) {
+        return `<html><body><table id="tblProcessosRecebidos">
+          <tr id="P3"><td><input type="checkbox" value="3" title="000704.000003/2026-22" /></td><td></td><td><a class="processoNaoVisualizado" href="controlador.php?acao=procedimento_trabalhar&id_procedimento=3&infra_hash=${H}">000704.000003/2026-22</a></td><td></td></tr>
+        </table></body></html>`;
+      }
+      if (url.includes("protocolo_pesquisa_rapida")) throw new Error("Nao deveria abrir processo nao lido para unidades_envio!");
+      if (url.includes("acao=protocolo_pesquisar")) return formPesquisa.html;
+      if (url.includes("acao_ajax=unidade_auto_completar_todas")) {
+        return `<itens><item id="110000001" descricao="E/4a.CRE/GAD - Gerência de Administração"></item></itens>`;
+      }
+      throw new Error(`URL inesperada: ${url}`);
+    }, chamadas);
+    const ue = await buscarReferencias(sei, "unidades_envio", "4a.CRE");
+    checar("unidades_envio nao toca em processo nao lido e usa pesquisa_geral", ue.origem === "pesquisa_geral" && ue.itens[0]?.sigla === "E/4a.CRE/GAD", ue);
+  }
+
+  secao("editarSecoes devolve dados.protocolo e dados.idProcedimento para guarda de processo");
+  {
+    const edFixture = fixture("sei41/editor.html");
+    let corpoAtual = edFixture.html;
+    const sei = criarSeiMock((url, _corpo, metodo) => {
+      if (url.includes("acao=editor_salvar") && metodo === "POST") {
+        corpoAtual = corpoAtual.replace(
+          /<textarea name="txaEditor_779" style="display:none;">[\s\S]*?<\/textarea>/,
+          `<textarea name="txaEditor_779" style="display:none;">&lt;p&gt;Texto atualizado&lt;/p&gt;</textarea>`,
+        );
+        return { url, html: "<html><body>OK</body></html>" };
+      }
+      if (url.includes("acao=editor_montar")) {
+        return { url, html: corpoAtual };
+      }
+      throw new Error(`URL inesperada no editor: ${url}`);
+    }, []);
+    const d = {
+      arvore: { idProcedimento: "9901", protocolo: "000704.010786/2026-93", tipo: "SDP", nivel: "publico", documentos: [], acoes: [] },
+      documento: {
+        id: "550",
+        numero: "9900123",
+        titulo: "Despacho",
+        nivel: "publico",
+        externo: false,
+        assinado: false,
+        cancelado: false,
+        link: `controlador.php?acao=documento_visualizar&id_documento=550&infra_hash=${H}`,
+        acoes: [`controlador.php?acao=editor_montar&id_documento=550&infra_hash=${H}`],
+      },
+    } as unknown as DocumentoLocalizado;
+    const res = await editarSecoes(sei, d, (s) => (s.principal ? "<p>Texto atualizado</p>" : null), { aplicar: true });
+    checar("editarSecoes retorna dados.protocolo e dados.idProcedimento", res.aplicado === true && res.dados?.protocolo === "000704.010786/2026-93" && res.dados?.idProcedimento === "9901", res.dados);
   }
 }

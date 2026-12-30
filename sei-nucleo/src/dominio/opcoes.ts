@@ -45,8 +45,14 @@ async function resolverProcessoDeReferencia(sei: Sei, refProcesso?: string, sina
   const informado = refProcesso?.trim() ?? "";
   if (informado) return informado;
   const caixa = await listarCaixa(sei, { limite: 20, sinal });
-  const aberto = caixa.processos.find((p) => !p.sigiloso && p.protocolo);
-  if (aberto) return aberto.protocolo;
+  const lido = caixa.processos.find((p) => !p.sigiloso && !p.novo && p.protocolo);
+  if (lido) return lido.protocolo;
+  if (caixa.processos.some((p) => !p.sigiloso && p.novo && p.protocolo)) {
+    throw new ErroSei(
+      "SEI_ACAO_INDISPONIVEL",
+      "Os processos vis\u00EDveis na caixa est\u00E3o como n\u00E3o lidos; informe ou abra um processo j\u00E1 visualizado para ler estas op\u00E7\u00F5es sem alterar o status de leitura.",
+    );
+  }
   throw new ErroSei("SEI_ACAO_INDISPONIVEL", "N\u00E3o h\u00E1 nenhum processo n\u00E3o sigiloso aberto na unidade para ler estas op\u00E7\u00F5es. Abra ou informe um processo.");
 }
 

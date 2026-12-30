@@ -226,13 +226,16 @@ export async function verificarJornadasPraticas(): Promise<void> {
     const marcados: string[] = [];
     const atribuidos: Array<{ processo: string; usuario: string }> = [];
     let toolOpcoesParaModelo = "";
+    let buscaJ6Saida = "";
 
     const j56 = rodarJornada(
       [
         { chamadas: [{ nome: "processos_buscar_inteligente", args: { consulta: "pdde 4ª cre R.A 31", apenas_na_caixa: true } }, { nome: "sei_opcoes", args: { lista: "marcadores" } }, { nome: "sei_opcoes", args: { lista: "usuarios" } }] },
         {
           verificarMensagens: (ms) => {
-            toolOpcoesParaModelo = ms.filter((m) => m.role === "tool").map((m) => String(m.content)).join("\n");
+            const tools = ms.filter((m) => m.role === "tool");
+            buscaJ6Saida = String(tools[0]?.content ?? "");
+            toolOpcoesParaModelo = tools.map((m) => String(m.content)).join("\n");
           },
           chamadas: [
             { nome: "processo_marcador", args: { processos: ["000704.010739/2025-40", "000704.010773/2026-14"], marcador: "PDDE 4a CRE" } },
@@ -259,6 +262,7 @@ export async function verificarJornadasPraticas(): Promise<void> {
       { indice, apelidos },
     );
     await j56.motor.enviar("coloque o marcador PDDE 4a CRE e atribua para wilson os processos de pdde da 4ª cre da R.A 31");
+    checar("J6 busca inteligente devolve ambos os processos da 4a CRE / R.A 31 no payload da propria tool", buscaJ6Saida.includes("000704.010739/2025-40") && buscaJ6Saida.includes("000704.010773/2026-14") && !buscaJ6Saida.includes("000704.099999/2026-99"), buscaJ6Saida.slice(0, 320));
     checar("J5 aplica marcador em lote sob aprovacao sem processo aberto na tela", marcados.length === 2, marcados);
     checar("J6 mascara nome completo para o modelo mantendo login e reidrata localmente ao gravar no SEI", !toolOpcoesParaModelo.includes("Wilson Mendes Peixoto") && toolOpcoesParaModelo.includes("wilson.peixoto") && atribuidos.length === 2 && atribuidos[0]?.usuario === "wilson.peixoto - Wilson Mendes Peixoto", { atribuidos, trecho: toolOpcoesParaModelo.slice(0, 260) });
   }

@@ -207,8 +207,17 @@ export const TOOLS_SEI: DefTool[] = [
     rotulo: (a) => `Abrir ${a.documento ? `documento ${a.documento}` : `processo ${a.processo}`}`,
     executar: async (a, ctx) => {
       const r = await ctx.sei<{ modo: "visualizador" | "nova_aba"; url?: string; protocolo: string; documento?: string }>("sei.abrir", a);
-      if (r.modo === "nova_aba" && r.url) {
-        if (ctx.abrirAba) await ctx.abrirAba(r.url);
+      if (r.modo === "nova_aba") {
+        if (!r.url || !ctx.abrirAba) {
+          return {
+            aberto: false,
+            modo: "nova_aba",
+            protocolo: r.protocolo,
+            ...(r.documento ? { documento: r.documento } : {}),
+            erro: "N\u00E3o foi poss\u00EDvel abrir nova aba neste contexto.",
+          };
+        }
+        await ctx.abrirAba(r.url);
         return { aberto: true, modo: "nova_aba", protocolo: r.protocolo, ...(r.documento ? { documento: r.documento } : {}) };
       }
       return { aberto: true, modo: "visualizador", protocolo: r.protocolo, ...(r.documento ? { documento: r.documento } : {}) };
@@ -378,7 +387,7 @@ export const TOOLS_SEI: DefTool[] = [
         cache = { quando: Date.now(), dados: await ctx.sei("caixa.listar", {}) };
         if (ctx.estado) ctx.estado.cacheCaixa = cache;
         if (escopoHash && ctx.indice) {
-          void ctx.indice.registrar(escopoHash, alimentarIndiceDaCaixa(cache.dados.processos), "caixa");
+          await ctx.indice.registrar(escopoHash, alimentarIndiceDaCaixa(cache.dados.processos), "caixa");
         }
       }
       const norm = (x: unknown) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036F]/g, "").toLowerCase();
@@ -464,6 +473,7 @@ export const TOOLS_SEI: DefTool[] = [
         especificacao?: string;
         interessados: string[];
         assuntos?: string[];
+        observacoes?: string;
         observacao?: string;
         nivel?: string;
         marcadores?: Array<{ nome?: string } | string>;
@@ -471,7 +481,7 @@ export const TOOLS_SEI: DefTool[] = [
       if (ctx.indice && ctx.escopoAtual) {
         const eh = await ctx.escopoAtual(ctx.sinal).catch(() => null);
         if (eh) {
-          void ctx.indice.registrar(
+          await ctx.indice.registrar(
             eh,
             [
               {
@@ -480,7 +490,7 @@ export const TOOLS_SEI: DefTool[] = [
                 especificacao: p.especificacao,
                 interessados: p.interessados,
                 assuntos: p.assuntos,
-                observacao: p.observacao,
+                observacao: p.observacoes ?? p.observacao,
                 nivel: p.nivel,
                 marcadores: (p.marcadores ?? []).map((m) => (typeof m === "string" ? m : String(m?.nome ?? ""))).filter(Boolean),
               },
@@ -536,7 +546,7 @@ export const TOOLS_SEI: DefTool[] = [
       if (ctx.indice && ctx.escopoAtual) {
         const eh = await ctx.escopoAtual(ctx.sinal).catch(() => null);
         if (eh) {
-          void ctx.indice.registrar(
+          await ctx.indice.registrar(
             eh,
             [
               {

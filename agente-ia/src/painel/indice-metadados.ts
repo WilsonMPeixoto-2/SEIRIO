@@ -140,7 +140,19 @@ function podarLru(mapa: Record<string, EntradaIndiceProcesso>): Record<string, E
 }
 
 export class RepositorioIndiceMetadados {
+  private fila: Promise<void> = Promise.resolve();
+
   constructor(private readonly area: Area = areaChrome(chrome.storage.local, "local")) {}
+
+  /** Serializa operações de escrita para evitar corrida ou ressurreição após expurgo/limpeza. */
+  private enfileirar<T>(fn: () => Promise<T>): Promise<T> {
+    const proxima = this.fila.then(fn, fn);
+    this.fila = proxima.then(
+      () => undefined,
+      () => undefined,
+    );
+    return proxima;
+  }
 
   private async lerMapa(): Promise<MapaPorEscopo> {
     try {
@@ -162,6 +174,7 @@ export class RepositorioIndiceMetadados {
 
   async listar(escopoHash: string): Promise<EntradaIndiceProcesso[]> {
     if (!escopoHash) return [];
+    await this.fila;
     const mapa = await this.lerMapa();
     const doEscopo = mapa[escopoHash];
     if (!doEscopo || typeof doEscopo !== "object") return [];
@@ -170,6 +183,7 @@ export class RepositorioIndiceMetadados {
 
   async contar(escopoHash: string): Promise<number> {
     if (!escopoHash) return 0;
+    await this.fila;
     const mapa = await this.lerMapa();
     const doEscopo = mapa[escopoHash];
     return doEscopo && typeof doEscopo === "object" ? Object.keys(doEscopo).length : 0;
@@ -177,75 +191,81 @@ export class RepositorioIndiceMetadados {
 
   async registrar(escopoHash: string, entradas: EntradaBrutaIndice[], fonte: FonteIndiceConfirmada): Promise<void> {
     if (!escopoHash || !entradas.length) return;
-    const mapa = await this.lerMapa();
-    const atual: Record<string, EntradaIndiceProcesso> = { ...(mapa[escopoHash] ?? {}) };
-    let mudou = false;
+    return this.enfileirar(async () => {
+      const mapa = await this.lerMapa();
+      const atual: Record<string, EntradaIndiceProcesso> = { ...(mapa[escopoHash] ?? {}) };
+      let mudou = false;
 
-    for (const e of entradas) {
-      const protocolo = textoLimpo(e.protocolo, 60);
-      if (!protocolo) continue;
-      if (ehSigilosoOuIncerto(e)) {
-        if (protocolo in atual) {
-          delete atual[protocolo];
-          mudou = true;
+      for (const e of entradas) {
+        const protocolo = textoLimpo(e.protocolo, 60);
+        if (!protocolo) continue;
+        if (ehSigilosoOuIncerto(e)) {
+          if (protocolo in atual) {
+            delete atual[protocolo];
+            mudou = true;
+          }
+          continue;
         }
-        continue;
+        const prev = atual[protocolo];
+        const fontes = Array.from(new Set<FonteIndiceConfirmada>([...(prev?.fontes ?? []), fonte]));
+        const tipo = textoLimpo(e.tipo, 200) ?? prev?.tipo;
+        const especificacao = textoLimpo(e.especificacao, 300) ?? prev?.especificacao;
+        const interessados = listaLimpa(e.interessados) ?? prev?.interessados;
+        const assuntos = listaLimpa(e.assuntos) ?? prev?.assuntos;
+        const marcadores = listaLimpa(e.marcadores) ?? prev?.marcadores;
+        const anotacao = textoLimpo(e.anotacao, 300) ?? prev?.anotacao;
+        const observacao = textoLimpo(e.observacao, 300) ?? prev?.observacao;
+        const atribuido = textoLimpo(e.atribuido, 120) ?? prev?.atribuido;
+        const unidades = mesclarListas(prev?.unidades, listaLimpa(e.unidades), 20);
+        const grupo = e.grupo ?? prev?.grupo;
+        const data = textoLimpo(e.data, 30) ?? prev?.data;
+        const documentosResumo = limparDocsResumo(e.documentosResumo) ?? prev?.documentosResumo;
+        const atualizadoEm = typeof e.atualizadoEm === "number" && Number.isFinite(e.atualizadoEm) ? e.atualizadoEm : Date.now();
+
+        atual[protocolo] = {
+          protocolo,
+          ...(tipo ? { tipo } : {}),
+          ...(especificacao ? { especificacao } : {}),
+          ...(interessados ? { interessados } : {}),
+          ...(assuntos ? { assuntos } : {}),
+          ...(marcadores ? { marcadores } : {}),
+          ...(anotacao ? { anotacao } : {}),
+          ...(observacao ? { observacao } : {}),
+          ...(atribuido ? { atribuido } : {}),
+          ...(unidades ? { unidades } : {}),
+          ...(grupo ? { grupo } : {}),
+          ...(data ? { data } : {}),
+          ...(documentosResumo ? { documentosResumo } : {}),
+          fontes,
+          atualizadoEm,
+        };
+        mudou = true;
       }
-      const prev = atual[protocolo];
-      const fontes = Array.from(new Set<FonteIndiceConfirmada>([...(prev?.fontes ?? []), fonte]));
-      const tipo = textoLimpo(e.tipo, 200) ?? prev?.tipo;
-      const especificacao = textoLimpo(e.especificacao, 300) ?? prev?.especificacao;
-      const interessados = listaLimpa(e.interessados) ?? prev?.interessados;
-      const assuntos = listaLimpa(e.assuntos) ?? prev?.assuntos;
-      const marcadores = listaLimpa(e.marcadores) ?? prev?.marcadores;
-      const anotacao = textoLimpo(e.anotacao, 300) ?? prev?.anotacao;
-      const observacao = textoLimpo(e.observacao, 300) ?? prev?.observacao;
-      const atribuido = textoLimpo(e.atribuido, 120) ?? prev?.atribuido;
-      const unidades = mesclarListas(prev?.unidades, listaLimpa(e.unidades), 20);
-      const grupo = e.grupo ?? prev?.grupo;
-      const data = textoLimpo(e.data, 30) ?? prev?.data;
-      const documentosResumo = limparDocsResumo(e.documentosResumo) ?? prev?.documentosResumo;
-      const atualizadoEm = typeof e.atualizadoEm === "number" && Number.isFinite(e.atualizadoEm) ? e.atualizadoEm : Date.now();
 
-      atual[protocolo] = {
-        protocolo,
-        ...(tipo ? { tipo } : {}),
-        ...(especificacao ? { especificacao } : {}),
-        ...(interessados ? { interessados } : {}),
-        ...(assuntos ? { assuntos } : {}),
-        ...(marcadores ? { marcadores } : {}),
-        ...(anotacao ? { anotacao } : {}),
-        ...(observacao ? { observacao } : {}),
-        ...(atribuido ? { atribuido } : {}),
-        ...(unidades ? { unidades } : {}),
-        ...(grupo ? { grupo } : {}),
-        ...(data ? { data } : {}),
-        ...(documentosResumo ? { documentosResumo } : {}),
-        fontes,
-        atualizadoEm,
-      };
-      mudou = true;
-    }
-
-    if (!mudou) return;
-    mapa[escopoHash] = podarLru(atual);
-    await this.gravarMapa(mapa);
+      if (!mudou) return;
+      mapa[escopoHash] = podarLru(atual);
+      await this.gravarMapa(mapa);
+    });
   }
 
   async removerProtocolo(escopoHash: string, protocolo: string): Promise<void> {
     if (!escopoHash || !protocolo) return;
-    const mapa = await this.lerMapa();
-    const doEscopo = mapa[escopoHash];
-    if (!doEscopo || !(protocolo in doEscopo)) return;
-    delete doEscopo[protocolo];
-    await this.gravarMapa(mapa);
+    return this.enfileirar(async () => {
+      const mapa = await this.lerMapa();
+      const doEscopo = mapa[escopoHash];
+      if (!doEscopo || !(protocolo in doEscopo)) return;
+      delete doEscopo[protocolo];
+      await this.gravarMapa(mapa);
+    });
   }
 
   async limpar(escopoHash: string): Promise<void> {
     if (!escopoHash) return;
-    const mapa = await this.lerMapa();
-    if (!(escopoHash in mapa)) return;
-    delete mapa[escopoHash];
-    await this.gravarMapa(mapa);
+    return this.enfileirar(async () => {
+      const mapa = await this.lerMapa();
+      if (!(escopoHash in mapa)) return;
+      delete mapa[escopoHash];
+      await this.gravarMapa(mapa);
+    });
   }
 }

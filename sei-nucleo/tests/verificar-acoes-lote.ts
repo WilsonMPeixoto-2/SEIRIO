@@ -290,9 +290,10 @@ export async function verificarAcoesLote(): Promise<void> {
   }
   {
     const { sei, estado } = montar();
-    await criarDocumento(sei, "148265", { tipo: "Ata", tipoId: "5" }, APLICAR);
+    const criado = await criarDocumento(sei, "148265", { tipo: "Ata", tipoId: "5" }, APLICAR);
     const escolha = estado.posts.find((p) => /acao=documento_escolher_tipo&/.test(p.url) && valor(p, "hdnIdSerie"));
     checar("aplicar com tipoId: escolhe hdnIdSerie 5", valor(escolha, "hdnIdSerie") === "5", escolha?.pares);
+    checar("criarDocumento devolve protocolo e idProcedimento em dados", Boolean(criado.dados?.protocolo) && criado.dados?.idProcedimento === "148265", criado.dados);
   }
   {
     const { sei, estado } = montar();
