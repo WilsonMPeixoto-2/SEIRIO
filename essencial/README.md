@@ -1,8 +1,12 @@
-# SEIRIO Plus — SEI.RIO Essencial 1.5.14
+# SEIRIO Plus — SEI.RIO Essencial 1.5.15
 
 
 
 Extensão completa para o SEI.Rio da Prefeitura do Rio de Janeiro (`https://prefeitura.sei.rio`), adaptação independente do SEI Pro Lab. Inclui acesso legível municipal, Grade de Processos, operações em lote, editor e árvore adaptados, ferramentas locais de PDF e Assistente de IA opcional.
+
+## Novidades da 1.5.15 (manifesto `3.9.5.27`)
+
+Busca inteligente multi-metadados no Assistente de IA (caixa ao vivo, favoritos, histórico, índice local passivo anti-sigiloso e pesquisa completa `#frmPesquisaProtocolo`, padrões SME-RJ `4ª CRE`/`R.A 31` e apelidos locais), descoberta de setores e pessoas sem processo aberto (`sei_buscar_referencias`, `sei_opcoes`), abertura segura (`sei_abrir`), confiabilidade operacional (PR #86) e interface mais limpa com alternador Claro/Escuro visível e cartão Pesquisar no SEI em destaque. Sem novas permissões, sem cobrança automática e sem envio automático de documentos. [Release publicada](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.15) · [Validação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52848210346) · [Notas](../docs/continuity/NOTAS_PLUS_1_5_15.md).
 
 ## Novidades da 1.5.14 (manifesto `3.9.5.26`)
 
@@ -206,7 +210,9 @@ Na árvore do processo, clique no nome do anexo para abrir o PDF no visualizador
 
 ## Fonte, licença e validação
 
-**Release 1.5.14**, manifesto `3.9.5.26`, publicada em 29/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52575603274). SHA-256 do instalador: `6c85846f4ed06066b7614bfed19fc3614aa63eef6db87403aa86f72a59869818`; das fontes: `e9c871f5b637b53ee80c9a0da02923c5b6f39b877ac123bfec7f67f1aca39157`. Homologação institucional por cenário pendente.
+**Release 1.5.15**, manifesto `3.9.5.27`, publicada em 30/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.15/SEI_RIO_ESSENCIAL_1_5_15.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.15/SEI_RIO_ESSENCIAL_1_5_15_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52848210346). SHA-256 do instalador: `94276f4aae6921c73be9fe66814a7cd5c528fc0c52670a82de109c7a27d6b012`; das fontes: `addd3898c33b4fee4a1ec7d5831a1c5384f45a9064e359b001c959c59d37ab8f`. Homologação institucional por cenário pendente.
+
+**Release 1.5.14**, manifesto `3.9.5.26`, publicada em 29/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_15.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52575603274). SHA-256 do instalador: `6c85846f4ed06066b7614bfed19fc3614aa63eef6db87403aa86f72a59869818`; das fontes: `e9c871f5b637b53ee80c9a0da02923c5b6f39b877ac123bfec7f67f1aca39157`. Homologação institucional por cenário pendente.
 
 **Release 1.5.13**, manifesto `3.9.5.25`, publicada em 28/12/2026 (Brasília). [Instalador oficial](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.13/SEI_RIO_ESSENCIAL_1_5_13.zip) · [Fonte e montagem](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.13/SEI_RIO_ESSENCIAL_1_5_13_FONTE_TESTES.zip) · [CI](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52239698782). SHA-256 do instalador: `513df8eefb3e0ed25d997ebc9566a03d8d579442d86a7c107be62d1763796b21`; das fontes: `2a4c133517d6eafdc50b2b253db7d5761835f9ba368d7814e5578272b341c0df`. Homologação institucional por cenário pendente.
 
@@ -235,7 +241,7 @@ done
 python essencial/rebuild.py --base sei-pro-rio-5.0.5.zip --out build/municipal
 python essencial/assemble.py --atualizado build/municipal \
   --base sei-pro-rio-5.0.5.zip \
-  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_14.zip
+  --out instalar --zip SEI_RIO_ESSENCIAL_1_5_15.zip
 python -m pip install -r essencial/requirements-test.txt
 python -m playwright install chromium
 SEI_ESSENCIAL_BUILD=build/municipal python essencial/test_essencial.py instalar --atualizado

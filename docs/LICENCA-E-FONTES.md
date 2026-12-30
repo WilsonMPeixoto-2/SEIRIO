@@ -8,6 +8,7 @@ Agradecemos a Pedro Soares e às pessoas que contribuem para o SEI Pro pelo trab
 
 | Edição | Alterações municipais e data de publicação em Brasília | Versão e fontes gratuitas |
 | --- | --- | --- |
+| **Plus 1.5.15** | Busca inteligente multi-metadados no Assistente de IA (caixa ao vivo, favoritos, histórico, índice local passivo anti-sigiloso e pesquisa completa `#frmPesquisaProtocolo`, padrões SME-RJ `4ª CRE`/`R.A 31` e apelidos locais), descoberta de setores e pessoas sem processo aberto (`sei_buscar_referencias`, `sei_opcoes`), abertura segura (`sei_abrir`), confiabilidade operacional (PR #86) e interface mais limpa com alternador Claro/Escuro visível e cartão Pesquisar no SEI em destaque. Sem novas permissões, sem cobrança automática e sem envio automático de documentos. Publicada em **30/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.15) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.15/SEI_RIO_ESSENCIAL_1_5_15_FONTE_TESTES.zip) |
 | **Plus 1.5.14** | Assistente de IA redesenhado para uso diário: tema claro/escuro/automático WCAG AA sincronizado com o SEI, atalho de 1 clique na barra superior do SEI, tela inicial acolhedora, 4 modelos estruturais editáveis da rotina 4ª CRE/GAD (SDP/PDDE, baixa de bens, checklist documental e despacho/nota técnica) com popover pesquisável e configurações em 2 níveis. Sem alteração de permissões, cobrança automática ou envio automático de documentos. Publicada em **29/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.14) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.14/SEI_RIO_ESSENCIAL_1_5_14_FONTE_TESTES.zip) |
 | **Plus 1.5.13** | Identidade visual municipal alinhada ao portal: novos ícones SEIRIO, cabeçalhos em azul-marinho e ciano, e revisão de nomes e rótulos visíveis em toda a extensão. Sem alteração de permissões, dados, formatos ou temas escolhidos pelo usuário. Publicada em **28/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.13) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.13/SEI_RIO_ESSENCIAL_1_5_13_FONTE_TESTES.zip) |
 | **Plus 1.5.12** | Integra Gemini fase 3, exportação DOCX local fiel a tabelas, numeração e estilos, 29 atualizações transitivas, Node 26.15.1, Chart.js 4.6.4 e Dropzone 6.3.5. Sem alteração de permissões no lote de manutenção. Publicada em **28/12/2026**. | [Release](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/tag/v3.9.5-rio.essencial-1.5.12) · [Fonte](https://github.com/WilsonMPeixoto-2/SEIRIO/releases/download/v3.9.5-rio.essencial-1.5.12/SEI_RIO_ESSENCIAL_1_5_12_FONTE_TESTES.zip) |
@@ -130,3 +131,10 @@ No **Login 1.3.3**, a tag `acesso-legivel-v1.3.3` inclui `acesso-legivel/assembl
 
 - Instalador: SHA-256 `6c85846f4ed06066b7614bfed19fc3614aa63eef6db87403aa86f72a59869818`.
 - ZIP de fontes e testes: SHA-256 `e9c871f5b637b53ee80c9a0da02923c5b6f39b877ac123bfec7f67f1aca39157`.
+
+## Evidência Plus 1.5.15 (30/12/2026)
+
+[Build de publicação](https://github.com/WilsonMPeixoto-2/SEIRIO/actions/runs/52848210346), commit `5dbb6275c35f5e63bf77c35c59d857933292b361`. [PR #92](https://github.com/WilsonMPeixoto-2/SEIRIO/pull/92). Suítes dos 28 módulos, 47 regressões e 27 testes MV3 instalados no Chromium aprovados. Autoria upstream (SEI Pro Lab / Pedro Soares) e AGPL-3.0 preservadas; zero novas dependências ou permissões.
+
+- Instalador: SHA-256 `94276f4aae6921c73be9fe66814a7cd5c528fc0c52670a82de109c7a27d6b012`.
+- ZIP de fontes e testes: SHA-256 `addd3898c33b4fee4a1ec7d5831a1c5384f45a9064e359b001c959c59d37ab8f`.
