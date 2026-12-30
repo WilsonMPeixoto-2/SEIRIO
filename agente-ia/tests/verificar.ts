@@ -53,6 +53,7 @@ import { verificarTema, verificarFilaPreferencias } from "./verificar-tema";
 import { verificarAtalhoTopo } from "./verificar-atalho-topo";
 import { verificarModelosRotina } from "./verificar-modelos-rotina";
 import { verificarPainelUx } from "./verificar-painel-ux";
+import { verificarIndiceApelidos } from "./verificar-indice-apelidos";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -143,4 +144,5 @@ await verificarFilaPreferencias();
 verificarAtalhoTopo();
 verificarModelosRotina();
 verificarPainelUx();
+await verificarIndiceApelidos();
 resumo();
