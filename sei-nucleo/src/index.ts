@@ -109,6 +109,7 @@ export {
   type CriteriosInteressado,
   type CriteriosPesquisa,
   type PaginaDeProcessos,
+  type PapelContatoPesquisa,
   type ResultadoPesquisa,
 } from "./dominio/pesquisa";
 export {

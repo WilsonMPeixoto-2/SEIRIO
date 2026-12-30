@@ -14,12 +14,15 @@
  * feita pelo usuário na tela) e `getTablePesquisaDownload`.
  */
 
-import { Formulario } from "../formulario/formulario";
+import { consultarReferenciaNaPesquisa, type ReferenciaSei } from "./referencias";
+import { Formulario, normalizar } from "../formulario/formulario";
 import { parametros } from "../links/links";
 import { textoDe } from "../sessao/dom";
 import { ErroSei } from "../sessao/erros";
 import type { Pagina } from "../sessao/http";
 import type { Sei } from "../sei";
+
+export type PapelContatoPesquisa = "interessado" | "remetente" | "destinatario";
 
 export interface CriteriosPesquisa {
   /** Palavras-chave no conteúdo (índice do SEI). Aceita a sintaxe da tela: "e", "ou", "não", aspas. */
@@ -27,14 +30,44 @@ export interface CriteriosPesquisa {
   /** `processos` (padrão) ou `documentos`. */
   em?: "processos" | "documentos";
   especificacao?: string;
+  /** Observação desta unidade (`txtObservacaoPesquisa`). */
+  observacao?: string;
+  /** Protocolo do processo ou documento (`txtProtocoloPesquisa`). */
+  protocolo?: string;
+  /** Nome na árvore do documento (`txtNomeArvoreDocumentoPesquisa`). */
+  nomeArvore?: string;
   /** Nome (ou id) do tipo de processo. */
   tipoProcesso?: string;
   /** Nome (ou id) do tipo de documento. */
   tipoDocumento?: string;
   numeroDocumento?: string;
+  /** Sigla/nome da unidade (resolvida via autocompletar para `hdnIdUnidade`). */
+  unidade?: string;
+  /** `id_unidade` explícito (`hdnIdUnidade`). */
+  unidadeId?: string;
+  /** Nome do contato/interessado/remetente/destinatário (`hdnIdContato`). */
+  contato?: string;
+  /** `id_contato` explícito (`hdnIdContato`). */
+  contatoId?: string;
+  /** Papéis do contato (`chkSinInteressado`, `chkSinRemetente`, `chkSinDestinatario`). Padrão: os 3. */
+  papeisContato?: PapelContatoPesquisa[];
+  /** Assunto oficial (`hdnIdAssunto`). */
+  assunto?: string;
+  /** `id_assunto` explícito (`hdnIdAssunto`). */
+  assuntoId?: string;
+  /** Nome do assinante (`hdnIdAssinante`). */
+  assinante?: string;
+  /** `id_contato` do assinante (`hdnIdAssinante`). */
+  assinanteId?: string;
+  /** Login/sigla do usuário gerador (`hdnIdUsuarioGerador1`). */
+  usuarioGerador?: string;
+  /** `id_usuario` do usuário gerador (`hdnIdUsuarioGerador1`). */
+  usuarioGeradorId?: string;
   /** dd/mm/aaaa */
   dataInicio?: string;
   dataFim?: string;
+  /** Tipo de data no filtro (`inclusao` ou `geracao`), quando presente na tela. */
+  tipoData?: "inclusao" | "geracao";
   /** Até quantos resultados buscar (padrão 50; a tela devolve 10 por página). */
   limite?: number;
   inicio?: number;
@@ -93,38 +126,174 @@ export function lerResultados(p: Pagina): { itens: ResultadoPesquisa[]; total: n
   return { itens, total: total || itens.length };
 }
 
+async function resolverEntidadePesquisa(
+  sei: Sei,
+  pagina: Pagina,
+  tipo: "unidades" | "contatos" | "assinantes" | "assuntos" | "usuarios_geradores",
+  termo: string,
+  rotulo: string,
+  sinal?: AbortSignal,
+): Promise<ReferenciaSei> {
+  const itens = await consultarReferenciaNaPesquisa(sei, pagina, tipo, termo, { sinal });
+  if (!itens.length) {
+    throw new ErroSei("ARGUMENTO_INVALIDO", `Nenhuma correspond\u00EAncia encontrada no SEI para ${rotulo} "${termo}".`);
+  }
+  const alvo = normalizar(termo);
+  const exatos = itens.filter(
+    (i) =>
+      normalizar(i.texto) === alvo ||
+      (i.sigla && normalizar(i.sigla) === alvo) ||
+      (i.complemento && normalizar(i.complemento) === alvo) ||
+      (i.descricao && normalizar(i.descricao) === alvo),
+  );
+  if (exatos.length === 1) return exatos[0];
+  if (itens.length === 1) return itens[0];
+  const amostra = itens.slice(0, 10).map((i) => i.texto).join(" | ");
+  throw new ErroSei(
+    "ARGUMENTO_INVALIDO",
+    `${rotulo} "${termo}" \u00E9 amb\u00EDguo (${itens.length} op\u00E7\u00F5es): ${amostra}`,
+    amostra,
+  );
+}
+
 export async function pesquisar(sei: Sei, c: CriteriosPesquisa, sinal?: AbortSignal): Promise<{ total: number; resultados: ResultadoPesquisa[] }> {
-  if (!c.texto && !c.especificacao && !c.tipoProcesso && !c.tipoDocumento && !c.numeroDocumento && !c.dataInicio) {
+  const temCriterio = Boolean(
+    c.texto ||
+      c.especificacao ||
+      c.observacao ||
+      c.protocolo ||
+      c.nomeArvore ||
+      c.tipoProcesso ||
+      c.tipoDocumento ||
+      c.numeroDocumento ||
+      c.unidade ||
+      c.unidadeId ||
+      c.contato ||
+      c.contatoId ||
+      c.assunto ||
+      c.assuntoId ||
+      c.assinante ||
+      c.assinanteId ||
+      c.usuarioGerador ||
+      c.usuarioGeradorId ||
+      c.dataInicio ||
+      c.dataFim,
+  );
+  if (!temCriterio) {
     throw new ErroSei("ARGUMENTO_INVALIDO", "Informe ao menos um crit\u00E9rio de pesquisa.");
   }
   const limite = Math.max(1, Math.min(c.limite ?? 50, 500));
   const inicio = Math.max(0, Math.floor(c.inicio ?? 0));
   let form = await Formulario.abrir(sei.http, sei.linkMenu("protocolo_pesquisar"), "#frmPesquisaProtocolo", { sinal });
-  form.definir({
+
+  let unidadeId = c.unidadeId?.trim() ?? "";
+  let unidadeTxt = c.unidade?.trim() ?? "";
+  if (!unidadeId && unidadeTxt) {
+    const r = await resolverEntidadePesquisa(sei, form.pagina, "unidades", unidadeTxt, "Unidade", sinal);
+    unidadeId = r.id;
+    unidadeTxt = r.texto;
+  }
+
+  let contatoId = c.contatoId?.trim() ?? "";
+  let contatoTxt = c.contato?.trim() ?? "";
+  if (!contatoId && contatoTxt) {
+    const r = await resolverEntidadePesquisa(sei, form.pagina, "contatos", contatoTxt, "Contato", sinal);
+    contatoId = r.id;
+    contatoTxt = r.texto;
+  }
+
+  let assuntoId = c.assuntoId?.trim() ?? "";
+  let assuntoTxt = c.assunto?.trim() ?? "";
+  if (!assuntoId && assuntoTxt) {
+    const r = await resolverEntidadePesquisa(sei, form.pagina, "assuntos", assuntoTxt, "Assunto", sinal);
+    assuntoId = r.id;
+    assuntoTxt = r.texto;
+  }
+
+  let assinanteId = c.assinanteId?.trim() ?? "";
+  let assinanteTxt = c.assinante?.trim() ?? "";
+  if (!assinanteId && assinanteTxt) {
+    const r = await resolverEntidadePesquisa(sei, form.pagina, "assinantes", assinanteTxt, "Assinante", sinal);
+    assinanteId = r.id;
+    assinanteTxt = r.texto;
+  }
+
+  let usuarioGeradorId = c.usuarioGeradorId?.trim() ?? "";
+  let usuarioGeradorTxt = c.usuarioGerador?.trim() ?? "";
+  if (!usuarioGeradorId && usuarioGeradorTxt) {
+    const r = await resolverEntidadePesquisa(sei, form.pagina, "usuarios_geradores", usuarioGeradorTxt, "Usu\u00E1rio gerador", sinal);
+    usuarioGeradorId = r.id;
+    usuarioGeradorTxt = r.complemento || r.texto;
+  }
+
+  const emDocumentos = c.em === "documentos";
+  const considerarDocs =
+    !emDocumentos && Boolean(c.texto || assinanteId || c.tipoDocumento || c.numeroDocumento);
+
+  const campos: Record<string, string | null> = {
     q: c.texto ?? "",
-    rdoPesquisarEm: c.em === "documentos" ? "D" : "P",
+    rdoPesquisarEm: emDocumentos ? "D" : "P",
     txtDescricaoPesquisa: c.especificacao ?? "",
+    txtObservacaoPesquisa: c.observacao ?? "",
+    txtProtocoloPesquisa: c.protocolo ?? "",
+    txtNomeArvoreDocumentoPesquisa: c.nomeArvore ?? "",
     txtNumeroDocumentoPesquisa: c.numeroDocumento ?? "",
     txtDataInicio: c.dataInicio ?? "",
     txtDataFim: c.dataFim ?? "",
     hdnInicio: String(inicio),
     ...(c.tramitadoNaUnidade ? { chkSinTramitacao: "S" } : {}),
-  });
-  if (c.em === "documentos") form.definir({ chkSinDocumentosGerados: "S", chkSinDocumentosRecebidos: "S" });
+  };
+
+  if (unidadeId) {
+    campos.hdnIdUnidade = unidadeId;
+    if (unidadeTxt) campos.txtUnidade = unidadeTxt;
+  }
+  if (contatoId) {
+    campos.hdnIdContato = contatoId;
+    if (contatoTxt) campos.txtContato = contatoTxt;
+    const papeis = new Set<PapelContatoPesquisa>(
+      c.papeisContato?.length ? c.papeisContato : ["interessado", "remetente", "destinatario"],
+    );
+    campos.chkSinInteressado = papeis.has("interessado") ? "S" : null;
+    campos.chkSinRemetente = papeis.has("remetente") ? "S" : null;
+    campos.chkSinDestinatario = papeis.has("destinatario") ? "S" : null;
+  }
+  if (assuntoId) {
+    campos.hdnIdAssunto = assuntoId;
+    if (assuntoTxt) campos.txtAssunto = assuntoTxt;
+  }
+  if (assinanteId) {
+    campos.hdnIdAssinante = assinanteId;
+    if (assinanteTxt) campos.txtAssinante = assinanteTxt;
+  }
+  if (usuarioGeradorId) {
+    campos.hdnIdUsuarioGerador1 = usuarioGeradorId;
+    if (usuarioGeradorTxt) campos.txtUsuarioGerador1 = usuarioGeradorTxt;
+  }
+  if (emDocumentos || considerarDocs) {
+    campos.chkSinDocumentosGerados = "S";
+    campos.chkSinDocumentosRecebidos = "S";
+    if (considerarDocs) campos.chkSinConsiderarDocumentos = "S";
+  }
+
+  form.definir(campos);
   if (c.tipoProcesso) form.escolher("selTipoProcedimentoPesquisa", c.tipoProcesso);
   if (c.tipoDocumento) form.escolher("selSeriePesquisa", c.tipoDocumento);
+  if (c.tipoData && form.pagina.doc.querySelector("#selData, select[name='selData']")) {
+    const valorData = c.tipoData === "geracao" ? "G" : "I";
+    const existe = form.opcoes("selData").some((op) => op.valor === valorData);
+    if (existe) form.definir({ selData: valorData });
+  }
 
   let pagina = await form.enviar({ sinal, botao: "sbmPesquisar", aceitarValidacao: true });
-  // Com um único resultado o SEI pula direto para o processo.
+  // Com um único resultado o SEI pula direto para o processo: lê título e URL sem abrir a árvore (não marca como lido nem toca em sigiloso).
   if (parametros(pagina.url).get("acao") === "procedimento_trabalhar") {
     if (inicio > 0) return { total: 1, resultados: [] };
     const protocolo = textoDe(pagina.doc.querySelector("title")).replace(/^SEI\s*-\s*/, "");
-    const idDoc = parametros(pagina.url).get("id_documento");
-    const arv = await sei.arvore(protocolo, { sinal });
-    const doc = idDoc ? arv.documentos.find((d) => d.id === idDoc) : undefined;
+    const idProcedimento = parametros(pagina.url).get("id_procedimento") ?? undefined;
     return {
       total: 1,
-      resultados: [{ protocolo, tipoProcesso: arv.tipo, ...(doc ? { documento: { numero: doc.numero, tipo: doc.titulo } } : {}), trecho: "", unidade: "", usuario: "", data: "" }],
+      resultados: [{ protocolo, ...(idProcedimento ? { idProcedimento } : {}), tipoProcesso: "", trecho: "", unidade: "", usuario: "", data: "" }],
     };
   }
   if (parametros(pagina.url).get("acao") !== "protocolo_pesquisar") throw new ErroSei("SEI_RESPOSTA_INESPERADA", "A pesquisa do SEI n\u00E3o respondeu como esperado.");
