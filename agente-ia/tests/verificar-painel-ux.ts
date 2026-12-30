@@ -9,7 +9,7 @@ import { recarregarIntocados, type CampoDaConfig } from "../src/painel/campos-co
 import { configPadrao } from "../src/painel/config";
 import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "../src/painel/config-ui";
 import { MODELOS_ROTINA_GAD } from "../src/painel/modelos-rotina";
-import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
 import type { SkillUsuario } from "../src/painel/skills";
 import { checar, secao } from "./util";
 
@@ -145,6 +145,45 @@ export async function verificarPainelUx(): Promise<void> {
       busca.dispatchEvent(evEnter);
     }
     checar("teclado ArrowDown + Enter na busca ativa o modelo filtrado", escolhido === "modelo:gad-baixa-bens", escolhido);
+  });
+
+  secao("painel-ux: cartao de pesquisa destacada na tela inicial");
+  comDom((doc) => {
+    let pesquisado = "";
+    let abriuFiltros = 0;
+    const card = cartaoPesquisaDestaque({
+      aoPesquisar: (termo) => {
+        pesquisado = termo;
+      },
+      aoAbrirFiltros: () => {
+        abriuFiltros += 1;
+      },
+    });
+    doc.body.append(card);
+
+    const campo = card.querySelector<HTMLInputElement>('input[type="search"]');
+    const form = card.querySelector<HTMLFormElement>("form");
+    const btnPesquisar = card.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const btnFiltros = card.querySelector<HTMLButtonElement>('button[data-acao="filtros-pesquisa"]');
+    const chips = [...card.querySelectorAll<HTMLButtonElement>("button.pesquisa-chip")];
+    checar("exibe campo de busca, botao primario Pesquisar, botao Filtros e exemplos clicaveis", Boolean(campo && form && btnPesquisar?.classList.contains("primario") && btnFiltros && chips.length >= 2));
+
+    // Submissao vazia nao dispara pesquisa
+    form?.dispatchEvent(new doc.defaultView!.Event("submit", { bubbles: true, cancelable: true }));
+    checar("submissao vazia nao dispara busca", pesquisado === "");
+
+    // Clicar em exemplo preenche o campo sem disparar busca automatica
+    chips[0]?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
+    checar("chip de exemplo preenche o campo sem enviar sozinho", Boolean(campo?.value.trim()) && pesquisado === "", campo?.value);
+
+    // Submeter com termo chama aoPesquisar com texto limpo
+    if (campo) campo.value = "  pdde qualidade 2025 escola plinio  ";
+    form?.dispatchEvent(new doc.defaultView!.Event("submit", { bubbles: true, cancelable: true }));
+    checar("submeter envia o termo limpo para aoPesquisar", pesquisado === "pdde qualidade 2025 escola plinio", pesquisado);
+
+    // Botao de filtros abre o modal de pesquisa guiada
+    btnFiltros?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
+    checar("botao Filtros dispara callback aoAbrirFiltros", abriuFiltros === 1, abriuFiltros);
   });
 
   secao("painel-ux: cartao guia rapido acessivel");

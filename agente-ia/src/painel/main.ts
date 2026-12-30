@@ -50,7 +50,7 @@ import {
   type TemaPainel,
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
-import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
 import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "./config-ui";
 import { RepositorioApelidosBusca } from "./apelidos-busca";
 import { RepositorioIndiceMetadados } from "./indice-metadados";
@@ -402,7 +402,10 @@ class App {
     const estadoAtual = rotuloTema(pref, efetivo);
     this.elBtnTema.setAttribute("aria-label", acao);
     this.elBtnTema.title = `${acao} (atual: ${estadoAtual})`;
-    this.elBtnTema.replaceChildren(icone(efetivo === "escuro" ? "sol" : "lua", 17));
+    this.elBtnTema.replaceChildren(
+      icone(efetivo === "escuro" ? "sol" : "lua", 14),
+      h("span", { class: "btn-tema-txt" }, efetivo === "escuro" ? "Claro" : "Escuro"),
+    );
   }
 
   private async salvarPreferenciaPainel(
@@ -779,7 +782,7 @@ class App {
 
     this.elBtnTema = h("button", {
       type: "button",
-      class: "icone btn-tema",
+      class: "btn-tema",
       title: "Alternar modo claro e escuro",
       "aria-label": "Mudar para modo escuro",
       onclick: () => {
@@ -3598,27 +3601,40 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     }
   }
 
+  private abrirTarefaGuiada(id: keyof typeof TAREFAS_GUIADAS): void {
+    this.elMenu.hidden = true;
+    prepararTarefa(
+      id,
+      this.tela,
+      op => this.abrirModal(op),
+      pedido => {
+        this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
+        this.elEntrada.dispatchEvent(new Event("input"));
+        this.elEntrada.focus();
+      },
+      this.ponte.atual() ? (args) => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura") : undefined,
+    );
+  }
+
+  private pesquisarDestaque(termo: string): void {
+    if (this.config.chave) {
+      void this.enviar(`Pesquise no SEI (usando busca inteligente multi-metadados) por: ${termo}`);
+      return;
+    }
+    if (this.ponte.atual()) {
+      void this.executarTarefaLocal("processos_listar", { filtro: termo, limite: 20 }, `Pesquisar na caixa: ${termo}`);
+      return;
+    }
+    this.prepararNoCompositor(`Pesquise no SEI por: ${termo}`);
+  }
+
   private botoesDeTarefa(role?: "menuitem"): HTMLButtonElement[] {
     return (Object.keys(TAREFAS_GUIADAS) as Array<keyof typeof TAREFAS_GUIADAS>).map(id => {
       const tarefa = TAREFAS_GUIADAS[id];
-      const abrir = () => {
-        this.elMenu.hidden = true;
-        prepararTarefa(
-          id,
-          this.tela,
-          op => this.abrirModal(op),
-          pedido => {
-            this.elEntrada.value = [this.elEntrada.value.trim(), pedido].filter(Boolean).join("\n\n");
-            this.elEntrada.dispatchEvent(new Event("input"));
-            this.elEntrada.focus();
-          },
-          this.ponte.atual() ? (args) => void this.executarTarefaLocal("blocos_criar_lote", args, "Preparar bloco de assinatura") : undefined,
-        );
-      };
+      const abrir = () => this.abrirTarefaGuiada(id);
       return role
         ? h("button", { role, disabled: Boolean(this.arquivada), onclick: abrir }, tarefa.titulo)
-        : h("button", { class: "sugestao", onclick: abrir },
-            h("span", {}, h("b", {}, tarefa.titulo), h("small", {}, tarefa.ajuda)));
+        : h("button", { type: "button", class: "acao-chip", title: tarefa.ajuda, onclick: abrir }, tarefa.titulo);
     });
   }
 
@@ -3645,66 +3661,83 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       aoCriar: () => this.editarSkill(null, () => this.redesenhar()),
       aoRestaurar: () => void this.salvarPreferenciaPainel(() => ({ modelosOcultos: restaurarModelos() })),
     });
-    const statusModelo = h("span", {}, this.config.chave ? "Modelo configurado \u00B7 n\u00E3o testado nesta tela" : "N\u00E3o configurada");
-    const testarModelo = h("button", { class: "plana", onclick: () => void this.testarModeloAtual(testarModelo, statusModelo) }, "Testar modelo (2 chamadas fict\u00EDcias)");
+    const statusModelo = h("span", { class: "diagnostico-status" }, this.config.chave ? "Modelo configurado \u00B7 n\u00E3o testado nesta tela" : "IA ainda n\u00E3o configurada");
+    const testarModelo = h("button", { type: "button", class: "plana", onclick: () => void this.testarModeloAtual(testarModelo, statusModelo) }, "Testar modelo (2 chamadas fict\u00EDcias)");
+    const pesquisaHero = cartaoPesquisaDestaque({
+      aoPesquisar: (termo) => this.pesquisarDestaque(termo),
+      aoAbrirFiltros: () => this.abrirTarefaGuiada("pesquisa"),
+    });
     return h(
       "div", { class: "vazio" },
-      h("h2", {}, "Olá! Como posso ajudar agora?"),
+      h("h2", {}, "Ol\u00E1! Como posso ajudar agora?"),
+      pesquisaHero,
       h(
         "div",
-        { class: "assistente-conexoes", role: "status" },
-        h("div", {}, h("b", {}, "SEI"), h("span", {}, this.estadoTela === "ok" ? "Tela confirmada" : "Tela ainda n\u00E3o confirmada")),
-        h("div", {}, h("b", {}, "Intelig\u00EAncia artificial"), statusModelo),
-        this.config.chave ? testarModelo : null,
-        h("button", { class: "plana", onclick: () => { this.chaveTela = ""; void this.lerTelaDoSei(); } }, "Verificar conex\u00E3o com o SEI"),
-      ),
-      h("div", { class: "entrada-config" },
-        h("button", { class: this.config.chave ? "plana" : "primario", onclick: () => this.abrirConfig(true) },
-          this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
+        { class: "entrada-config assistente-conexoes", role: "status" },
+        h(
+          "div",
+          { class: "status-linha-compacta" },
+          h("span", { class: this.estadoTela === "ok" ? "status-pilula ok" : "status-pilula" }, this.estadoTela === "ok" ? "Tela confirmada" : "Tela ainda n\u00E3o confirmada"),
+          this.config.chave
+            ? h("small", { class: "modelo-ativo-resumo" }, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo)
+            : null,
+          h("button", { type: "button", class: this.config.chave ? "plana btn-config-mini" : "btn-config-mini", onclick: () => this.abrirConfig(true) },
+            this.config.chave ? "Chave e modelo" : "Configurar chave e modelo"),
+        ),
         !this.config.chave
           ? h(
               "button",
-              { class: "plana atalho-gemini-rapido", onclick: () => this.abrirConfig(true, { abrirGeminiRapido: true }) },
+              { type: "button", class: "plana atalho-gemini-rapido", onclick: () => this.abrirConfig(true, { abrirGeminiRapido: true }) },
               icone("faisca", 14),
               "Configura\u00E7\u00E3o r\u00E1pida: Google Gemini (opcional)",
             )
           : null,
-        this.config.chave ? h("small", {}, SERVICOS[this.config.servico].nome, " \u00B7 ", this.config.modelo) : null),
-      prateleiraModelos,
-      h(
-        "section",
-        { class: "acoes-guiadas-bloco", "aria-label": "A\u00E7\u00F5es diretas no SEI" },
-        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "A\u00E7\u00F5es diretas no SEI")),
         h(
-          "div",
-          { class: "sugestoes" },
+          "details",
+          { class: "diagnostico-compacto" },
+          h("summary", {}, "Diagn\u00F3stico da conex\u00E3o"),
           h(
-            "button",
-            { class: "sugestao", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
-            h("span", {}, h("b", {}, "Ver processos novos recebidos"), h("small", {}, "Consulta direta, sem depender do modelo.")),
-          ),
-          h(
-            "button",
-            { class: "sugestao", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
-            h("span", {}, h("b", {}, "Ver caixa de entrada"), h("small", {}, "Primeiros 20 processos e cobertura da consulta.")),
+            "div",
+            { class: "diagnostico-corpo" },
+            statusModelo,
+            h(
+              "div",
+              { class: "diagnostico-acoes" },
+              h("button", { type: "button", class: "plana", onclick: () => { this.chaveTela = ""; void this.lerTelaDoSei(); } }, "Verificar conex\u00E3o com o SEI"),
+              this.config.chave ? testarModelo : null,
+            ),
           ),
         ),
       ),
-      this.config.chave ? h("details", { class: "pedidos-contextuais", open: true },
-        h("summary", {}, h("strong", {}, "Sugestões para a tela atual")),
+      h(
+        "section",
+        { class: "acoes-guiadas-bloco", "aria-label": "A\u00E7\u00F5es r\u00E1pidas" },
+        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "A\u00E7\u00F5es r\u00E1pidas")),
+        h(
+          "div",
+          { class: "acoes-rapidas-grid" },
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Consulta direta na caixa, sem depender do modelo.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
+            "Ver processos novos recebidos",
+          ),
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Primeiros 20 processos e cobertura da consulta.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
+            "Ver caixa de entrada",
+          ),
+          ...this.botoesDeTarefa(),
+          h("button", { type: "button", class: "acao-chip", title: "Criar, ativar ou revisar uma rotina.", onclick: rotinas }, "Tarefas agendadas"),
+        ),
+      ),
+      prateleiraModelos,
+      this.config.chave ? h("details", { class: "pedidos-contextuais" },
+        h("summary", {}, h("strong", {}, "Sugest\u00F5es para a tela atual")),
         h("div", { class: "sugestoes" }, ...sugestoesPara(this.tela).map(a =>
           h("button", { class: "sugestao", onclick: () => void this.enviar(a.prompt) },
             h("span", {}, h("b", {}, a.rotulo), h("small", {}, a.descricao)))))) : null,
-      h(
-        "section",
-        { class: "acoes-guiadas-bloco", "aria-label": "Ações guiadas do SEI" },
-        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "Ações guiadas do SEI")),
-        h("div", { class: "sugestoes" }, ...this.botoesDeTarefa(),
-          h("button", { class: "sugestao", onclick: rotinas }, h("span", {}, h("b", {}, "Tarefas agendadas"), h("small", {}, "Criar, ativar ou revisar uma rotina.")))),
-      ),
       cartaoGuiaRapido(),
       h("div", { class: "nota" }, icone("escudo", 15), h("span", {}, PRIVACIDADE_CURTA)),
-      h("div", { class: "nota atencao" }, icone("alerta", 15), h("span", {}, RESPONSABILIDADE)),
     );
   }
 

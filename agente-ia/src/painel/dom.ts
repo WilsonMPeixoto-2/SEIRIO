@@ -215,6 +215,10 @@ const ICONES: Record<string, Forma[]> = {
     ["path", { d: "M9 8h6.5" }],
     ["path", { d: "M9 11.5h4.5" }],
   ],
+  lupa: [
+    ["circle", { cx: "11", cy: "11", r: "7" }],
+    ["path", { d: "m20 20-3.5-3.5" }],
+  ],
 };
 
 export function icone(nome: keyof typeof ICONES, tamanho = 18): SVGSVGElement {

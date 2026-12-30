@@ -19,7 +19,11 @@
 3. **Abertura segura (`sei_abrir`) e preservação da tela atual:**
    - Documentos do processo já aberto abrem diretamente no visualizador; outros processos abrem em nova aba via `chrome.tabs.create` usando apenas o link oficial assinado do SEI (sem bloqueio de pop-up e sem perder a caixa ou a conversa em andamento).
    - Criação/edição de documento em processo diferente não recarrega por engano a árvore do processo atualmente aberto.
-4. **Confiabilidade operacional consolidada (PR #86):**
+4. **Interface mais limpa com modo Claro/Escuro evidente e Pesquisa em destaque:**
+   - Botão em pílula **Claro / Escuro** visível diretamente no cabeçalho do Assistente de IA (além do seletor completo `Automático / Claro / Escuro` em *Configurações → Aparência*).
+   - Cartão principal **Pesquisar no SEI** posicionado no topo da tela inicial (com busca direta, chips de exemplo e botão **Filtros**), funcionando tanto com IA quanto em busca direta na caixa sem precisar de chave.
+   - Tela inicial enxuta: status de conexão e modelo consolidados em faixa compacta (diagnóstico recolhível), ações rápidas em chips limpos sem paredes de subtítulos e modelos da rotina mais equilibrados visualmente.
+5. **Confiabilidade operacional consolidada (PR #86):**
    - Detecção real de caixa filtrada (`completa === false` / `estado_leitura: "parcial"`), confirmação de unidade/sessão antes e depois da aprovação (`SEI_CONTEXTO_MUDOU`), atalhos locais sem IA para caixa/blocos, distinção explícita *"Informar números SEI (sem IA)"* vs *"Pesquisar com IA"* nos blocos e teste sintético de conexão do provedor.
 
 ---

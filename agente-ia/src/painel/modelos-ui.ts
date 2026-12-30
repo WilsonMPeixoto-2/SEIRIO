@@ -32,6 +32,80 @@ export interface OpcoesSecaoModelos {
   aoRestaurar?: () => void;
 }
 
+export interface OpcoesPesquisaDestaque {
+  aoPesquisar: (termo: string) => void;
+  aoAbrirFiltros: () => void;
+}
+
+const EXEMPLOS_PESQUISA = ["PDDE 2025", "COMLURB 4\u00AA CRE", "R.A 31"] as const;
+
+/** Cartão principal de pesquisa inteligente em destaque no topo do Assistente. */
+export function cartaoPesquisaDestaque(op: OpcoesPesquisaDestaque): HTMLElement {
+  const campo = h("input", {
+    type: "search",
+    class: "pesquisa-campo",
+    placeholder: "Ex.: PDDE 2025, conlurb 4\u00AA CRE...",
+    "aria-label": "Pesquisar processos e documentos no SEI",
+  });
+  const form = h(
+    "form",
+    {
+      class: "pesquisa-form",
+      onsubmit: (ev: Event) => {
+        ev.preventDefault();
+        const termo = campo.value.trim();
+        if (!termo) {
+          campo.focus();
+          return;
+        }
+        op.aoPesquisar(termo);
+      },
+    },
+    campo,
+    h("button", { type: "submit", class: "primario btn-pesquisar" }, "Pesquisar"),
+  );
+  const chips = h(
+    "div",
+    { class: "pesquisa-chips", "aria-label": "Exemplos de pesquisa" },
+    ...EXEMPLOS_PESQUISA.map((ex) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: "pesquisa-chip",
+          onclick: () => {
+            campo.value = ex;
+            campo.focus();
+          },
+        },
+        ex,
+      ),
+    ),
+  );
+  return h(
+    "section",
+    { class: "pesquisa-destaque", "aria-label": "Pesquisar no SEI" },
+    h(
+      "div",
+      { class: "pesquisa-topo" },
+      h("span", { class: "pesquisa-titulo" }, icone("lupa", 15), h("strong", {}, "Pesquisar no SEI")),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "plana btn-filtros-pesquisa",
+          "data-acao": "filtros-pesquisa",
+          onclick: op.aoAbrirFiltros,
+        },
+        "Filtros",
+      ),
+    ),
+    h("p", { class: "pesquisa-ajuda" }, "Busque por assunto, escola, ano, setor, pessoa ou c\u00F3digo."),
+    form,
+    chips,
+  );
+}
+
 /** Prateleira de Modelos da rotina exibida na tela inicial do Assistente. */
 export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
   const prontos = modelosVisiveis(op.ocultos);
@@ -56,7 +130,7 @@ export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
             "button",
             {
               type: "button",
-              class: "primario modelo-btn",
+              class: "modelo-btn btn-usar-modelo",
               "data-acao": "usar-skill",
               "data-skill": sk.slug,
               "aria-label": `Usar ${sk.nome}`,
@@ -88,7 +162,7 @@ export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
             "button",
             {
               type: "button",
-              class: "primario modelo-btn",
+              class: "modelo-btn btn-usar-modelo",
               "data-acao": "usar",
               "data-modelo": modelo.id,
               "aria-label": `Usar ${modelo.nome}`,
@@ -100,7 +174,7 @@ export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
             "button",
             {
               type: "button",
-              class: "modelo-btn",
+              class: "plana modelo-btn",
               "data-acao": "personalizar",
               "data-modelo": modelo.id,
               "aria-label": `Personalizar ${modelo.nome}`,

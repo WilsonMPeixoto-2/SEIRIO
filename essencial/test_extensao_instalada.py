@@ -863,6 +863,11 @@ class InstalledExtension(unittest.TestCase):
         page.route('**/chat/completions', modelo)
         page.reload()
         expect(page.get_by_text('Tela confirmada', exact=True)).to_be_visible()
+        # 0. Verifica alternador visível Claro/Escuro e destaque de Pesquisa no topo do painel
+        expect(page.locator('button.btn-tema')).to_contain_text('Escuro')
+        expect(page.locator('.pesquisa-destaque')).to_be_visible()
+        topo_busca = page.locator('.pesquisa-destaque').evaluate('el => el.getBoundingClientRect().top')
+        self.assertLess(topo_busca, 240, f'Pesquisa em destaque fora da primeira dobra: top={topo_busca}')
 
         # 1. Configura apelido personalizado em Opções avançadas -> Busca local e apelidos
         page.get_by_role('button', name='Configuração', exact=True).click()
