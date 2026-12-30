@@ -50,7 +50,10 @@ import {
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
 import { cartaoGuiaRapido, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
-import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoOpcoesAvancadas } from "./config-ui";
+import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "./config-ui";
+import { RepositorioApelidosBusca } from "./apelidos-busca";
+import { RepositorioIndiceMetadados } from "./indice-metadados";
+import { hashArquivo } from "../seguranca/hash";
 import { mensagemStatusGeminiRapido, secaoGeminiRapido } from "./gemini-rapido";
 import { ouvirAlarmesDasRotinas } from "./conexao-rotinas";
 import { cabeMaisUma, gastoDeHoje, somarGastoDoDia, type Limites } from "./gasto";
@@ -497,6 +500,8 @@ class App {
   private chaveTela = "";
   private leituraTela = 0;
   private estadoTela: "pendente" | "ok" | "falha" = "pendente";
+  private readonly indiceBusca = new RepositorioIndiceMetadados();
+  private readonly apelidosBusca = new RepositorioApelidosBusca();
   /** Cotação do dólar para o medidor; `null` enquanto não chega (ou sem rede). */
   private cambio: Cotacao | null = null;
   /** Conversa antiga aberta para leitura (sem como continuar: ver `historico.ts`). */
@@ -2008,6 +2013,7 @@ class App {
       regras: h("small", {}),
       conectores: h("small", {}),
       gasto: h("small", {}),
+      buscaLocal: h("small", {}, "Este navegador"),
       conversas: h("small", {}),
       github: h("small", {}),
     };
@@ -2217,6 +2223,31 @@ class App {
     }).elemento;
 
     const statusTesteConfig = h("div", { class: "ajuda", "aria-live": "polite" });
+    const buscaLocalUI = secaoBuscaLocal({
+      contagemInicial: 0,
+      apelidosIniciais: "",
+      aoLimparIndice: async () => {
+        const eh = await this.escopoHashAtual();
+        if (eh) await this.indiceBusca.limpar(eh);
+        resumos.buscaLocal.textContent = "0 processos";
+        return 0;
+      },
+      aoSalvarApelidos: async (texto) => {
+        const eh = await this.escopoHashAtual();
+        if (!eh) return { erros: ["Conecte uma aba do SEI para salvar os apelidos desta unidade."] };
+        const res = await this.apelidosBusca.salvarTexto(eh, texto);
+        if (!res.erros.length) resumos.buscaLocal.textContent = `${res.regras.length} apelido(s)`;
+        return { erros: res.erros };
+      },
+    });
+    if (!soServico) {
+      void this.escopoHashAtual().then(async (eh) => {
+        if (!eh) return;
+        const [cont, txtAp] = await Promise.all([this.indiceBusca.contar(eh), this.apelidosBusca.lerTexto(eh)]);
+        buscaLocalUI.atualizar(cont, txtAp);
+        resumos.buscaLocal.textContent = `${cont} ${cont === 1 ? "processo" : "processos"}`;
+      });
+    }
     const btnTestarModeloConfig = h(
       "button",
       { type: "button", class: "plana", onclick: () => void this.testarModeloAtual(btnTestarModeloConfig, statusTesteConfig) },
@@ -2272,6 +2303,7 @@ class App {
               resumos.avancadas,
               grupoAvancado("Op\u00E7\u00F5es do modelo", resumos.modeloOpcoes, blocoOpcoesModelo),
               grupoAvancado("Regras autom\u00E1ticas da unidade", resumos.regras, secaoRegras),
+              grupoAvancado("Busca local e apelidos", resumos.buscaLocal, buscaLocalUI.elemento),
               grupoAvancado("Conectores externos (MCP)", resumos.conectores, conectoresUI.elemento),
               grupoAvancado(
                 "Limites de gasto e cota\u00E7\u00E3o",
@@ -2708,6 +2740,9 @@ class App {
       sei: (op, args, s2, escopo) => this.ponte.executar(op, args, s2, escopo),
       conexaoSei: () => this.ponte.atual()?.porta,
       escopoSei: (sinal) => this.escopoDaSessao(sinal),
+      indice: this.indiceBusca,
+      apelidos: this.apelidosBusca,
+      escopoAtual: (sinal) => this.escopoHashAtual(sinal),
       limitePassos: 14,
       sistema: (tela, nonce) =>
         `${promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), "", nonce)}
@@ -3252,6 +3287,23 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     return JSON.stringify([c.host, c.login, c.unidade.id]);
   }
 
+  private async escopoHashAtual(sinal?: AbortSignal): Promise<string | null> {
+    try {
+      const bruto = await this.escopoDaSessao(sinal ?? new AbortController().signal);
+      return await hashArquivo(new TextEncoder().encode(bruto));
+    } catch {
+      return null;
+    }
+  }
+
+  private async abrirAbaSei(url: string): Promise<void> {
+    if (typeof chrome !== "undefined" && chrome.tabs?.create) {
+      await chrome.tabs.create({ url });
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+  }
+
   private criarMotor(mapa?: Pseudonimos): Motor {
     this.privacidade = mapa ?? new Pseudonimos({ nomes: this.config.nomes, cnpj: this.config.cnpj });
     return new Motor({
@@ -3266,6 +3318,10 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       ui: this.interfaceMotor(),
       conexaoSei: () => this.ponte.atual()?.porta,
       escopoSei: (sinal) => this.escopoDaSessao(sinal),
+      abrirAba: (url) => this.abrirAbaSei(url),
+      indice: this.indiceBusca,
+      apelidos: this.apelidosBusca,
+      escopoAtual: (sinal) => this.escopoHashAtual(sinal),
       privacidade: this.privacidade,
       sei: (op, args, sinal, escopo) => (op === "editores" ? Promise.resolve(this.ponte.editores()) : this.ponte.executar(op, args, sinal, escopo)),
       sistema: (tela, nonce) => promptSistema(tela, new Date(), this.config.instrucoes, this.skills, blocoDeMemoria(this.memoria), linhasDeConectores(this.conectores), nonce),

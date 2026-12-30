@@ -146,7 +146,7 @@ verificarTema();
 await verificarFilaPreferencias();
 verificarAtalhoTopo();
 verificarModelosRotina();
-verificarPainelUx();
+await verificarPainelUx();
 await verificarIndiceApelidos();
 await verificarPonteAcoes();
 await verificarBuscaInteligente();
