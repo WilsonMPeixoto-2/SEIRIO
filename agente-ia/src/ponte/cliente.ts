@@ -137,9 +137,11 @@ export class PontePainel {
       .map((a) => a.documento!);
   }
 
-  executar(op: string, args: Record<string, unknown>, sinal?: AbortSignal): Promise<unknown> {
+  executar(op: string, args: Record<string, unknown>, sinal?: AbortSignal, esperado?: { identidade: string; porta: unknown }): Promise<unknown> {
     if (sinal?.aborted) return Promise.reject(new ErroPonte("CANCELADO", "Operação cancelada antes do envio."));
     const doEditor = op.startsWith("editor.");
+    if (esperado && this.atual()?.porta !== esperado.porta)
+      return Promise.reject(new ErroPonte("SEI_CONTEXTO_MUDOU", "A conexão mudou. Confira a unidade antes de repetir."));
     const aba = doEditor
       ? (this.lista().filter((a) => a.papel === "editor" && (!args.numero || a.documento === args.numero)).sort((a, b) => b.foco - a.foco)[0] ?? null)
       : this.atual();
@@ -181,7 +183,7 @@ export class PontePainel {
         return;
       }
       try {
-        aba.porta.postMessage({ canal: CANAL, tipo: "pedido", id, op, args } satisfies Pedido);
+        aba.porta.postMessage({ canal: CANAL, tipo: "pedido", id, op, args: esperado && !doEditor ? { ...args, __escopoAssistente: esperado.identidade } : args } satisfies Pedido);
       } catch {
         concluir(erro)(new ErroPonte("SEI_ABA_FECHADA", "A conexão com a aba do SEI falhou. Confira o estado antes de repetir uma escrita."));
       }

@@ -401,6 +401,11 @@ input.switch:checked::after { transform: translateX(15px); background: var(--ace
 .vazio p { color: var(--ink-2); font-size: 12.5px; margin: 0 auto var(--e4); max-width: 34ch; }
 .entrada-config { display: grid; justify-items: center; gap: 3px; margin: var(--e2) 0 var(--e3); overflow-wrap: anywhere; }
 .entrada-config small { color: var(--ink-2); }
+.assistente-conexoes { display: grid; gap: 8px; text-align: left; padding: 12px; margin: 12px 0; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r2); }
+.assistente-conexoes > div { display: grid; gap: 3px; }
+.assistente-conexoes b { font-size: 12px; color: var(--ink); }
+.assistente-conexoes span { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.assistente-titulo { text-align: left; margin: 16px 0 7px; font-size: 13px; color: var(--ink); }
 .tarefa-guiada { display: grid; gap: var(--e3); }
 .pedidos-contextuais, .ajustes-modelo { margin-top: var(--e2); text-align: left; }
 .pedidos-contextuais summary, .ajustes-modelo summary { padding: var(--e2) 0; cursor: pointer; }

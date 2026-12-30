@@ -331,7 +331,7 @@ function controleAtualizar(ctx: ContextoAba, area: Area, repos: Repos): Controle
             );
           const r = await listarCaixa(sei, { limite: Number.MAX_SAFE_INTEGER, sinal });
           // Sem a caixa inteira não há trava: ler a árvore de um processo da unidade marcaria o recebimento.
-          if (r.processos.length < r.total)
+          if (!r.completa || r.processos.length < r.total)
             throw new ErroRpc("CAIXA_INCOMPLETA", "Não foi possível ler a caixa inteira; nada foi atualizado.");
           return new Set(r.processos.map((p) => p.idProcedimento));
         },
