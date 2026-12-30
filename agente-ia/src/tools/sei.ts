@@ -24,10 +24,15 @@ import { projetosInstalado, TOOL_PROJETOS } from "./projetos";
 
 import { TOOL_LOTE_BLOCOS } from "./lote-blocos";
 import { TOOL_BUSCA_DOCUMENTAL, TOOL_MONITOR_BLOCOS } from "./pesquisa-blocos";
+import {
+  alimentarIndiceDaCaixa,
+  filtrarProcessosDaCaixaMultiTermo,
+  TOOL_BUSCA_INTELIGENTE,
+} from "./busca-inteligente";
 
 type Args = Record<string, unknown>;
 
-const PROCESSO = s.texto({ descricao: "Protocolo do processo." });
+const PROCESSO = s.texto();
 const PROCESSOS = s.lista(PROCESSO, { min: 1, max: 500 });
 const DOCUMENTOS = s.lista(s.texto({ descricao: "N\u00BA SEI do documento." }), { min: 1, max: 500 });
 const NIVEL = s.texto({ enum: ["publico", "restrito"], descricao: "Sigiloso vedado." });
@@ -110,6 +115,7 @@ export const TOOLS_SEI: DefTool[] = [
   TOOL_FAVORITOS,
   TOOL_LOTE_BLOCOS,
   TOOL_BUSCA_DOCUMENTAL,
+  TOOL_BUSCA_INTELIGENTE,
   TOOL_MONITOR_BLOCOS,
   definirTool({
     nome: "bloco_conferir_candidatos",
@@ -137,15 +143,76 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "sei_opcoes",
     descricao:
-      "Lista op\u00E7\u00F5es v\u00E1lidas do SEI (tipos, hip\u00F3teses legais, usu\u00E1rios, marcadores e grupos). Exige um processo de refer\u00EAncia; use antes de escrever.",
+      "Lista op\u00E7\u00F5es do SEI (tipos, hip\u00F3teses, usu\u00E1rios, marcadores, grupos). Funciona sem processo aberto. Use antes de escrever.",
     parametros: s.objeto({
       lista: s.texto({ enum: ["tipos_processo", "tipos_documento", "hipoteses_legais", "usuarios", "marcadores", "grupos_acompanhamento"] }),
-      processo: PROCESSO,
-      "filtro?": s.texto({ descricao: "Parte do nome." }),
+      "processo?": PROCESSO,
+      "filtro?": s.texto(),
     }),
     efeito: "leitura",
     rotulo: (a) => `Consultar ${String(a.lista).replace(/_/g, " ")}`,
-    executar: (a, ctx) => ctx.sei("opcoes", a),
+    executar: async (a, ctx) => {
+      const itens = await ctx.sei<Array<{ id: string; nome: string }>>("opcoes", a);
+      if (a.lista === "usuarios" && Array.isArray(itens)) {
+        // Registra apenas o nome completo após " - " (ex.: "wilson.peixoto - Wilson Mendes Peixoto")
+        // para proteger nomes completos com [PESSOA_N] mantendo o login localizável e reidratável.
+        const nomesCompletos = itens
+          .map((i) => {
+            const idx = String(i.nome ?? "").indexOf(" - ");
+            return idx >= 0 ? String(i.nome).slice(idx + 3).trim() : "";
+          })
+          .filter(Boolean);
+        if (nomesCompletos.length) ctx.pessoasVistas(nomesCompletos);
+      }
+      return itens;
+    },
+  }),
+
+  definirTool({
+    nome: "sei_buscar_referencias",
+    descricao:
+      "Busca entidades do SEI via autocompletares oficiais (unidades/setores, contatos, assinantes, assuntos, usu\u00E1rios). Funciona sem processo aberto.",
+    parametros: s.objeto({
+      tipo: s.texto({ enum: ["unidades", "unidades_envio", "unidades_bloco", "contatos", "assinantes", "assuntos", "usuarios_geradores"] }),
+      termo: s.texto(),
+      "processo?": PROCESSO,
+      "limite?": s.inteiro({ min: 1, max: 30 }),
+    }),
+    efeito: "leitura",
+    rotulo: (a) => `Buscar ${String(a.tipo).replace(/_/g, " ")}: ${a.termo}`,
+    executar: async (a, ctx) => {
+      const r = await ctx.sei<{ itens: Array<{ id: string; texto: string; sigla?: string; descricao?: string; complemento?: string }>; origem: string }>(
+        "referencias.buscar",
+        a,
+      );
+      if (a.tipo === "contatos" || a.tipo === "assinantes" || a.tipo === "usuarios_geradores") {
+        ctx.pessoasVistas((r.itens ?? []).map((i) => i.texto));
+      }
+      const varrido = varrerCamposLivres(r);
+      if (varrido.achados.length) ctx.registrarAchados(`referencias:${a.tipo}`, varrido.achados);
+      return varrido.valor;
+    },
+  }),
+
+  definirTool({
+    nome: "sei_abrir",
+    descricao:
+      "Abre processo ou documento n\u00E3o sigiloso no SEI (no visualizador se j\u00E1 aberto, ou em nova aba com link assinado).",
+    parametros: s.objeto({
+      "processo?": PROCESSO,
+      "documento?": s.texto(),
+      "nova_aba?": s.booleano(),
+    }),
+    efeito: "leitura",
+    rotulo: (a) => `Abrir ${a.documento ? `documento ${a.documento}` : `processo ${a.processo}`}`,
+    executar: async (a, ctx) => {
+      const r = await ctx.sei<{ modo: "visualizador" | "nova_aba"; url?: string; protocolo: string; documento?: string }>("sei.abrir", a);
+      if (r.modo === "nova_aba" && r.url) {
+        if (ctx.abrirAba) await ctx.abrirAba(r.url);
+        return { aberto: true, modo: "nova_aba", protocolo: r.protocolo, ...(r.documento ? { documento: r.documento } : {}) };
+      }
+      return { aberto: true, modo: "visualizador", protocolo: r.protocolo, ...(r.documento ? { documento: r.documento } : {}) };
+    },
   }),
 
   definirTool({
@@ -289,13 +356,15 @@ export const TOOLS_SEI: DefTool[] = [
   definirTool({
     nome: "processos_listar",
     descricao:
-      "Lista, filtra, agrupa e conta processos abertos na caixa da unidade (tipo, especifica\u00E7\u00E3o, atribui\u00E7\u00E3o, marcadores, anota\u00E7\u00F5es). Sigilosos s\u00F3 pelo n\u00FAmero.",
+      "Lista, filtra (multi-termo, marcador, anota\u00E7\u00E3o), agrupa e conta processos na caixa da unidade. Sigilosos s\u00F3 pelo n\u00FAmero.",
     parametros: s.objeto({
-      "filtro?": s.texto({ descricao: "Texto em tipo, especifica\u00E7\u00E3o, marcador ou anota\u00E7\u00E3o." }),
+      "filtro?": s.texto(),
+      "marcador?": s.texto(),
+      "anotacao?": s.texto(),
       "grupo?": s.texto({ enum: ["recebidos", "gerados"] }),
-      "atribuido_a?": s.texto({ descricao: "Sigla; '-' = sem atribui\u00E7\u00E3o." }),
+      "atribuido_a?": s.texto(),
       "apenas_novos?": s.booleano(),
-      "agrupar_por?": s.texto({ enum: ["tipo", "atribuido", "marcador", "grupo"], descricao: "Retorna contagens." }),
+      "agrupar_por?": s.texto({ enum: ["tipo", "atribuido", "marcador", "grupo"] }),
       "limite?": s.inteiro({ min: 1, max: 500 }),
       "pagina?": s.inteiro({ min: 1 }),
       "atualizar?": s.booleano(),
@@ -304,18 +373,33 @@ export const TOOLS_SEI: DefTool[] = [
     rotulo: () => "Listar processos da unidade",
     executar: async (a, ctx) => {
       let cache = ctx.estado?.cacheCaixa ?? null;
-      if (!cache || a.atualizar === true || a.apenas_novos === true || Date.now() - cache.quando > 120_000) {
+      const escopoHash = ctx.escopoAtual ? await ctx.escopoAtual(ctx.sinal).catch(() => null) : null;
+      if (!cache || a.atualizar === true || a.apenas_novos === true) {
         cache = { quando: Date.now(), dados: await ctx.sei("caixa.listar", {}) };
         if (ctx.estado) ctx.estado.cacheCaixa = cache;
+        if (escopoHash && ctx.indice) {
+          void ctx.indice.registrar(escopoHash, alimentarIndiceDaCaixa(cache.dados.processos), "caixa");
+        }
       }
       const norm = (x: unknown) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036F]/g, "").toLowerCase();
       let lista = cache.dados.processos;
       if (a.grupo) lista = lista.filter((p) => p.grupo === a.grupo);
       if (a.apenas_novos) lista = lista.filter((p) => p.novo);
       if (a.atribuido_a) lista = lista.filter((p) => (a.atribuido_a === "-" ? !p.atribuido : norm(p.atribuido) === norm(a.atribuido_a)));
-      if (a.filtro) {
-        const f = norm(a.filtro);
-        lista = lista.filter((p) => norm([p.tipo, p.especificacao, ...((p.sinais as string[]) ?? [])].join(" ")).includes(f));
+      if (a.filtro || a.marcador || a.anotacao) {
+        const idxLista = escopoHash && ctx.indice ? await ctx.indice.listar(escopoHash).catch(() => []) : [];
+        const idxMapa = new Map(idxLista.map((e) => [e.protocolo, e]));
+        const apelidos = escopoHash && ctx.apelidos ? await ctx.apelidos.lerRegras(escopoHash).catch(() => []) : [];
+        lista = filtrarProcessosDaCaixaMultiTermo(
+          lista,
+          {
+            filtro: a.filtro ? String(a.filtro) : undefined,
+            marcador: a.marcador ? String(a.marcador) : undefined,
+            anotacao: a.anotacao ? String(a.anotacao) : undefined,
+          },
+          idxMapa,
+          apelidos,
+        );
       }
       const completos = cache.dados.completa !== false && cache.dados.total === cache.dados.processos.length;
       const cobertura = { filtro_ativo: cache.dados.filtro ?? null, total_fonte: cache.dados.total, lidos: cache.dados.processos.length,
@@ -374,7 +458,37 @@ export const TOOLS_SEI: DefTool[] = [
     efeito: "leitura",
     rotulo: (a) => `Consultar ${a.processo}`,
     executar: async (a, ctx) => {
-      const p = await ctx.sei<{ interessados: string[] }>("processo.consultar", a);
+      const p = await ctx.sei<{
+        protocolo?: string;
+        tipo?: string;
+        especificacao?: string;
+        interessados: string[];
+        assuntos?: string[];
+        observacao?: string;
+        nivel?: string;
+        marcadores?: Array<{ nome?: string } | string>;
+      }>("processo.consultar", a);
+      if (ctx.indice && ctx.escopoAtual) {
+        const eh = await ctx.escopoAtual(ctx.sinal).catch(() => null);
+        if (eh) {
+          void ctx.indice.registrar(
+            eh,
+            [
+              {
+                protocolo: p.protocolo || String(a.processo),
+                tipo: p.tipo,
+                especificacao: p.especificacao,
+                interessados: p.interessados,
+                assuntos: p.assuntos,
+                observacao: p.observacao,
+                nivel: p.nivel,
+                marcadores: (p.marcadores ?? []).map((m) => (typeof m === "string" ? m : String(m?.nome ?? ""))).filter(Boolean),
+              },
+            ],
+            "consulta",
+          );
+        }
+      }
       ctx.pessoasVistas(p.interessados ?? []);
       // Especificação, interessado e anotação são texto livre digitado por
       // gente — inclusive por quem protocola de fora. Mesma marcação do
@@ -418,7 +532,29 @@ export const TOOLS_SEI: DefTool[] = [
     efeito: "leitura",
     rotulo: (a) => `Documentos de ${a.processo}`,
     executar: async (a, ctx) => {
-      const r = await ctx.sei<{ documentos: Array<Record<string, unknown>> }>("processo.arvore", { processo: a.processo });
+      const r = await ctx.sei<{ protocolo?: string; tipo?: string; nivel?: string; documentos: Array<Record<string, unknown>> }>("processo.arvore", { processo: a.processo });
+      if (ctx.indice && ctx.escopoAtual) {
+        const eh = await ctx.escopoAtual(ctx.sinal).catch(() => null);
+        if (eh) {
+          void ctx.indice.registrar(
+            eh,
+            [
+              {
+                protocolo: r.protocolo || String(a.processo),
+                tipo: r.tipo,
+                nivel: r.nivel,
+                documentosResumo: (r.documentos ?? []).map((d) => ({
+                  numero: String(d.numero ?? ""),
+                  titulo: String(d.titulo ?? ""),
+                  unidade: d.unidade ? String(d.unidade) : undefined,
+                  nivel: d.nivel ? String(d.nivel) : undefined,
+                })),
+              },
+            ],
+            "arvore",
+          );
+        }
+      }
       const norm = (x: unknown) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036F]/g, "").toLowerCase();
       let docs = r.documentos;
       if (a.filtro) docs = docs.filter((d) => norm(d.titulo).includes(norm(a.filtro)));

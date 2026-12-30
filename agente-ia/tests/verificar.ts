@@ -55,6 +55,8 @@ import { verificarModelosRotina } from "./verificar-modelos-rotina";
 import { verificarPainelUx } from "./verificar-painel-ux";
 import { verificarIndiceApelidos } from "./verificar-indice-apelidos";
 import { verificarPonteAcoes } from "./verificar-ponte-acoes";
+import { verificarBuscaInteligente } from "./verificar-busca-inteligente";
+import { verificarJornadasPraticas } from "./verificar-jornadas-praticas";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -147,4 +149,6 @@ verificarModelosRotina();
 verificarPainelUx();
 await verificarIndiceApelidos();
 await verificarPonteAcoes();
+await verificarBuscaInteligente();
+await verificarJornadasPraticas();
 resumo();

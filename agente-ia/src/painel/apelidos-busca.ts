@@ -31,17 +31,24 @@ export interface ResultadoAnaliseApelidos {
   erros: string[];
 }
 
+/** Normaliza acentos, caixa e indicadores ordinais (4ª -> 4a, 31º -> 31o) para busca. */
+export function normalizarBusca(texto: string): string {
+  return normalizarTexto(texto)
+    .replace(/\u00AA/g, "a")
+    .replace(/[\u00BA\u00B0]/g, "o");
+}
+
 /**
  * Expande padrões administrativos recorrentes da SME-RJ (ex.: "4ª CRE", "R.A 31", "31ª RA").
  * Toda expansão é transparente para ser relatada em `motivos_correspondencia`.
  */
 export function expandirPadroesMunicipais(consulta: string): ExpansaoMunicipal[] {
-  const norm = normalizarTexto(consulta);
+  const norm = normalizarBusca(consulta);
   const saida: ExpansaoMunicipal[] = [];
   if (!norm) return saida;
 
   let numeroCre: string | null = null;
-  for (const m of norm.matchAll(/\b(\d{1,2})\s*[aºª°]?\s*cre\b/g)) {
+  for (const m of norm.matchAll(/\b(\d{1,2})\s*a?\s*cre\b/g)) {
     const n = String(Number(m[1]));
     numeroCre = n.padStart(2, "0");
     saida.push({
@@ -51,7 +58,7 @@ export function expandirPadroesMunicipais(consulta: string): ExpansaoMunicipal[]
   }
 
   const rasVistas = new Set<string>();
-  for (const m of norm.matchAll(/(?:\br\.?\s*a\.?\s*(\d{1,2})\b|\b(\d{1,2})\s*[aºª°]?\s*r\.?\s*a\.?\b)/g)) {
+  for (const m of norm.matchAll(/(?:\br\.?\s*a\.?\s*(\d{1,2})\b|\b(\d{1,2})\s*a?\s*r\.?\s*a\.?\b)/g)) {
     const raRaw = m[1] ?? m[2];
     if (!raRaw) continue;
     const ra = String(Number(raRaw)).padStart(2, "0");
