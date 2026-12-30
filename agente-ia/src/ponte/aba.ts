@@ -327,10 +327,18 @@ function iniciar(): void {
         throw new ErroSei("SEI_CONTEXTO_MUDOU", "A unidade ou sess\u00E3o mudou antes da opera\u00E7\u00E3o. Nenhuma a\u00E7\u00E3o foi iniciada.");
       }
     }
-    const r = await executarOperacao(sei, op, parametros, sinal);
-    // A tela acompanha a escrita, mas DEPOIS de responder: o painel não espera
-    // o recarregamento da árvore para mostrar que o documento foi criado.
-    void acompanharNaTela(op, parametros, r);
+    const parametrosComTela =
+      op === "sei.abrir"
+        ? {
+            ...parametros,
+            processo_atual_id: new URL(location.href).searchParams.get("id_procedimento") ?? "",
+            processo_atual_protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
+          }
+        : parametros;
+    const r = await executarOperacao(sei, op, parametrosComTela, sinal);
+    // A tela acompanha a escrita (e `sei.abrir` in-place), mas DEPOIS de responder:
+    // o painel não espera o recarregamento da árvore para confirmar.
+    void acompanharNaTela(op, parametrosComTela, r);
     return r;
   });
   instalarEntradaNoMenu();
@@ -557,7 +565,11 @@ function instalarEntradaNoMenu(): void {
  */
 async function acompanharNaTela(op: string, args: Record<string, unknown>, resultado: unknown): Promise<void> {
   try {
-    const alvo = alvoParaMostrar(op, args, resultado);
+    const processoAtual = {
+      idProcedimento: new URL(location.href).searchParams.get("id_procedimento") ?? "",
+      protocolo: lerTela(document, location.href).processo?.protocolo ?? "",
+    };
+    const alvo = alvoParaMostrar(op, args, resultado, processoAtual);
     if (!alvo) return;
     if (alvo.recarregarArvore) await recarregarArvore(document);
     await abrirNoVisualizador(document, alvo);

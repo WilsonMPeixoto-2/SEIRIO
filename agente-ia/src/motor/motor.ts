@@ -21,6 +21,8 @@ import { planoDeBlocos } from "../tools/lote-blocos";
 import { confirmarResultadoDeBloco, pendenciaDaEscrita, retornoLeituraSei, type EtapaRealizada } from "./resultado-plano";
 import { validar } from "./esquema";
 import type { ContextoTool, DefTool, EstadoConversa, RegistroTools, ServicoDeImagens } from "./tools";
+import type { RepositorioApelidosBusca } from "../painel/apelidos-busca";
+import type { RepositorioIndiceMetadados } from "../painel/indice-metadados";
 import type {
   ChamadaTool,
   DecisaoPlano,
@@ -55,6 +57,14 @@ export interface OpcoesMotor {
   imagens?: ServicoDeImagens;
   /** Guarda um fato sobre a unidade (ver painel/memoria.ts). */
   lembrar?: (fato: string) => Promise<{ guardado: boolean; motivo?: string }>;
+  /** Abre uma URL assinada do SEI em nova aba sem perder a aba atual (`chrome.tabs.create`). */
+  abrirAba?: (url: string) => Promise<void>;
+  /** Índice local passivo de metadados não sigilosos. */
+  indice?: RepositorioIndiceMetadados;
+  /** Apelidos de busca configurados pelo usuário. */
+  apelidos?: RepositorioApelidosBusca;
+  /** Hash SHA-256 do escopo atual (host|login|unidade). */
+  escopoAtual?: (sinal: AbortSignal) => Promise<string | null>;
   /** Lê a tela atual da aba do SEI. */
   tela?: (sinal: AbortSignal) => Promise<TelaAtual | null>;
   limitePassos?: number;
@@ -352,6 +362,10 @@ export class Motor {
       ...(this.o.delegar ? { delegar: this.o.delegar } : {}),
       ...(this.o.imagens ? { imagens: this.o.imagens } : {}),
       ...(this.o.lembrar ? { lembrar: this.o.lembrar } : {}),
+      ...(this.o.abrirAba ? { abrirAba: this.o.abrirAba } : {}),
+      ...(this.o.indice ? { indice: this.o.indice } : {}),
+      ...(this.o.apelidos ? { apelidos: this.o.apelidos } : {}),
+      ...(this.o.escopoAtual ? { escopoAtual: this.o.escopoAtual } : {}),
       ...extra,
     };
   }

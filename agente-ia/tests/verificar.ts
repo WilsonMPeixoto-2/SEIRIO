@@ -54,6 +54,7 @@ import { verificarAtalhoTopo } from "./verificar-atalho-topo";
 import { verificarModelosRotina } from "./verificar-modelos-rotina";
 import { verificarPainelUx } from "./verificar-painel-ux";
 import { verificarIndiceApelidos } from "./verificar-indice-apelidos";
+import { verificarPonteAcoes } from "./verificar-ponte-acoes";
 import { resumo } from "./util";
 
 await verificarMotor();
@@ -145,4 +146,5 @@ verificarAtalhoTopo();
 verificarModelosRotina();
 verificarPainelUx();
 await verificarIndiceApelidos();
+await verificarPonteAcoes();
 resumo();
