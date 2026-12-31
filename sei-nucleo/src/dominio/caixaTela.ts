@@ -47,7 +47,8 @@ export function caixaInteira(doc: Document): boolean {
   for (const id of ["#tblProcessosRecebidos", "#tblProcessosGerados"]) {
     const t = doc.querySelector(id);
     if (!t) continue;
-    const total = Number(/\((\d+)\s+registro/.exec(t.querySelector("caption")?.textContent ?? "")?.[1] ?? Number.NaN);
+    const bruto = /\(([\d.]+)\s+registro/.exec(t.querySelector("caption")?.textContent ?? "")?.[1];
+    const total = bruto ? Number(bruto.replace(/\./g, "")) : Number.NaN;
     if (!Number.isFinite(total) || total > t.querySelectorAll("tr[id^='P']").length) return false;
   }
   return true;

@@ -8,7 +8,7 @@
     "reason": "Relé exclusivo do manifest MV2 do Firefox (não usado no Chrome MV3). Removido do instalador Chrome em DEAD_FILES_1_4_9."
   },
   "js/sei-nucleo.js": {
-    "sha256": "300d49637c19c7111a1de5371410806191cd478d27ba19c4aac2a08ed25c1535",
-    "reason": "IIFE legado removido do instalador; hash recompilado conferido após evolução de cobertura da caixa, descoberta de referências, opções sem processo, complemento ajax, linkTela e filtros completos de pesquisa em sei-nucleo na 1.5.15. Os consumidores atuais empacotam os imports do fonte nos próprios módulos. Nenhuma alteração na exclusão."
+    "sha256": "b9df5be90df28a0974cc997d028e797f17d7e888fd3c6cb7e5d218daf71c1755",
+    "reason": "IIFE legado removido do instalador; hash recompilado conferido após correção de leitura do separador de milhar no caption da caixa em sei-nucleo/src/dominio/caixa.ts e caixaTela.ts na 1.5.16. Os consumidores atuais empacotam os imports do fonte nos próprios módulos. Nenhuma alteração na exclusão."
   }
 }

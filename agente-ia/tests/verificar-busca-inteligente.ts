@@ -17,6 +17,7 @@ import {
   TOOL_BUSCA_INTELIGENTE,
 } from "../src/tools/busca-inteligente";
 import { ErroSei } from "@nucleo/sessao/erros";
+import { promptSistema } from "../src/motor/prompt";
 import { retornoLeituraSei } from "../src/motor/resultado-plano";
 import { TOOLS_SEI } from "../src/tools/sei";
 import type { ContextoTool } from "../src/motor/tools";
@@ -289,5 +290,106 @@ export async function verificarBuscaInteligente(): Promise<void> {
       resultados: Array<{ protocolo: string }>;
     };
     checar("fallback de typo unico ('conlurb') no orgao encontra contato COMLURB e localiza processo", rTypo.resultados.some((x) => x.protocolo === "000704.099111/2025-10"), rTypo);
+  }
+
+  secao("busca-inteligente 1.5.16: fallback multi-palavras (TOP RIO CRE), hibrido com caixa filtrada e retorno calmo");
+  {
+    // 1. Consulta multi-palavras com termos genericos ("TOP RIO CRE" e "top rio onibus contrato") tenta "top rio" antes de cair em "contrato"/"top"
+    const consultasEnviadas: string[] = [];
+    const seiTopRio = async (op: string, args?: Record<string, unknown>) => {
+      if (op === "caixa.listar") {
+        return { total: 500, completa: false, filtro: "visualização detalhada (use a resumida)", processos: [] };
+      }
+      if (op === "favoritos.escopo") return null;
+      if (op === "pesquisar") {
+        const q = String(args?.texto ?? "");
+        consultasEnviadas.push(q);
+        if (q === "top rio" || q === '"top rio"') {
+          return {
+            total: 2,
+            resultados: [
+              { protocolo: "000704.088801/2026-11", tipoProcesso: "Acompanhamento de Contrato", unidade: "E/SUBG/CCPAR", data: "10/11/2026" },
+            ],
+          };
+        }
+        return { total: 0, resultados: [] };
+      }
+      return {};
+    };
+
+    const tTop1 = criarContextoTeste(seiTopRio);
+    const rTop1 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "TOP RIO CRE" }, tTop1.ctx)) as {
+      estado_leitura: string;
+      cobertura: { caixa: { completa: boolean; filtro_ativo: string | null } };
+      resultados: Array<{ protocolo: string }>;
+    };
+    checar(
+      "TOP RIO CRE faz fallback para 'top rio' (sem cair em 'top' isolado) e encontra processo na primeira chamada",
+      consultasEnviadas.includes("top rio") && rTop1.resultados.some((x) => x.protocolo === "000704.088801/2026-11"),
+      { consultasEnviadas, rTop1 },
+    );
+    checar(
+      "busca hibrida com pesquisa SEI bem-sucedida nao vira estado_leitura='parcial' so porque a caixa estava filtrada",
+      rTop1.estado_leitura === "concluida" && rTop1.cobertura.caixa.filtro_ativo === "visualização detalhada (use a resumida)",
+      rTop1,
+    );
+
+    consultasEnviadas.length = 0;
+    const tTop2 = criarContextoTeste(seiTopRio);
+    const rTop2 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "top rio ônibus contrato" }, tTop2.ctx)) as {
+      estado_leitura: string;
+      resultados: Array<{ protocolo: string }>;
+    };
+    checar(
+      "top rio onibus contrato remove genericos e tenta 'top rio' (em vez de 'contrato')",
+      consultasEnviadas.includes("top rio") && !consultasEnviadas.includes("contrato") && rTop2.resultados.length === 1,
+      { consultasEnviadas, rTop2 },
+    );
+
+    // 2. Resultado vindo do SEI para "TOP RIO 4ª CRE" nao e descartado quando unidade do resultado e outra (ex.: E/SUBG)
+    consultasEnviadas.length = 0;
+    const tTop3 = criarContextoTeste(seiTopRio);
+    const rTop3 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "TOP RIO 4ª CRE" }, tTop3.ctx)) as {
+      resultados: Array<{ protocolo: string }>;
+    };
+    checar(
+      "resultado da pesquisa no orgao para 'TOP RIO 4ª CRE' nao e descartado por falta de '4ª CRE' na sigla da unidade",
+      rTop3.resultados.some((x) => x.protocolo === "000704.088801/2026-11"),
+      rTop3,
+    );
+
+    // 3. retornoLeituraSei separa aviso calmo (parcial) de falha real (indisponivel) e remove mensagem alarmista antiga
+    const retParcialFiltro = retornoLeituraSei("processos_listar", {
+      estado_leitura: "parcial",
+      filtro_ativo: "visualização detalhada (use a resumida)",
+      lidos: 50,
+      total_fonte: 50,
+    });
+    checar(
+      "retornoLeituraSei para caixa filtrada usa nivel='aviso' (nao falha vermelha) e explica filtro sem texto alarmista",
+      retParcialFiltro?.nivel === "aviso" &&
+        !/Confira as falhas/i.test(retParcialFiltro.detalhe) &&
+        /filtro|detalhada/i.test(retParcialFiltro.detalhe),
+      retParcialFiltro,
+    );
+    const retParcialPag = retornoLeituraSei("documentos_pesquisar_variantes", {
+      estado_leitura: "parcial",
+      consultas_com_falha: 0,
+    });
+    checar(
+      "retornoLeituraSei para paginacao normal sem falha usa nivel='aviso' e texto calmo",
+      retParcialPag?.nivel === "aviso" && !/Confira as falhas/i.test(retParcialPag.detalhe),
+      retParcialPag,
+    );
+    const retIndisp = retornoLeituraSei("processos_buscar_inteligente", { estado_leitura: "indisponivel" });
+    checar(
+      "retornoLeituraSei reserva nivel='falha' para leitura indisponivel",
+      retIndisp?.ok === false && retIndisp?.nivel === "falha",
+      retIndisp,
+    );
+
+    // 4. Prompt orienta o modelo a nao entrar em loop de repeticao de buscas
+    const prompt = promptSistema(null, new Date("2026-12-30T12:00:00Z"));
+    checar("promptSistema inclui disciplina contra loop de buscas repetidas", /2 ou 3|não repita|ciclo/i.test(prompt), prompt);
   }
 }

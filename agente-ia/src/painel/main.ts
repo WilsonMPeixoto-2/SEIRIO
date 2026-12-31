@@ -50,7 +50,8 @@ import {
   type TemaPainel,
 } from "./tema";
 import { ocultarModelo, montarPedidoModelo, paraSkillEditavel, restaurarModelos, type ModeloRotina } from "./modelos-rotina";
-import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, formatarPedidoPesquisa, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "./modelos-ui";
+import { agruparItensConversa, renderizarAtividadeGrupo, type EstadoAtividade, type ItemAtividade } from "./atividade-ui";
 import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "./config-ui";
 import { RepositorioApelidosBusca } from "./apelidos-busca";
 import { RepositorioIndiceMetadados } from "./indice-metadados";
@@ -163,7 +164,7 @@ type Item =
   /** `diagnostico`: o log de auditoria que o botão de copiar leva junto. */
   | { tipo: "erro"; texto: string; ms?: number; diagnostico?: Diagnostico }
   /** `nome`: o nome técnico da ferramenta. O `rotulo` não serve ao diagnóstico — ele traz número de processo. */
-  | { tipo: "tool"; rotulo: string; nome?: string; estado: "rodando" | "ok" | "falha"; detalhe?: string; acao?: string; desfeita?: boolean };
+  | { tipo: "tool"; rotulo: string; nome?: string; estado: EstadoAtividade; detalhe?: string; acao?: string; desfeita?: boolean };
 
 type ItemAgente = { tipo: "agente"; texto: string; ms?: number };
 
@@ -544,6 +545,7 @@ class App {
   private baixados: Baixado[] = [];
   private elStatusConfig!: HTMLElement;
   private toolsEl = new Map<string, { el: HTMLElement; item: Extract<Item, { tipo: "tool" }> }>();
+  private elGrupoAtividadeAtual: HTMLDetailsElement | null = null;
 
   async iniciar(): Promise<void> {
     await this.ponte.iniciar();
@@ -746,8 +748,22 @@ class App {
         fecharMenus();
       }
     });
-    document.addEventListener("click", () => fecharMenus());
-    document.addEventListener("keydown", (ev) => ev.key === "Escape" && fecharMenus(true));
+    const fecharMenusModelo = (alvo?: EventTarget | null) => {
+      const el = alvo instanceof Element ? alvo.closest("details.modelo-menu") : null;
+      for (const m of this.raiz.querySelectorAll<HTMLDetailsElement>("details.modelo-menu[open]")) {
+        if (m !== el) m.open = false;
+      }
+    };
+    document.addEventListener("click", (ev) => {
+      fecharMenus();
+      fecharMenusModelo(ev.target);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        fecharMenus(true);
+        fecharMenusModelo();
+      }
+    });
 
     this.elEntrada.addEventListener("keydown", (ev) => {
       // Com a lista de skills aberta, as setas e o Enter são dela.
@@ -3451,6 +3467,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   // ------------------------------------------------------------- transcrição
 
   private adicionar(item: Item): HTMLElement {
+    this.elGrupoAtividadeAtual = null;
     this.transcricao.push(item);
     const el = this.desenharItem(item);
     this.elConversa.querySelector(".vazio")?.remove();
@@ -3458,6 +3475,34 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     if (this.tickPensando) this.elConversa.append(this.elPensando);
     this.rolar();
     return el;
+  }
+
+  /** Atualiza (ou cria) o bloco recolhível das leituras consecutivas no fim da conversa. */
+  private atualizarGrupoAtividade(): HTMLDetailsElement {
+    const grupo: ItemAtividade[] = [];
+    for (let i = this.transcricao.length - 1; i >= 0; i -= 1) {
+      const it = this.transcricao[i];
+      if (it.tipo === "tool" && !it.acao) grupo.unshift(it);
+      else break;
+    }
+    const novo = renderizarAtividadeGrupo(grupo);
+    if (this.elGrupoAtividadeAtual?.open) novo.open = true;
+    this.elConversa.querySelector(".vazio")?.remove();
+    if (this.elGrupoAtividadeAtual?.isConnected) {
+      this.elGrupoAtividadeAtual.replaceWith(novo);
+    } else {
+      this.elConversa.append(novo);
+    }
+    if (this.tickPensando) this.elConversa.append(this.elPensando);
+    this.elGrupoAtividadeAtual = novo;
+    this.rolar();
+    return novo;
+  }
+
+  private desenharTranscricao(itens: readonly Item[]): HTMLElement[] {
+    return agruparItensConversa(itens).map((bloco) =>
+      bloco.tipo === "grupo-atividade" ? renderizarAtividadeGrupo(bloco.itens) : this.desenharItem(bloco.item),
+    );
   }
 
   /**
@@ -3525,6 +3570,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   }
 
   private redesenhar(): void {
+    this.elGrupoAtividadeAtual = null;
     if (this.arquivada) {
       const a = this.arquivada;
       this.elConversa.replaceChildren(
@@ -3535,14 +3581,14 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           h("span", {}, `${a.titulo} \u2014 ${new Date(a.quando).toLocaleString("pt-BR")}. S\u00F3 leitura.`),
           h("button", { class: "plana", onclick: () => void this.novaConversa() }, "Nova conversa"),
         ),
-        ...(a.itens as Item[]).map((i) => this.desenharItem(i)),
+        ...this.desenharTranscricao(a.itens as Item[]),
       );
       this.mostrarUso();
       this.desenharTarefas();
       this.estadoEnvio();
       return;
     }
-    this.elConversa.replaceChildren(...this.transcricao.map((i) => this.desenharItem(i)));
+    this.elConversa.replaceChildren(...this.desenharTranscricao(this.transcricao));
     if (!this.transcricao.length) this.elConversa.append(this.boasVindas());
     this.mostrarUso();
     this.desenharTarefas();
@@ -3617,15 +3663,16 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
   }
 
   private pesquisarDestaque(termo: string): void {
+    const pedido = formatarPedidoPesquisa(termo);
     if (this.config.chave) {
-      void this.enviar(`Pesquise no SEI (usando busca inteligente multi-metadados) por: ${termo}`);
+      void this.enviar(pedido);
       return;
     }
     if (this.ponte.atual()) {
-      void this.executarTarefaLocal("processos_listar", { filtro: termo, limite: 20 }, `Pesquisar na caixa: ${termo}`);
+      void this.executarTarefaLocal("processos_listar", { filtro: termo, limite: 20 }, pedido);
       return;
     }
-    this.prepararNoCompositor(`Pesquise no SEI por: ${termo}`);
+    this.prepararNoCompositor(pedido);
   }
 
   private botoesDeTarefa(role?: "menuitem"): HTMLButtonElement[] {
@@ -3669,8 +3716,30 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
     });
     return h(
       "div", { class: "vazio" },
-      h("h2", {}, "Ol\u00E1! Como posso ajudar agora?"),
+      h("h2", {}, "Como posso ajudar no SEI hoje?"),
       pesquisaHero,
+      prateleiraModelos,
+      h(
+        "section",
+        { class: "acoes-guiadas-bloco", "aria-label": "A\u00E7\u00F5es r\u00E1pidas" },
+        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "A\u00E7\u00F5es r\u00E1pidas")),
+        h(
+          "div",
+          { class: "acoes-rapidas-grid" },
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Consulta direta na caixa, sem depender do modelo.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
+            "Ver processos novos recebidos",
+          ),
+          h(
+            "button",
+            { type: "button", class: "acao-chip", title: "Primeiros 20 processos e cobertura da consulta.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
+            "Ver caixa de entrada",
+          ),
+          ...this.botoesDeTarefa(),
+          h("button", { type: "button", class: "acao-chip", title: "Criar, ativar ou revisar uma rotina.", onclick: rotinas }, "Tarefas agendadas"),
+        ),
+      ),
       h(
         "div",
         { class: "entrada-config assistente-conexoes", role: "status" },
@@ -3709,28 +3778,6 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
           ),
         ),
       ),
-      h(
-        "section",
-        { class: "acoes-guiadas-bloco", "aria-label": "A\u00E7\u00F5es r\u00E1pidas" },
-        h("div", { class: "secao-cabecalho" }, h("span", { class: "secao-titulo" }, "A\u00E7\u00F5es r\u00E1pidas")),
-        h(
-          "div",
-          { class: "acoes-rapidas-grid" },
-          h(
-            "button",
-            { type: "button", class: "acao-chip", title: "Consulta direta na caixa, sem depender do modelo.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", apenas_novos: true, limite: 20 }, "Ver processos novos recebidos") },
-            "Ver processos novos recebidos",
-          ),
-          h(
-            "button",
-            { type: "button", class: "acao-chip", title: "Primeiros 20 processos e cobertura da consulta.", onclick: () => void this.executarTarefaLocal("processos_listar", { grupo: "recebidos", limite: 20 }, "Ver caixa de entrada") },
-            "Ver caixa de entrada",
-          ),
-          ...this.botoesDeTarefa(),
-          h("button", { type: "button", class: "acao-chip", title: "Criar, ativar ou revisar uma rotina.", onclick: rotinas }, "Tarefas agendadas"),
-        ),
-      ),
-      prateleiraModelos,
       this.config.chave ? h("details", { class: "pedidos-contextuais" },
         h("summary", {}, h("strong", {}, "Sugest\u00F5es para a tela atual")),
         h("div", { class: "sugestoes" }, ...sugestoesPara(this.tela).map(a =>
@@ -3766,6 +3813,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       texto: (delta) => {
         if (this.idConversa !== conversa) return;
         if (!this.bolhaAtual) {
+          this.elGrupoAtividadeAtual = null;
           this.pensar(false);
           const el = h("div", { class: "msg agente" });
           this.elConversa.querySelector(".vazio")?.remove();
@@ -3794,16 +3842,22 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       toolIniciada: (id, nome, rotulo) => {
         this.fecharBolha();
         const item: Extract<Item, { tipo: "tool" }> = { tipo: "tool", rotulo, nome, estado: "rodando" };
-        this.toolsEl.set(id, { el: this.adicionar(item), item });
+        this.transcricao.push(item);
+        this.toolsEl.set(id, { el: this.atualizarGrupoAtividade(), item });
       },
-      toolTerminada: (id, ok, resumo) => {
+      toolTerminada: (id, ok, resumo, nivel) => {
         const t = this.toolsEl.get(id);
         if (!t) return;
         if (!ok && (t.item.nome === "documentos_pesquisar_variantes" || t.item.nome === "blocos_acompanhar")) {
           this.rotinaEmCurso?.leiturasSemConfirmacao.push(resumo || "Leitura sem confirmação.");
         }
-        Object.assign(t.item, { estado: ok ? "ok" : "falha", detalhe: resumo || undefined });
-        t.el.replaceWith(this.desenharItem(t.item));
+        const estadoFinal: EstadoAtividade = nivel ?? (ok ? "ok" : "falha");
+        Object.assign(t.item, { estado: estadoFinal, detalhe: resumo || undefined });
+        if (t.item.acao) {
+          this.redesenhar();
+        } else {
+          this.atualizarGrupoAtividade();
+        }
         this.toolsEl.delete(id);
       },
       escritaFeita: (id, tool, args, resultado) => {

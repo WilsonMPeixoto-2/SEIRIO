@@ -6,7 +6,9 @@
  */
 
 import { DOMParser } from "linkedom";
-import { lerLinhaCaixa } from "../src/dominio/caixa";
+import { lerLinhaCaixa, listarCaixa } from "../src/dominio/caixa";
+import { caixaInteira } from "../src/dominio/caixaTela";
+import type { Sei } from "../src/sei";
 import { checar, secao } from "./util";
 
 function linha(extra: string, rotulo = ""): Element {
@@ -46,4 +48,38 @@ export async function verificarCaixaSei40(): Promise<void> {
   checar("sem atribuição e com a coluna de prazo: vazio", g?.atribuido === "", g);
   const h = lerLinhaCaixa(tr(atrib), "recebidos");
   checar("sem coluna do SEI Pro continua lendo", h?.atribuido === "teste", h);
+
+  secao("caixa da unidade: milhar com ponto no caption (SEI 5.0.5)");
+  {
+    const docMilhar = new DOMParser().parseFromString(
+      `<html><body>
+        <form id="frmProcedimentoControlar" action="controlador.php?acao=procedimento_controlar">
+          <input type="hidden" id="hdnTipoVisualizacao" name="hdnTipoVisualizacao" value="R">
+          <input type="hidden" id="hdnMeusProcessos" name="hdnMeusProcessos" value="T">
+          <input type="hidden" id="hdnRecebidosPaginaAtual" name="hdnRecebidosPaginaAtual" value="0">
+          <input type="hidden" id="hdnGeradosPaginaAtual" name="hdnGeradosPaginaAtual" value="0">
+          <div id="divRecebidos">
+            <table id="tblProcessosRecebidos">
+              <caption class="infraCaption">Processos recebidos (1.250 registros - 1 a 2):</caption>
+              <tr id="P1"><td><input type="checkbox" value="1" title="000704.000001/2026-01" aria-label="Tipo SDP / Especificação A"></td><td></td><td><a href="controlador.php?acao=procedimento_trabalhar&id_procedimento=1">000704.000001/2026-01</a></td><td></td></tr>
+              <tr id="P2"><td><input type="checkbox" value="2" title="000704.000002/2026-02" aria-label="Tipo SDP / Especificação B"></td><td></td><td><a href="controlador.php?acao=procedimento_trabalhar&id_procedimento=2">000704.000002/2026-02</a></td><td></td></tr>
+            </table>
+          </div>
+          <div id="divGerados"></div>
+        </form>
+      </body></html>`,
+      "text/html",
+    ) as unknown as Document;
+    checar("caixaInteira reconhece total com ponto de milhar (1.250 > 2 linhas => false)", caixaInteira(docMilhar) === false);
+
+    const seiFake = {
+      linkMenu: () => "controlador.php?acao=procedimento_controlar",
+      http: {
+        obter: async () => ({ url: "https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_controlar", doc: docMilhar }),
+        enviar: async () => ({ url: "https://prefeitura.sei.rio/sei/controlador.php?acao=procedimento_controlar", doc: docMilhar }),
+      },
+    } as unknown as Sei;
+    const res = await listarCaixa(seiFake, { limite: 2 });
+    checar("listarCaixa le total=1250 com ponto de milhar (sem zerar nem tratar como ausente)", res.total === 1250 && res.processos.length === 2, res);
+  }
 }

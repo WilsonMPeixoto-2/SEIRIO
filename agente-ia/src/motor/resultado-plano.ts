@@ -14,6 +14,7 @@ export function confirmarResultadoDeBloco(nome: string, resultado: unknown): str
 }
 
 export type EstadoLeituraSei = "concluida" | "sem_resultado" | "parcial" | "indisponivel";
+export type NivelResultadoTool = "ok" | "aviso" | "falha";
 
 export function estadoLeituraSei(total: number, falhas: number, encontrados: number, incompleta = false): EstadoLeituraSei {
   if (total === 0 || falhas >= total) return "indisponivel";
@@ -21,7 +22,21 @@ export function estadoLeituraSei(total: number, falhas: number, encontrados: num
   return encontrados > 0 ? "concluida" : "sem_resultado";
 }
 
-export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boolean; detalhe: string } | undefined {
+function detalheParcialHumano(r: Record<string, unknown>): string {
+  const filtroDireto = typeof r.filtro_ativo === "string" && r.filtro_ativo.trim() ? r.filtro_ativo.trim() : "";
+  const cob = r.cobertura as { caixa?: { filtro_ativo?: string | null } } | undefined;
+  const filtro = filtroDireto || (typeof cob?.caixa?.filtro_ativo === "string" ? cob.caixa.filtro_ativo.trim() : "");
+  if (filtro) return `Caixa filtrada no SEI: ${filtro}.`;
+  if (typeof r.consultas_com_falha === "number" && r.consultas_com_falha === 0) {
+    return "Exibindo os primeiros resultados da pesquisa.";
+  }
+  if (typeof r.lidos === "number" && typeof r.total_fonte === "number" && r.lidos < r.total_fonte) {
+    return `Exibindo ${r.lidos} de ${r.total_fonte} processos da caixa.`;
+  }
+  return "Consulta parcial — parte dos itens não pôde ser confirmada.";
+}
+
+export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boolean; nivel: NivelResultadoTool; detalhe: string } | undefined {
   if (
     tool !== "documentos_pesquisar_variantes" &&
     tool !== "blocos_acompanhar" &&
@@ -30,12 +45,12 @@ export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boole
   ) {
     return;
   }
-  const r = (resultado ?? {}) as { estado_leitura?: EstadoLeituraSei };
+  const r = (resultado ?? {}) as Record<string, unknown> & { estado_leitura?: EstadoLeituraSei };
   switch (r.estado_leitura) {
-    case "concluida": return { ok: true, detalhe: "" };
-    case "sem_resultado": return { ok: true, detalhe: "Nenhum resultado nas consultas confirmadas." };
-    case "parcial": return { ok: false, detalhe: "Leitura parcial. Confira as falhas ou páginas pendentes." };
-    default: return { ok: false, detalhe: "Leitura indisponível. Nenhum resultado pôde ser confirmado." };
+    case "concluida": return { ok: true, nivel: "ok", detalhe: "" };
+    case "sem_resultado": return { ok: true, nivel: "ok", detalhe: "Nenhum resultado encontrado." };
+    case "parcial": return { ok: false, nivel: "aviso", detalhe: detalheParcialHumano(r) };
+    default: return { ok: false, nivel: "falha", detalhe: "Consulta indisponível no SEI no momento." };
   }
 }
 
