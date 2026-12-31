@@ -9,7 +9,8 @@ import { recarregarIntocados, type CampoDaConfig } from "../src/painel/campos-co
 import { configPadrao } from "../src/painel/config";
 import { revelarCampoInvalido, rodapeCreditosAgpl, secaoAparencia, secaoBuscaLocal, secaoOpcoesAvancadas } from "../src/painel/config-ui";
 import { MODELOS_ROTINA_GAD } from "../src/painel/modelos-rotina";
-import { cartaoGuiaRapido, cartaoPesquisaDestaque, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
+import { cartaoGuiaRapido, cartaoPesquisaDestaque, formatarPedidoPesquisa, juntarComRascunho, menuDeModelos, secaoModelosRotina } from "../src/painel/modelos-ui";
+import { renderizarAtividadeGrupo, agruparItensConversa, type ItemAtividade } from "../src/painel/atividade-ui";
 import type { SkillUsuario } from "../src/painel/skills";
 import { checar, secao } from "./util";
 
@@ -75,23 +76,67 @@ export async function verificarPainelUx(): Promise<void> {
 
     const cards = [...secaoEl.querySelectorAll(".modelo-card")];
     checar("renderiza skill propria primeiro e depois os 4 modelos prontos", cards.length === 5 && Boolean(cards[0]?.textContent?.includes("Despacho Creche Parceira")), cards.length);
+    checar("explica em linguagem simples que clicar preenche sem enviar automaticamente", /nada é enviado automaticamente/i.test(secaoEl.textContent ?? ""));
+    checar("nao repete etiqueta 4a CRE/GAD em todos os cartoes prontos", !secaoEl.querySelector(".modelo-card:not(.proprio) .etiqueta"));
 
     const btnUsarPrestacao = secaoEl.querySelector<HTMLButtonElement>(`button[data-acao="usar"][data-modelo="${MODELOS_ROTINA_GAD[0]!.id}"]`);
-    checar("botao Usar existe com nome acessivel contendo Usar", Boolean(btnUsarPrestacao && btnUsarPrestacao.getAttribute("aria-label")?.startsWith("Usar")));
+    checar("botao principal usa texto claro Preencher pedido", Boolean(btnUsarPrestacao && btnUsarPrestacao.textContent === "Preencher pedido" && btnUsarPrestacao.getAttribute("aria-label")?.includes("Prestação de Contas")));
     btnUsarPrestacao?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
-    checar("Usar preserva rascunho previo e inclui protocolo sem limpar texto", caixa.startsWith("Rascunho ja escrito\n\n") && caixa.includes("000704.010786/2026-93"));
+    checar("Preencher pedido preserva rascunho previo e inclui protocolo sem limpar texto", caixa.startsWith("Rascunho ja escrito\n\n") && caixa.includes("000704.010786/2026-93"));
 
+    const menuOpcoes = secaoEl.querySelector<HTMLDetailsElement>(`details.modelo-menu[data-modelo="${MODELOS_ROTINA_GAD[1]!.id}"]`);
+    checar("menu discreto de opcoes existe no cartao pronto", Boolean(menuOpcoes && menuOpcoes.querySelector("summary")?.getAttribute("aria-label")?.includes("Baixa de Bens")));
     const btnPers = secaoEl.querySelector<HTMLButtonElement>(`button[data-acao="personalizar"][data-modelo="${MODELOS_ROTINA_GAD[1]!.id}"]`);
+    checar("acao secundaria tem rotulo claro Criar minha copia", btnPers?.textContent === "Criar minha cópia", btnPers?.textContent);
     btnPers?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
-    checar("Personalizar dispara callback com o modelo escolhido", personalizado === "gad-baixa-bens", personalizado);
+    checar("Criar minha copia dispara callback com o modelo escolhido", personalizado === "gad-baixa-bens", personalizado);
 
     const btnOcultar = secaoEl.querySelector<HTMLButtonElement>(`button[data-acao="ocultar"][data-modelo="${MODELOS_ROTINA_GAD[2]!.id}"]`);
+    checar("acao de ocultar tem rotulo claro Ocultar da lista", btnOcultar?.textContent === "Ocultar da lista", btnOcultar?.textContent);
     btnOcultar?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
-    checar("Ocultar dispara callback com o id do modelo pronto", ocultado === "gad-checklist-documental", ocultado);
+    checar("Ocultar da lista dispara callback com o id do modelo pronto", ocultado === "gad-checklist-documental", ocultado);
 
     const btnCriar = secaoEl.querySelector<HTMLButtonElement>('button[data-acao="criar-modelo"]');
     btnCriar?.dispatchEvent(new doc.defaultView!.Event("click", { bubbles: true }));
     checar("botao + Criar modelo dispara callback de criacao", criou === 1, criou);
+  });
+
+  secao("painel-ux 1.5.16: pedido de pesquisa limpo e atividade recolhivel sem vermelho falso");
+  {
+    const pedido = formatarPedidoPesquisa("TOP RIO CRE");
+    checar("pedido de pesquisa e natural e sem jargao tecnico", pedido === "Pesquisar no SEI: TOP RIO CRE" && !/multi-metadados|busca inteligente/i.test(pedido), pedido);
+  }
+  comDom((doc) => {
+    const passosOk: ItemAtividade[] = [
+      { tipo: "tool", rotulo: "Busca inteligente: Top Rio", nome: "processos_buscar_inteligente", estado: "ok" },
+      { tipo: "tool", rotulo: "Pesquisar no SEI: \"Top Rio\"", nome: "processos_pesquisar", estado: "ok" },
+    ];
+    const elOk = renderizarAtividadeGrupo(passosOk);
+    doc.body.append(elOk);
+    checar("consultas concluidas ficam recolhidas em um bloco calmo", elOk.tagName === "DETAILS" && !elOk.hasAttribute("open") && elOk.classList.contains("ok") && Boolean(elOk.querySelector("summary")?.textContent?.includes("Consultou o SEI (2 etapas)")), elOk.outerHTML);
+
+    const passosAviso: ItemAtividade[] = [
+      { tipo: "tool", rotulo: "Listar processos da unidade", nome: "processos_listar", estado: "aviso", detalhe: "Caixa filtrada no SEI (visualização detalhada)." },
+    ];
+    const elAviso = renderizarAtividadeGrupo(passosAviso);
+    doc.body.append(elAviso);
+    checar("leitura com filtro/paginacao usa estado calmo aviso (nunca falha vermelha) e nasce recolhida", elAviso.classList.contains("aviso") && !elAviso.classList.contains("falha") && !elAviso.hasAttribute("open"), elAviso.outerHTML);
+
+    const passosFalha: ItemAtividade[] = [
+      { tipo: "tool", rotulo: "Pesquisar no SEI: Top Rio", nome: "processos_pesquisar", estado: "falha", detalhe: "Consulta indisponível no SEI no momento." },
+    ];
+    const elFalha = renderizarAtividadeGrupo(passosFalha);
+    doc.body.append(elFalha);
+    checar("erro real abre o bloco automaticamente para visibilidade", elFalha.classList.contains("falha") && elFalha.hasAttribute("open"), elFalha.outerHTML);
+
+    const blocos = agruparItensConversa([
+      { tipo: "usuario", texto: "Pesquisar no SEI: TOP RIO CRE" },
+      { tipo: "tool", rotulo: "Busca 1", estado: "ok" },
+      { tipo: "tool", rotulo: "Busca 2", estado: "aviso", detalhe: "Caixa filtrada" },
+      { tipo: "tool", rotulo: "Atribuir processo", estado: "ok", acao: "acao-1" },
+      { tipo: "agente", texto: "Pronto." },
+    ]);
+    checar("agrupa apenas leituras consecutivas e mantem escrita com Desfazer visivel fora do grupo", blocos.length === 4 && blocos[1]?.tipo === "grupo-atividade" && blocos[1].itens.length === 2 && blocos[2]?.tipo === "item" && blocos[2].item.tipo === "tool" && blocos[2].item.acao === "acao-1", blocos);
   });
 
   secao("painel-ux: menu pesquisavel de Modelos no compositor");

@@ -219,6 +219,11 @@ const ICONES: Record<string, Forma[]> = {
     ["circle", { cx: "11", cy: "11", r: "7" }],
     ["path", { d: "m20 20-3.5-3.5" }],
   ],
+  maisPontos: [
+    ["circle", { cx: "5", cy: "12", r: "1.4", fill: "currentColor", stroke: "none" }],
+    ["circle", { cx: "12", cy: "12", r: "1.4", fill: "currentColor", stroke: "none" }],
+    ["circle", { cx: "19", cy: "12", r: "1.4", fill: "currentColor", stroke: "none" }],
+  ],
 };
 
 export function icone(nome: keyof typeof ICONES, tamanho = 18): SVGSVGElement {

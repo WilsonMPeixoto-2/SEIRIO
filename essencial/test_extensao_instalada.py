@@ -88,7 +88,7 @@ class InstalledExtension(unittest.TestCase):
     def test_background_settings_and_assistant(self):
         self.assertEqual(self.manifest['name'], 'SEIRIO Plus — SEI.RIO Essencial' if ATUALIZADO else 'SEI.RIO Essencial (SEI Pro Lab)')
         self.assertEqual(self.manifest['manifest_version'], 3)
-        self.assertEqual(self.manifest['version'], '3.9.5.27' if ATUALIZADO else '3.9.5.2')
+        self.assertEqual(self.manifest['version'], '3.9.5.28' if ATUALIZADO else '3.9.5.2')
         for relative_path, control in (
             ('/html/options.html', '#geral-conteudo input:visible'),
             ('/html/agente.html', '#app button:visible'),
@@ -1723,10 +1723,10 @@ class InstalledExtension(unittest.TestCase):
             ):
                 expect(page.locator('.modelos-rotina')).to_contain_text(titulo)
 
-            # 2. Usar modelo preserva rascunho ja digitado e NUNCA envia automaticamente.
+            # 2. Preencher pedido preserva rascunho ja digitado e NUNCA envia automaticamente.
             entrada = page.get_by_label('Mensagem', exact=True)
             entrada.fill('Conferir notas de outubro')
-            page.get_by_role('button', name='Usar Prestação de Contas (SDP / PDDE)', exact=True).click()
+            page.get_by_role('button', name='Preencher pedido: Prestação de Contas (SDP / PDDE)', exact=True).click()
             valor = entrada.input_value()
             self.assertTrue(valor.startswith('Conferir notas de outubro\n\n'), valor)
             self.assertIn('prestação de contas', valor.lower())
@@ -1747,8 +1747,9 @@ class InstalledExtension(unittest.TestCase):
             expect(page.locator('.msg.usuario')).to_have_count(0)
             self.assertEqual(page.evaluate('window.chamadasIA'), [])
 
-            # 4. Personalizar salva copia editavel em agenteIA_skills sem poluir antes disso.
-            page.get_by_role('button', name='Personalizar Baixa de Bens Móveis', exact=True).click()
+            # 4. Opcao A: menu discreto do cartao cria copia editavel em agenteIA_skills sem poluir antes disso.
+            page.locator('details.modelo-menu[data-modelo="gad-baixa-bens"] > summary').click()
+            page.get_by_role('menuitem', name='Criar minha cópia de Baixa de Bens Móveis', exact=True).click()
             dlg_modelo = page.get_by_role('dialog', name='Personalizar cópia do modelo')
             dlg_modelo.get_by_label('Nome do modelo', exact=True).fill('Baixa Bens 4ª CRE')
             dlg_modelo.get_by_role('button', name='Adicionar', exact=True).click()
@@ -1757,9 +1758,11 @@ class InstalledExtension(unittest.TestCase):
             salvas = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_skills')).agenteIA_skills || []")
             self.assertEqual([s['nome'] for s in salvas], ['Baixa Bens 4ª CRE'])
 
-            # 5. Ocultar rapidamente dois modelos preserva ambos sem perda de atualizacao.
-            page.get_by_role('button', name='Ocultar Checklist Documental do Processo', exact=True).click()
-            page.get_by_role('button', name='Ocultar Rascunho de Despacho Administrativo', exact=True).click()
+            # 5. Ocultar rapidamente dois modelos via menu discreto preserva ambos sem perda de atualizacao.
+            page.locator('details.modelo-menu[data-modelo="gad-checklist-documental"] > summary').click()
+            page.get_by_role('menuitem', name='Ocultar Checklist Documental do Processo da lista', exact=True).click()
+            page.locator('details.modelo-menu[data-modelo="gad-minuta-despacho"] > summary').click()
+            page.get_by_role('menuitem', name='Ocultar Rascunho de Despacho Administrativo da lista', exact=True).click()
             expect(page.locator('.modelos-rotina')).not_to_contain_text('Checklist Documental do Processo')
             expect(page.locator('.modelos-rotina')).not_to_contain_text('Rascunho de Despacho Administrativo')
             ocultos = page.evaluate("async () => (await chrome.storage.local.get('agenteIA_config')).agenteIA_config.modelosOcultos")
@@ -1815,6 +1818,95 @@ class InstalledExtension(unittest.TestCase):
             self.assertEqual(self.errors, [])
         finally:
             page.evaluate('async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); }')
+
+    @unittest.skipUnless(ATUALIZADO, 'Busca limpa, atividade recolhivel calma e layout responsivo na 1.5.16')
+    def test_agent_1516_busca_limpa_atividade_calma_e_layout_largo(self):
+        page = self.page
+        page.goto(self.origin + '/html/agente.html')
+        page.evaluate("""async () => {
+            await chrome.storage.session.clear();
+            await chrome.storage.sync.clear();
+            await chrome.storage.local.clear();
+            await chrome.storage.local.set({agenteIA_config: {chave:'fixture-local', reais:false, modelo:'modelo-teste', tema:'claro'}});
+        }""")
+        self.addCleanup(lambda: page.evaluate(
+            'async () => { await chrome.storage.local.clear(); await chrome.storage.sync.clear(); await chrome.storage.session.clear(); }'))
+        page.add_init_script("""(() => {
+            const original = chrome.runtime.onConnect.addListener.bind(chrome.runtime.onConnect);
+            chrome.runtime.onConnect.addListener = cb => {
+                original(cb);
+                chrome.windows.getCurrent().then(w => {
+                    let receber;
+                    const canal = 'seipro-agente';
+                    cb({name: canal, sender:{tab:{id:4323, windowId:w.id}},
+                        onMessage:{addListener:f => receber=f}, onDisconnect:{addListener(){}},
+                        postMessage(m) {
+                            if (!receber || m.tipo !== 'pedido') return;
+                            const a = m.args || {};
+                            let dados = {}, ok = true;
+                            if (m.op === 'sessao.escopo') dados = {host:'prefeitura.sei.rio',login:'wilson.peixoto',unidade:{id:'110000001',sigla:'E/4a.CRE/GAD'}};
+                            if (m.op === 'favoritos.escopo') dados = {host:'prefeitura.sei.rio',login:'wilson.peixoto',unidade:{id:'110000001',sigla:'E/4a.CRE/GAD'}};
+                            if (m.op === 'tela') dados = {unidade:'E/4a.CRE/GAD',usuario:'Wilson Peixoto',acao:'procedimento_controlar'};
+                            if (m.op === 'caixa.listar') dados = {total: 1250, completa: false, filtro: 'visualização detalhada (use a resumida)', processos: []};
+                            if (m.op === 'pesquisar') {
+                                const q = String(a.texto || '');
+                                if (q === 'top rio' || q === '"top rio"') {
+                                    dados = {total: 1, resultados: [{protocolo:'000704.088801/2026-11', tipoProcesso:'Acompanhamento de Contrato', unidade:'E/SUBG/CCPAR', data:'10/11/2026'}]};
+                                } else {
+                                    dados = {total: 0, resultados: []};
+                                }
+                            }
+                            queueMicrotask(() => receber({canal, tipo:'resposta', id:m.id, ok, dados}));
+                        }
+                    });
+                    receber?.({canal, tipo:'ola', host:'prefeitura.sei.rio', titulo:'SEI - Controle de Processos', foco:1, visivel:true, papel:'sei'});
+                });
+            };
+        })()""")
+
+        etapa = {'n': 0}
+
+        def modelo(route):
+            etapa['n'] += 1
+            if etapa['n'] == 1:
+                delta = {'tool_calls': [
+                    {'index': 0, 'id': 'b1', 'type': 'function', 'function': {'name': 'processos_buscar_inteligente', 'arguments': json.dumps({'consulta': 'TOP RIO CRE'})}},
+                    {'index': 1, 'id': 'b2', 'type': 'function', 'function': {'name': 'processos_listar', 'arguments': json.dumps({'limite': 5})}},
+                ]}
+                fim = 'tool_calls'
+            else:
+                delta = {'content': 'Encontrei o processo 000704.088801/2026-11 relacionado à Top Rio.'}
+                fim = 'stop'
+            trecho = json.dumps({'choices': [{'delta': delta, 'finish_reason': fim}]})
+            route.fulfill(content_type='text/event-stream', body=f'data: {trecho}\n\ndata: [DONE]\n\n')
+
+        page.route('**/chat/completions', modelo)
+        page.set_viewport_size({'width': 1280, 'height': 800})
+        page.reload()
+        expect(page.locator('.pesquisa-destaque')).to_be_visible()
+
+        # Layout largo centralizado (<= 800px) e grade de 2 colunas nos Modelos da rotina
+        largura_pesquisa = page.locator('.pesquisa-destaque').evaluate('el => el.getBoundingClientRect().width')
+        self.assertLessEqual(largura_pesquisa, 780, f'Layout largo esticado demais: {largura_pesquisa}')
+        colunas = page.locator('.modelos-lista').evaluate('el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
+        self.assertEqual(colunas, 2, f'Esperava 2 colunas em tela larga, veio {colunas}')
+
+        # Pesquisa pela barra principal envia texto natural limpo (sem jargao tecnico) e agrupa consultas sem vermelho
+        page.locator('.pesquisa-campo').fill('TOP RIO CRE')
+        page.locator('button.btn-pesquisar').click()
+        expect(page.get_by_text('Encontrei o processo 000704.088801/2026-11 relacionado à Top Rio.', exact=True)).to_be_visible()
+        bolha_usuario = page.locator('.msg.usuario').first.inner_text()
+        self.assertEqual(bolha_usuario.strip(), 'Pesquisar no SEI: TOP RIO CRE')
+        self.assertNotIn('multi-metadados', bolha_usuario.lower())
+        self.assertNotIn('busca inteligente', bolha_usuario.lower())
+
+        # Atividade recolhida por padrao, sem classe falha e sem mensagem alarmista antiga
+        grupo = page.locator('details.atividade-grupo')
+        expect(grupo).to_have_count(1)
+        self.assertFalse(grupo.evaluate('el => el.open'))
+        expect(page.locator('.atividade-grupo.falha, .tool.falha')).to_have_count(0)
+        self.assertNotIn('Confira as falhas', page.locator('.conversa').inner_text())
+        self.assertEqual(self.errors, [])
 
 
 if __name__ == '__main__':

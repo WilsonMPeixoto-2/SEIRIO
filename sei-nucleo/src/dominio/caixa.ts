@@ -94,8 +94,8 @@ export function lerLinhaCaixa(tr: Element, grupo: "recebidos" | "gerados"): Proc
 function lerTabela(p: Pagina, grupo: "recebidos" | "gerados"): { itens: ProcessoNaCaixa[]; total: number; presente: boolean } {
   const id = grupo === "recebidos" ? "#tblProcessosRecebidos" : "#tblProcessosGerados";
   const tabela = p.doc.querySelector(id);
-  const informado = /\((\d+)\s+registro/.exec(textoDe(tabela?.querySelector("caption")))?.[1];
-  const total = Number(informado ?? 0);
+  const informado = /\(([\d.]+)\s+registro/.exec(textoDe(tabela?.querySelector("caption")))?.[1];
+  const total = Number(informado ? informado.replace(/\./g, "") : 0);
   const itens: ProcessoNaCaixa[] = [];
   for (const tr of tabela?.querySelectorAll("tr[id^='P']") ?? []) {
     const item = lerLinhaCaixa(tr, grupo);

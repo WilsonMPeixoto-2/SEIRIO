@@ -436,10 +436,10 @@ export class Motor {
           const r = await t.executar(args, this.contexto(sinal, { aoModelo: (f) => void finais.push(f) }));
           saida.set(c.id, local ? this.o.privacidade.anonimizar(JSON.stringify(r)) : this.paraModelo(r, finais));
           const leitura = retornoLeituraSei(t.nome, r);
-          this.o.ui.toolTerminada(c.id, leitura?.ok ?? true, leitura?.detalhe ?? "");
+          this.o.ui.toolTerminada(c.id, leitura?.ok ?? true, leitura?.detalhe ?? "", leitura?.nivel);
         } catch (e) {
           saida.set(c.id, this.paraModelo(erroParaModelo(e), finais));
-          this.o.ui.toolTerminada(c.id, false, erroParaModelo(e).erro);
+          this.o.ui.toolTerminada(c.id, false, erroParaModelo(e).erro, "falha");
         }
       }),
     );

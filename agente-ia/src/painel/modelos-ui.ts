@@ -39,12 +39,17 @@ export interface OpcoesPesquisaDestaque {
 
 const EXEMPLOS_PESQUISA = ["PDDE 2025", "COMLURB 4\u00AA CRE", "R.A 31"] as const;
 
-/** Cartão principal de pesquisa inteligente em destaque no topo do Assistente. */
+/** Monta texto natural e limpo enviado ao chat quando o usuário usa a barra Pesquisar no SEI. */
+export function formatarPedidoPesquisa(termo: string): string {
+  return `Pesquisar no SEI: ${termo.trim()}`;
+}
+
+/** Cartão principal de pesquisa em destaque no topo do Assistente. */
 export function cartaoPesquisaDestaque(op: OpcoesPesquisaDestaque): HTMLElement {
   const campo = h("input", {
     type: "search",
     class: "pesquisa-campo",
-    placeholder: "Ex.: PDDE 2025, conlurb 4\u00AA CRE...",
+    placeholder: "Ex.: PDDE 2025, Top Rio, 4\u00AA CRE...",
     "aria-label": "Pesquisar processos e documentos no SEI",
   });
   const form = h(
@@ -106,97 +111,133 @@ export function cartaoPesquisaDestaque(op: OpcoesPesquisaDestaque): HTMLElement 
   );
 }
 
-/** Prateleira de Modelos da rotina exibida na tela inicial do Assistente. */
+/** Prateleira de Modelos da rotina exibida na tela inicial do Assistente (Opção A: cartão limpo + menu discreto). */
 export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
   const prontos = modelosVisiveis(op.ocultos);
   const lista = h("div", { class: "modelos-lista" });
 
   for (const sk of op.skills) {
-    lista.append(
+    const aplicarSkill = () => op.aoUsarSkill(sk);
+    const card = h(
+      "article",
+      {
+        class: "modelo-card proprio",
+        onclick: (ev: Event) => {
+          const alvo = ev.target as HTMLElement | null;
+          if (alvo?.closest("button, details, summary")) return;
+          aplicarSkill();
+        },
+      },
       h(
-        "article",
-        { class: "modelo-card proprio" },
+        "div",
+        { class: "modelo-topo" },
+        h("strong", {}, sk.nome),
+        h("span", { class: "etiqueta" }, "Meu modelo"),
+      ),
+      sk.descricao ? h("p", { class: "modelo-resumo" }, sk.descricao) : null,
+      h(
+        "div",
+        { class: "modelo-acoes" },
         h(
-          "div",
-          { class: "modelo-topo" },
-          h("strong", {}, sk.nome),
-          h("span", { class: "etiqueta" }, "Meu modelo"),
-        ),
-        sk.descricao ? h("p", { class: "modelo-resumo" }, sk.descricao) : null,
-        h(
-          "div",
-          { class: "modelo-acoes" },
-          h(
-            "button",
-            {
-              type: "button",
-              class: "modelo-btn btn-usar-modelo",
-              "data-acao": "usar-skill",
-              "data-skill": sk.slug,
-              "aria-label": `Usar ${sk.nome}`,
-              onclick: () => op.aoUsarSkill(sk),
-            },
-            "Usar",
-          ),
+          "button",
+          {
+            type: "button",
+            class: "modelo-btn btn-usar-modelo",
+            "data-acao": "usar-skill",
+            "data-skill": sk.slug,
+            "aria-label": `Preencher pedido: ${sk.nome}`,
+            onclick: aplicarSkill,
+          },
+          "Preencher pedido",
         ),
       ),
     );
+    lista.append(card);
   }
 
   for (const modelo of prontos) {
-    lista.append(
+    const aplicarModelo = () => op.aoUsarTexto(montarPedidoModelo(modelo, op.tela));
+    const menu = h(
+      "details",
+      { class: "modelo-menu", "data-modelo": modelo.id },
       h(
-        "article",
-        { class: "modelo-card" },
+        "summary",
+        {
+          class: "modelo-menu-btn",
+          title: "Mais op\u00E7\u00F5es deste modelo",
+          "aria-label": `Op\u00E7\u00F5es de ${modelo.nome}`,
+        },
+        icone("maisPontos", 16),
+      ),
+      h(
+        "div",
+        { class: "modelo-menu-lista", role: "menu" },
         h(
-          "div",
-          { class: "modelo-topo" },
-          h("strong", {}, modelo.nome),
-          h("span", { class: "etiqueta" }, "4ª CRE/GAD"),
+          "button",
+          {
+            type: "button",
+            role: "menuitem",
+            class: "modelo-menu-item",
+            "data-acao": "personalizar",
+            "data-modelo": modelo.id,
+            "aria-label": `Criar minha c\u00F3pia de ${modelo.nome}`,
+            title: "Cria uma c\u00F3pia edit\u00E1vel salva nos seus modelos",
+            onclick: () => {
+              menu.open = false;
+              op.aoPersonalizar(modelo);
+            },
+          },
+          "Criar minha c\u00F3pia",
         ),
-        h("p", { class: "modelo-resumo" }, modelo.resumo),
         h(
-          "div",
-          { class: "modelo-acoes" },
-          h(
-            "button",
-            {
-              type: "button",
-              class: "modelo-btn btn-usar-modelo",
-              "data-acao": "usar",
-              "data-modelo": modelo.id,
-              "aria-label": `Usar ${modelo.nome}`,
-              onclick: () => op.aoUsarTexto(montarPedidoModelo(modelo, op.tela)),
+          "button",
+          {
+            type: "button",
+            role: "menuitem",
+            class: "modelo-menu-item",
+            "data-acao": "ocultar",
+            "data-modelo": modelo.id,
+            "aria-label": `Ocultar ${modelo.nome} da lista`,
+            title: "Oculta este modelo pronto (pode restaurar nas Configura\u00E7\u00F5es)",
+            onclick: () => {
+              menu.open = false;
+              op.aoOcultar(modelo.id);
             },
-            "Usar",
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "plana modelo-btn",
-              "data-acao": "personalizar",
-              "data-modelo": modelo.id,
-              "aria-label": `Personalizar ${modelo.nome}`,
-              onclick: () => op.aoPersonalizar(modelo),
-            },
-            "Personalizar",
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "plana modelo-btn",
-              "data-acao": "ocultar",
-              "data-modelo": modelo.id,
-              "aria-label": `Ocultar ${modelo.nome}`,
-              onclick: () => op.aoOcultar(modelo.id),
-            },
-            "Ocultar",
-          ),
+          },
+          "Ocultar da lista",
         ),
       ),
     );
+    const card = h(
+      "article",
+      {
+        class: "modelo-card",
+        onclick: (ev: Event) => {
+          const alvo = ev.target as HTMLElement | null;
+          if (alvo?.closest("button, details, summary")) return;
+          aplicarModelo();
+        },
+      },
+      h("div", { class: "modelo-topo" }, h("strong", {}, modelo.nome), menu),
+      h("p", { class: "modelo-resumo" }, modelo.resumo),
+      h(
+        "div",
+        { class: "modelo-acoes" },
+        h(
+          "button",
+          {
+            type: "button",
+            class: "modelo-btn btn-usar-modelo",
+            "data-acao": "usar",
+            "data-modelo": modelo.id,
+            "aria-label": `Preencher pedido: ${modelo.nome}`,
+            onclick: aplicarModelo,
+          },
+          "Preencher pedido",
+        ),
+      ),
+    );
+    lista.append(card);
   }
 
   if (!op.skills.length && !prontos.length) {
@@ -204,7 +245,7 @@ export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
       h(
         "div",
         { class: "modelos-vazio" },
-        "Todos os modelos prontos estão ocultos.",
+        "Todos os modelos prontos est\u00E3o ocultos.",
         op.aoRestaurar
           ? h(
               "button",
@@ -235,6 +276,7 @@ export function secaoModelosRotina(op: OpcoesSecaoModelos): HTMLElement {
         "Criar modelo",
       ),
     ),
+    h("p", { class: "modelos-ajuda" }, "Clique em um modelo para preencher o pedido abaixo \u2014 nada \u00E9 enviado automaticamente."),
     lista,
   );
 }

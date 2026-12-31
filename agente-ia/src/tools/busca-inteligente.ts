@@ -38,6 +38,14 @@ const STOPWORDS = new Set([
   "para", "por", "com", "sem", "um", "uma", "processo", "processos", "documento", "documentos", "ano",
 ]);
 
+/** Palavras administrativas comuns que costumam restringir demais a busca textual AND do SEI. */
+const TERMOS_GENERICOS_PESQUISA = new Set([
+  "cre", "contrato", "contratos", "termo", "convenio", "convenios", "oficio", "memorando", "despacho",
+  "escola", "escolas", "creche", "creches", "unidade", "unidades", "setor", "orgao", "prefeitura",
+  "secretaria", "sme", "onibus", "transporte", "fretamento", "servico", "servicos", "prestacao",
+  "contas", "relatorio", "planilha", "anexo", "pedido", "solicitacao", "nota", "tecnica",
+]);
+
 let fonteAreaBusca: () => Area = () => areaChrome(chrome.storage.local, "local");
 let opcaoHistoricoBusca: () => Promise<boolean> = () => lerOpcaoLegada("historicoproc").catch(() => true);
 
@@ -442,8 +450,14 @@ export function pontuarRegistro(
       if (p.creAssociada) cresSatisfeitasPorRa.add(p.creAssociada);
     } else if (cresSatisfeitasPorRa.has(p.origem)) {
       pontuacao += 8;
-    } else if (termosTodos.length && !(reg.fontes.has("pesquisa_sei") && filtros.pesquisaEnviada?.unidade === true)) {
-      return null;
+    } else if (termosTodos.length) {
+      // Se o resultado veio da pesquisa ao vivo do SEI, o padrão pode estar no conteúdo do documento
+      // (não exposto nos metadados curtos sem trecho): mantenha com menor prioridade em vez de descartar.
+      if (reg.fontes.has("pesquisa_sei")) {
+        pontuacao += filtros.pesquisaEnviada?.unidade === true ? 6 : 2;
+      } else {
+        return null;
+      }
     }
   }
 
@@ -622,10 +636,10 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
     "limite?": s.inteiro({ min: 1, max: 100 }),
   }),
   efeito: "leitura",
-  rotulo: (a) => `Busca inteligente${a.consulta ? `: ${a.consulta}` : ""}`,
+  rotulo: (a) => `Pesquisar processos${a.consulta ? `: ${a.consulta}` : ""}`,
   executar: async (a, ctx: ContextoTool) => {
     const escopoModo = String(a.escopo ?? (a.apenas_na_caixa === true ? "local" : "hibrido"));
-    const limite = Math.max(1, Math.min(Number(a.limite ?? 25), 100));
+    const limite = Math.max(1, Math.min(Number(a.limite ?? 15), 100));
     const mapa = new Map<string, RegistroBusca>();
     const sigilososConhecidos = new Set<string>();
 
@@ -893,7 +907,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
           const lista = r?.resultados ?? [];
           sucessosPesquisa++;
           (cobertura.pesquisa_sei as Array<unknown>).push({
-            criterios: crit,
+            ...(crit.texto ? { texto: crit.texto } : {}),
             total: r?.total ?? 0,
             recuperados: lista.length,
           });
@@ -916,7 +930,7 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
           if (ehErroFatalBusca(e, ctx.sinal)) throw e;
           houveFalhaPesquisa = true;
           (cobertura.pesquisa_sei as Array<unknown>).push({
-            criterios: crit,
+            ...(crit.texto ? { texto: crit.texto } : {}),
             total: 0,
             recuperados: 0,
             erro: e instanceof Error ? e.message : String(e),
@@ -926,15 +940,35 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
       };
 
       if (temFiltroPesquisa) {
-        const achados = await executarPesquisaSei(criteriosBase);
-        // Fallback controlado (máx. 1 repetição):
-        // (a) múltiplos tokens -> termo mais longo;
-        // (b) apelido ativo -> primeiro termo expandido;
-        // (c) token único >= 5 chars sem contato_id -> busca contato por sufixo (>=4 chars) e valida distância Damerau <= 1 (ex.: "conlurb" -> "COMLURB").
+        const tentadas = new Set<string>();
+        if (textoLimpo) tentadas.add(textoLimpo);
+        let achados = await executarPesquisaSei(criteriosBase);
+        // Fallback controlado (máx. 2 consultas extras, sem repetir texto):
+        // (a) múltiplos tokens -> remove termos genéricos ("cre", "contrato", "onibus"...) mantendo o núcleo ("top rio");
+        // (b) se ainda 0 e >= 3 tokens -> tenta o par inicial de termos mais específicos;
+        // (c) se ainda 0 -> termo específico mais longo;
+        // (d) apelido ativo -> primeiro termo expandido;
+        // (e) token único >= 5 chars sem contato_id -> busca contato por sufixo (>=4 chars) com Damerau <= 1 ("conlurb" -> "COMLURB").
         if (achados === 0 && !houveFalhaPesquisa) {
           if (termosPesquisa.length > 1) {
-            const maisLongo = [...termosPesquisa].sort((x, y) => y.length - x.length)[0];
-            if (maisLongo) await executarPesquisaSei({ ...criteriosBase, texto: maisLongo });
+            const especificos = termosPesquisa.filter((t) => !TERMOS_GENERICOS_PESQUISA.has(t));
+            const candidatos: string[] = [];
+            if (especificos.length && especificos.length < termosPesquisa.length) {
+              candidatos.push(especificos.join(" "));
+            }
+            const base = especificos.length ? especificos : termosPesquisa;
+            if (base.length >= 2) candidatos.push(base.slice(0, 2).join(" "));
+            const maisLongo = [...base].sort((x, y) => y.length - x.length)[0];
+            if (maisLongo) candidatos.push(maisLongo);
+
+            let extras = 0;
+            for (const cand of candidatos) {
+              if (achados > 0 || houveFalhaPesquisa || extras >= 2) break;
+              if (!cand || tentadas.has(cand)) continue;
+              tentadas.add(cand);
+              extras++;
+              achados = await executarPesquisaSei({ ...criteriosBase, texto: cand });
+            }
           } else if (consulta.apelidosAtivos.length && consulta.apelidosAtivos[0]?.termos[0]) {
             await executarPesquisaSei({ ...criteriosBase, texto: consulta.apelidosAtivos[0].termos[0] });
           } else if (termosPesquisa.length === 1 && termosPesquisa[0].length >= 5 && !criteriosBase.contato_id && lookups < 3) {
@@ -1018,10 +1052,15 @@ export const TOOL_BUSCA_INTELIGENTE = definirTool({
       return varrido.valor;
     });
 
+    // Quando a pesquisa ao vivo no órgão foi concluída sem erros no modo híbrido, um filtro
+    // ativo na caixa local continua informado em `cobertura.caixa.filtro_ativo`, mas não
+    // transforma toda a consulta em erro/leitura parcial (evita loop de repetições da IA).
+    const somenteLocalIncompleto = (escopoModo === "caixa" || escopoModo === "local" || a.apenas_na_caixa === true) && !caixaCompleta;
+    const hibridoSemPesquisa = escopoModo === "hibrido" && !caixaCompleta && sucessosPesquisa === 0;
     const estadoLeitura =
       escopoModo === "orgao" && houveFalhaPesquisa && sucessosPesquisa === 0
         ? "indisponivel"
-        : (escopoModo !== "orgao" && !caixaCompleta) || houveFalhaPesquisa
+        : somenteLocalIncompleto || hibridoSemPesquisa || houveFalhaPesquisa
           ? "parcial"
           : resultados.length
             ? "concluida"
