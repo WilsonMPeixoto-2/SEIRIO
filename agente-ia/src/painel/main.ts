@@ -3848,7 +3848,7 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
       toolTerminada: (id, ok, resumo, nivel) => {
         const t = this.toolsEl.get(id);
         if (!t) return;
-        if (!ok && (t.item.nome === "documentos_pesquisar_variantes" || t.item.nome === "blocos_acompanhar")) {
+        if (!ok && ["documentos_pesquisar_variantes", "blocos_acompanhar", "processos_buscar_inteligente", "processos_pesquisar", "processos_listar"].includes(t.item.nome ?? "")) {
           this.rotinaEmCurso?.leiturasSemConfirmacao.push(resumo || "Leitura sem confirmação.");
         }
         const estadoFinal: EstadoAtividade = nivel ?? (ok ? "ok" : "falha");
@@ -3874,6 +3874,11 @@ ${INSTRUCAO_FIGURAS_AUXILIAR}`,
         // Rotina que aprova sozinha decide aqui, pelas cercas de avaliarPassos.
         // Alcance "aprovar" NÃO entra: o cartão é justamente o que ela quer.
         if (curso && curso.rotina.alcance !== "aprovar") {
+          if (p.exigeRevisaoBusca) {
+            const motivo = "A pesquisa contém resultados não confirmados. Revise os alvos e execute manualmente.";
+            this.adicionar({ tipo: "aviso", texto: motivo });
+            return Promise.resolve({ aprovado: false, motivo });
+          }
           const veredito = avaliarPassos(
             curso.rotina,
             acoesDoPlano(p.passos).map((passo) => ({ tool: passo.tool, efeito: passo.efeito })),

@@ -321,7 +321,8 @@ export async function verificarBuscaInteligente(): Promise<void> {
     const rTop1 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "TOP RIO CRE" }, tTop1.ctx)) as {
       estado_leitura: string;
       cobertura: { caixa: { completa: boolean; filtro_ativo: string | null } };
-      resultados: Array<{ protocolo: string }>;
+      resultados: Array<{ protocolo: string; aproximada: boolean }>;
+      contem_correspondencia_aproximada: boolean;
     };
     checar(
       "TOP RIO CRE faz fallback para 'top rio' (sem cair em 'top' isolado) e encontra processo na primeira chamada",
@@ -329,11 +330,16 @@ export async function verificarBuscaInteligente(): Promise<void> {
       { consultasEnviadas, rTop1 },
     );
     checar(
-      "busca hibrida com pesquisa SEI bem-sucedida nao vira estado_leitura='parcial' so porque a caixa estava filtrada",
-      rTop1.estado_leitura === "concluida" && rTop1.cobertura.caixa.filtro_ativo === "visualização detalhada (use a resumida)",
+      "busca hibrida com pesquisa SEI bem-sucedida preserva cobertura parcial da caixa e paginacao",
+      rTop1.estado_leitura === "parcial" && rTop1.cobertura.caixa.filtro_ativo === "visualização detalhada (use a resumida)",
       rTop1,
     );
 
+    checar("fallback precisa marcar candidato aproximado e não confirmado", rTop1.contem_correspondencia_aproximada && rTop1.resultados.every(x => x.aproximada), rTop1);
+    const rPag = await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "top rio", escopo: "orgao" }, criarContextoTeste(seiTopRio).ctx) as {
+      estado_leitura: string; total: number; resultados: unknown[];
+    };
+    checar("total oficial maior que recuperados mantém pesquisa parcial mesmo sem caixa", rPag.estado_leitura === "parcial" && rPag.resultados.length === 1, rPag);
     consultasEnviadas.length = 0;
     const tTop2 = criarContextoTeste(seiTopRio);
     const rTop2 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "top rio ônibus contrato" }, tTop2.ctx)) as {
@@ -350,13 +356,14 @@ export async function verificarBuscaInteligente(): Promise<void> {
     consultasEnviadas.length = 0;
     const tTop3 = criarContextoTeste(seiTopRio);
     const rTop3 = (await TOOL_BUSCA_INTELIGENTE.executar({ consulta: "TOP RIO 4ª CRE" }, tTop3.ctx)) as {
-      resultados: Array<{ protocolo: string }>;
+      resultados: Array<{ protocolo: string; aproximada: boolean; criterios_nao_confirmados?: string[] }>;
     };
     checar(
       "resultado da pesquisa no orgao para 'TOP RIO 4ª CRE' nao e descartado por falta de '4ª CRE' na sigla da unidade",
       rTop3.resultados.some((x) => x.protocolo === "000704.088801/2026-11"),
       rTop3,
     );
+    checar("CRE ausente nos metadados é pista, nunca correspondência confirmada", rTop3.resultados.every(x => x.aproximada && Boolean(x.criterios_nao_confirmados?.length)), rTop3);
 
     // 3. retornoLeituraSei separa aviso calmo (parcial) de falha real (indisponivel) e remove mensagem alarmista antiga
     const retParcialFiltro = retornoLeituraSei("processos_listar", {

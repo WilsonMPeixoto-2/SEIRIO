@@ -97,6 +97,17 @@ const LIMITE_HISTORICO = 400_000; // caracteres (~100 mil tokens)
 const LIMITE_COMPACTAR = 250_000;
 /** Rodadas recentes que nunca são resumidas: é nelas que está o pedido em curso. */
 const MANTER_INTACTAS = 8;
+const LIMITE_BUSCAS_POR_PEDIDO = 3;
+const TOOLS_BUSCA = new Set(["processos_buscar_inteligente", "processos_pesquisar", "documentos_pesquisar_variantes"]);
+function chaveBusca(nome: string, args: Record<string, unknown>): string {
+  // Ordem de chaves não importa; mantém filtros, expressões e páginas diferentes.
+  function ordenar(x: unknown): unknown {
+    if (Array.isArray(x)) return x.map(ordenar);
+    if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, ordenar(v)]));
+    return typeof x === "string" ? x.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR") : x;
+  }
+  return JSON.stringify([nome, ordenar(args)]);
+}
 export const MARCA_RESUMO = "[Resumo da conversa at\u00E9 aqui]";
 
 export class ErroMotor extends Error {}
@@ -117,6 +128,8 @@ export class Motor {
   private escopoRodada: string | null = null;
   private escopoAnterior: string | null = null;
   private portaRodada: unknown;
+  private buscasPedido = new Set<string>();
+  private buscaIncerta = false;
 
   constructor(private readonly o: OpcoesMotor) {}
 
@@ -202,6 +215,7 @@ export class Motor {
       await this.compactarSePreciso(sinal);
       const sistema = this.o.privacidade.anonimizar(this.o.sistema(tela, this.nonce));
       const limite = this.o.limitePassos ?? 40;
+      let rodadasSoBloqueadas = 0;
       for (let passo = 0; passo < limite; passo += 1) {
         sinal.throwIfAborted();
         const toolsTurno = this.o.tools.paraProvedor(this.o.filtrarTool ? (t) => this.o.filtrarTool!(t, tela) : undefined);
@@ -223,7 +237,7 @@ export class Motor {
           }
           return;
         }
-        const { saida, publicarPlano } = await this.executarChamadas(resposta.chamadas, sinal);
+        const { saida, publicarPlano, somenteBuscasBloqueadas } = await this.executarChamadas(resposta.chamadas, sinal);
         const semResultado = sinal.aborted ? '{"executado":false,"motivo":"Pedido interrompido."}' : "{}";
         for (const c of resposta.chamadas) {
           this.historico.push({ role: "tool", tool_call_id: c.id, content: saida.get(c.id) ?? semResultado });
@@ -232,6 +246,11 @@ export class Motor {
         // conversa com as respostas de tool completas antes de mostrá-lo.
         await publicarPlano?.();
         sinal.throwIfAborted();
+        rodadasSoBloqueadas = somenteBuscasBloqueadas ? rodadasSoBloqueadas + 1 : 0;
+        if (rodadasSoBloqueadas >= 2) {
+          this.o.ui.aviso("As buscas repetidas foram interrompidas. Confira os resultados já obtidos ou refine o pedido.");
+          return;
+        }
       }
       this.o.ui.aviso(`O agente parou ap\u00F3s ${limite} rodadas de ferramentas. Pe\u00E7a para continuar, se for o caso.`);
     } catch (e) {
@@ -288,6 +307,8 @@ export class Motor {
   private async iniciarEscopo(sinal: AbortSignal): Promise<void> {
     // Nunca reutilize uma fotografia da caixa em um novo pedido.
     this.estado.cacheCaixa = null;
+    this.buscasPedido.clear();
+    this.buscaIncerta = false;
     this.portaRodada = this.o.conexaoSei?.();
     this.escopoRodada = this.o.escopoSei ? await this.o.escopoSei(sinal).catch(() => null) : null;
     const fingerprint = this.escopoRodada ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(this.escopoRodada)))).map(b => b.toString(16).padStart(2, "0")).join("") : null;
@@ -373,8 +394,10 @@ export class Motor {
   private async executarChamadas(chamadas: ChamadaTool[], sinal: AbortSignal, local = false): Promise<{
     saida: Map<string, string>;
     publicarPlano?: () => void | Promise<void>;
+    somenteBuscasBloqueadas?: boolean;
   }> {
     const saida = new Map<string, string>();
+    let buscasBloqueadas = 0;
     const leituras: Array<{ c: ChamadaTool; t: DefTool; args: Record<string, unknown> }> = [];
     const externas: Array<{ c: ChamadaTool; t: DefTool; args: Record<string, unknown> }> = [];
     const escritas: Array<{ c: ChamadaTool; passos: PassoPlano[]; objetivo?: string }> = [];
@@ -398,6 +421,18 @@ export class Motor {
         continue;
       }
       const args = local ? valor as Record<string, unknown> : this.o.privacidade.reidratarValor(valor as Record<string, unknown>);
+      if (!local && (TOOLS_BUSCA.has(t.nome) || (t.nome === "processos_listar" && Boolean(args.filtro || args.marcador || args.anotacao)))) {
+        const chave = chaveBusca(t.nome, args);
+        const motivo = this.buscasPedido.has(chave) ? "Busca repetida neste pedido." :
+          this.buscasPedido.size >= LIMITE_BUSCAS_POR_PEDIDO ? "Atingido o limite de buscas deste pedido." : "";
+        if (motivo) {
+          buscasBloqueadas++;
+          this.buscaIncerta = true;
+          saida.set(c.id, this.paraModelo({ executado: false, motivo, instrucao: "Não repita a pesquisa. Apresente os resultados anteriores, com cobertura e ressalvas; sugira refinar em novo pedido." }));
+          continue;
+        }
+        this.buscasPedido.add(chave);
+      }
       if (t.nome === "plano_propor" || t.nome === "blocos_criar_lote") {
         let plano = args;
         if (t.nome === "blocos_criar_lote") {
@@ -436,9 +471,11 @@ export class Motor {
           const r = await t.executar(args, this.contexto(sinal, { aoModelo: (f) => void finais.push(f) }));
           saida.set(c.id, local ? this.o.privacidade.anonimizar(JSON.stringify(r)) : this.paraModelo(r, finais));
           const leitura = retornoLeituraSei(t.nome, r);
+          if ((TOOLS_BUSCA.has(t.nome) || t.nome === "processos_listar") && leitura?.ok === false) this.buscaIncerta = true;
           this.o.ui.toolTerminada(c.id, leitura?.ok ?? true, leitura?.detalhe ?? "", leitura?.nivel);
         } catch (e) {
           saida.set(c.id, this.paraModelo(erroParaModelo(e), finais));
+          if (TOOLS_BUSCA.has(t.nome) || t.nome === "processos_listar") this.buscaIncerta = true;
           this.o.ui.toolTerminada(c.id, false, erroParaModelo(e).erro, "falha");
         }
       }),
@@ -480,7 +517,7 @@ export class Motor {
       }
       return { saida, publicarPlano: publicar };
     }
-    return { saida };
+    return { saida, somenteBuscasBloqueadas: chamadas.length > 0 && buscasBloqueadas === chamadas.length };
   }
 
   /** Valida os passos de `plano_propor`. */
@@ -582,7 +619,11 @@ export class Motor {
     const plano: PlanoPrevisto = {
       objetivo: objetivo || passos.map((p) => p.rotulo).join("; "),
       passos,
-      ...(veredito?.avisos.length ? { avisos: veredito.avisos } : {}),
+      ...((veredito?.avisos.length || this.buscaIncerta) ? { avisos: [
+        ...(veredito?.avisos ?? []),
+        ...(this.buscaIncerta ? ["A pesquisa anterior teve cobertura parcial, indisponível ou correspondências aproximadas. Confira a pertinência de cada alvo antes de aprovar."] : []),
+      ] } : {}),
+      ...(this.buscaIncerta ? { exigeRevisaoBusca: true } : {}),
     };
     await this.conferirEscopo(sinal);
     const decisao: DecisaoPlano = await this.o.ui.aprovarPlano(plano, sinal);

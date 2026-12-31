@@ -90,6 +90,58 @@ export async function verificarMotor(): Promise<void> {
 
   const tools = new RegistroTools([...TOOLS_SEI, ...TOOLS_MOTOR]);
 
+  secao("limite determinístico de buscas por pedido");
+  {
+    const log: string[] = [];
+    const vistos: Mensagem[][] = [];
+    const busca = definirTool({
+      nome: "processos_pesquisar", descricao: "Pesquisa de teste", efeito: "leitura",
+      parametros: s.objeto({ texto: s.texto(), "inicio?": s.inteiro({ min: 0 }) }),
+      rotulo: () => "Buscar",
+      executar: async (a) => { log.push(String(a.texto)); return { total: 1, resultados: ["teste"] }; },
+    });
+    const m = new Motor({
+      tools: new RegistroTools([busca]), ui: ui(), sistema: () => "", privacidade: new Pseudonimos(), sei: async () => ({}),
+      provedor: provedor([
+        () => ({ texto: "", fim: "tool_calls", chamadas: [
+          chamada("processos_pesquisar", { texto: "Top Rio" }, "b1"),
+          chamada("processos_pesquisar", { texto: "Top Rio" }, "b2"),
+          chamada("processos_pesquisar", { texto: "PDDE" }, "b3"),
+        ] }),
+        () => ({ texto: "", fim: "tool_calls", chamadas: [
+          chamada("processos_pesquisar", { texto: "COMLURB" }, "b4"),
+          chamada("processos_pesquisar", { texto: "outro tema" }, "b5"),
+        ] }),
+        () => ({ texto: "Resultados parciais.", chamadas: [], fim: "stop" }),
+        () => ({ texto: "", fim: "tool_calls", chamadas: [chamada("processos_pesquisar", { texto: "Top Rio" }, "b6")] }),
+      ], vistos),
+    });
+    await m.enviar("Pesquise.");
+    checar("repetição idêntica e quarta busca não executam", log.join() === "Top Rio,PDDE,COMLURB", log);
+    const respostas = m.mensagens().filter(x => x.role === "tool");
+    checar("modelo recebe motivo de bloqueio sem inventar resultado", respostas.some(x => String(x.content).includes("repetida")) && respostas.some(x => String(x.content).includes("limite de buscas")), respostas);
+    await m.enviar("Pesquise novamente.");
+    checar("novo pedido reinicia o limite", log.join() === "Top Rio,PDDE,COMLURB,Top Rio", log);
+  }
+
+  secao("pesquisa parcial exige revisão humana antes de escrita");
+  {
+    const painel = ui({ aprovado: false });
+    const log: Array<{ op: string; args: Record<string, unknown> }> = [];
+    const fake = seiFalso(log);
+    const m = new Motor({
+      tools, ui: painel, sistema: () => "", privacidade: new Pseudonimos(),
+      provedor: provedor([() => ({ texto: "", fim: "tool_calls", chamadas: [
+        chamada("processos_pesquisar", { texto: "TOP RIO" }, "pesq"),
+        chamada("processo_anotacao", { processos: ["000704.000001/2026-01"], texto: "conferir" }, "anotar"),
+      ] })], []),
+      sei: async (op, args) => op === "pesquisar" ? { total: 200, resultados: [{ protocolo: "000704.000001/2026-01" }] } : fake(op, args),
+    });
+    await m.enviar("Pesquise e anote.");
+    checar("pesquisa parcial sinaliza revisão antes de aprovar o plano", painel.planos[0]?.exigeRevisaoBusca === true && Boolean(painel.planos[0]?.avisos?.length), painel.planos);
+    checar("sem aprovação nenhuma escrita é aplicada", !log.some(x => x.args.aplicar === true), log);
+  }
+
   secao("lote de blocos no motor");
   {
     const resultado = resumoRotinaComLeituras("Resposta do modelo", ["Leitura indisponível."]);
