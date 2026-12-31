@@ -115,6 +115,8 @@ export interface PlanoPrevisto {
   passos: PassoPlano[];
   /** Avisos das regras da unidade, mostrados no cartão de aprovação. */
   avisos?: string[];
+  /** Resultado incerto exige revisão humana mesmo em rotina automática. */
+  exigeRevisaoBusca?: boolean;
 }
 
 export interface DecisaoPlano {

@@ -24,9 +24,22 @@ export function estadoLeituraSei(total: number, falhas: number, encontrados: num
 
 function detalheParcialHumano(r: Record<string, unknown>): string {
   const filtroDireto = typeof r.filtro_ativo === "string" && r.filtro_ativo.trim() ? r.filtro_ativo.trim() : "";
-  const cob = r.cobertura as { caixa?: { filtro_ativo?: string | null } } | undefined;
+  const cob = r.cobertura as { caixa?: { filtro_ativo?: string | null; completa?: boolean; lidos?: number; total?: number };
+    pesquisa_sei?: Array<{ total?: number; recuperados?: number }>; resultados?: { ranqueados?: number; exibidos?: number } } | undefined;
+  const partes: string[] = [];
+  if (cob?.caixa?.completa === false && typeof cob.caixa.lidos === "number" && typeof cob.caixa.total === "number") {
+    partes.push(`Caixa: ${cob.caixa.lidos} de ${cob.caixa.total} registros.`);
+  }
+  if (cob?.pesquisa_sei?.some(p => typeof p.total === "number" && typeof p.recuperados === "number" && p.recuperados < p.total)) {
+    partes.push("Há resultados da pesquisa do órgão ainda não recuperados.");
+  }
+  if (cob?.resultados && typeof cob.resultados.ranqueados === "number" && typeof cob.resultados.exibidos === "number" && cob.resultados.exibidos < cob.resultados.ranqueados) {
+    partes.push(`Exibindo ${cob.resultados.exibidos} de ${cob.resultados.ranqueados} candidatos.`);
+  }
+  if (r.contem_correspondencia_aproximada === true) partes.push("Há candidatos com critérios a confirmar.");
   const filtro = filtroDireto || (typeof cob?.caixa?.filtro_ativo === "string" ? cob.caixa.filtro_ativo.trim() : "");
-  if (filtro) return `Caixa filtrada no SEI: ${filtro}.`;
+  if (filtro) partes.unshift(`Caixa filtrada no SEI: ${filtro}.`);
+  if (partes.length) return partes.join(" ");
   if (typeof r.consultas_com_falha === "number" && r.consultas_com_falha === 0) {
     return "Exibindo os primeiros resultados da pesquisa.";
   }
@@ -41,13 +54,16 @@ export function retornoLeituraSei(tool: string, resultado: unknown): { ok: boole
     tool !== "documentos_pesquisar_variantes" &&
     tool !== "blocos_acompanhar" &&
     tool !== "processos_listar" &&
+    tool !== "processos_pesquisar" &&
     tool !== "processos_buscar_inteligente"
   ) {
     return;
   }
   const r = (resultado ?? {}) as Record<string, unknown> & { estado_leitura?: EstadoLeituraSei };
   switch (r.estado_leitura) {
-    case "concluida": return { ok: true, nivel: "ok", detalhe: "" };
+    case "concluida": return r.contem_correspondencia_aproximada === true
+      ? { ok: false, nivel: "aviso", detalhe: "Há candidatos com critérios a confirmar." }
+      : { ok: true, nivel: "ok", detalhe: "" };
     case "sem_resultado": return { ok: true, nivel: "ok", detalhe: "Nenhum resultado encontrado." };
     case "parcial": return { ok: false, nivel: "aviso", detalhe: detalheParcialHumano(r) };
     default: return { ok: false, nivel: "falha", detalhe: "Consulta indisponível no SEI no momento." };

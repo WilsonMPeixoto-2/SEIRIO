@@ -453,9 +453,12 @@ export const TOOLS_SEI: DefTool[] = [
     rotulo: (a) => `Pesquisar no SEI${a.texto ? `: ${a.texto}` : ""}`,
     executar: async (a, ctx) => {
       const r = await ctx.sei<{ total: number; resultados: Array<Record<string, unknown>> }>("pesquisar", a);
+      if (!r || !Array.isArray(r.resultados) || !Number.isFinite(r.total) || r.total < r.resultados.length) throw new Error("O SEI não confirmou o total ou os resultados da consulta.");
       const comTrecho = a.com_trecho === true && (await ctx.consentirRestrito("Trechos de documentos nos resultados da pesquisa"));
       const fim = Number(a.inicio ?? 0) + r.resultados.length;
-      return { total: r.total, recuperados: r.resultados.length, proximo_inicio: r.resultados.length && fim < r.total ? fim : null, resultados: r.resultados.map(({ trecho, ...x }) => (comTrecho ? { ...x, trecho } : x)) };
+      const inicio = Number(a.inicio ?? 0);
+      const estado_leitura = inicio > 0 || fim < r.total ? "parcial" : r.resultados.length ? "concluida" : "sem_resultado";
+      return { estado_leitura, total: r.total, recuperados: r.resultados.length, proximo_inicio: r.resultados.length && fim < r.total ? fim : null, resultados: r.resultados.map(({ trecho, ...x }) => (comTrecho ? { ...x, trecho } : x)) };
     },
   }),
 
